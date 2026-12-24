@@ -139,7 +139,7 @@ export const Credits: React.FC<CreditsProps> = ({ onBack }) => {
                 </div>
 
                 <div className="mb-48 text-xs text-gray-600 font-mono border-t border-gray-800 pt-8 w-2/3 mx-auto leading-loose">
-                    © 2025 Marktime Productions.<br/>
+                    © 2026 SizzlBrick Studios.<br/>
                     Made with 💖 and ☕.<br/>
                     No pixels were harmed in the making of this simulation.<br/>
                     <br/>

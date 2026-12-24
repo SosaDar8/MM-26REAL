@@ -41,6 +41,7 @@ import { LagDetector } from './components/LagDetector';
 import { CommunityHub } from './components/CommunityHub';
 
 import { CreatorMenu } from './components/CreatorMenu';
+import { SizzlBrickSplash } from './components/SizzlBrickSplash';
 import { GamePhase, GameState, BandStyle, BandMember, Drill, Director, BandIdentity, DirectorTrait, Uniform, Settings, CareerState, GameBuff, Transaction, Moment, Message, CutsceneData, PhoneSettings, InstrumentType, ShopItem, Job, CampusLocationId, MusicTrack, EventType, ScheduleEvent, VideoContent, Notification, SequencerTrack, SongCategory, StaffMember, Skin } from './types';
 import { OG_MEMBERS, INITIAL_FUNDS, INITIAL_FANS, DEFAULT_APPEARANCE, DEFAULT_UNIFORMS, DEFAULT_OUTFITS, INITIAL_SETTINGS, INITIAL_DRILL, BASE_HS_SCHEDULE, BASE_COLLEGE_SCHEDULE, INITIAL_QUESTS, INITIAL_ACHIEVEMENTS, INITIAL_TRACKS, INITIAL_MEDIA, INITIAL_MOMENTS, INITIAL_PHONE_SETTINGS, generateBalancedRoster, getRandomAppearance, MOCK_RECRUITS, DEFAULT_INSTRUMENT_DESIGNS, DEFAULT_DM_UNIFORM, DEFAULT_MAJORETTE_UNIFORM, DEFAULT_GUARD_UNIFORM, SCHOOLS_DATA, RECRUIT_NAMES, RECRUIT_SURNAMES, GAME_NAME, generateRandomSchedule, GAME_VERSION, MINI_ACHIEVEMENTS, generateOpponentIdentity, RIVAL_DIRECTOR_NAMES, SCHOOL_PREFIXES, SCHOOL_NOUNS } from './constants';
 import { generateBatchPosts, generatePost } from './services/socialGenerator';
@@ -99,25 +100,6 @@ const generateProceduralMusic = (category: SongCategory, bpm: number): Sequencer
     return tracks;
 };
 
-const SplashScreen: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
-    const [step, setStep] = useState(0);
-    useEffect(() => {
-        setTimeout(() => setStep(1), 1000);
-        setTimeout(() => setStep(2), 3000);
-        setTimeout(onComplete, 5000);
-    }, []);
-    return (
-        <div className="absolute inset-0 bg-black z-[100] flex items-center justify-center text-white">
-            {step === 1 && <div className="text-4xl font-mono text-gray-400">PUBLIC TEST BUILD</div>}
-            {step === 2 && (
-                <div className="text-center">
-                    <h1 className="text-7xl font-pixel bg-clip-text bg-gradient-to-r from-blue-400 to-purple-600">{GAME_NAME}</h1>
-                    <p className="mt-4 font-mono text-gray-500">{GAME_VERSION}</p>
-                </div>
-            )}
-        </div>
-    );
-};
 
 const GameScaler: React.FC<{ children: React.ReactNode, gameState: GameState }> = ({ children, gameState }) => {
     const [scale, setScale] = useState(1);
@@ -243,7 +225,7 @@ const App: React.FC = () => {
 
   const [gameState, setGameState] = useState<GameState>(loadState());
   const [currentPhase, setCurrentPhase] = useState<GamePhase | 'SETUP_AVATAR'>(GamePhase.TITLE);
-  const [showSplash, setShowSplash] = useState(true);
+  const [bootStage, setBootStage] = useState<'loading' | 'splash' | 'ready'>('loading');
   const [auditionCandidate, setAuditionCandidate] = useState<BandMember | null>(null);
   
   const [tempDirectorName, setTempDirectorName] = useState("Director Smith");
@@ -1079,7 +1061,11 @@ const App: React.FC = () => {
               </div>
           )}
 
-          {showSplash ? <SplashScreen onComplete={() => setShowSplash(false)} /> : (
+          {bootStage === 'loading' ? (
+              <LoadingScreen mode="pregame" onComplete={() => setBootStage('splash')} />
+          ) : bootStage === 'splash' ? (
+              <SizzlBrickSplash onComplete={() => setBootStage('ready')} />
+          ) : (
               <AnimatePresence mode="wait">
                   <motion.div 
                       key={currentPhase}
@@ -1093,7 +1079,7 @@ const App: React.FC = () => {
               </AnimatePresence>
           )}
           
-          {!showSplash && !isPhoneHidden() && (
+          {bootStage === 'ready' && !isPhoneHidden() && (
               <PhoneUI 
                    gameState={gameState} 
                    setPhase={(p) => setCurrentPhase(p as GamePhase)} 

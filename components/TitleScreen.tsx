@@ -354,7 +354,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                             onClick={onCredits}
                             title="View Credits"
                         >
-                            Marktime Productions Presents
+                            SizzlBrick Studios Presents
                         </p>
                         <h1 className="text-7xl md:text-9xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-400 drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)] transform -rotate-2"
                             style={{ 
