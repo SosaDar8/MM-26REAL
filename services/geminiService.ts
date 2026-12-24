@@ -1,7 +1,28 @@
 
 import { GoogleGenAI } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+let cachedAi: GoogleGenAI | null = null;
+
+const getApiKey = (): string => {
+  try {
+    return (typeof process !== 'undefined' && process.env?.API_KEY) ? process.env.API_KEY : '';
+  } catch {
+    return '';
+  }
+};
+
+const getAiClient = (): GoogleGenAI | null => {
+  const apiKey = getApiKey();
+  if (!apiKey) return null;
+  if (!cachedAi) {
+    try {
+      cachedAi = new GoogleGenAI({ apiKey });
+    } catch {
+      return null;
+    }
+  }
+  return cachedAi;
+};
 
 let isRateLimited = false;
 
@@ -46,7 +67,8 @@ export const generateAnnouncerCommentary = async (
   crowdEnergy: number,
   rating?: 'S' | 'A' | 'B' | 'C' | 'D' // New optional rating for accuracy
 ): Promise<string> => {
-  if (isRateLimited || !process.env.API_KEY) {
+  const ai = getAiClient();
+  if (isRateLimited || !ai) {
     return FALLBACK_COMMENTARY[Math.floor(Math.random() * FALLBACK_COMMENTARY.length)];
   }
 
@@ -85,7 +107,8 @@ export const generateAnnouncerCommentary = async (
 };
 
 export const generateBandName = async (style: string): Promise<string> => {
-    if (isRateLimited || !process.env.API_KEY) {
+    const ai = getAiClient();
+    if (isRateLimited || !ai) {
         return FALLBACK_NAMES[Math.floor(Math.random() * FALLBACK_NAMES.length)];
     }
 
@@ -105,7 +128,8 @@ export const generateBandName = async (style: string): Promise<string> => {
 }
 
 export const generatePepTalk = async (tone: 'AGGRESSIVE' | 'INSPIRING' | 'TECHNICAL', opponentName: string): Promise<string> => {
-    if (isRateLimited || !process.env.API_KEY) {
+    const ai = getAiClient();
+    if (isRateLimited || !ai) {
         return FALLBACK_PEP_TALKS[Math.floor(Math.random() * FALLBACK_PEP_TALKS.length)];
     }
 
@@ -125,7 +149,8 @@ export const generatePepTalk = async (tone: 'AGGRESSIVE' | 'INSPIRING' | 'TECHNI
 }
 
 export const generateRivalBanter = async (opponentName: string, situation: 'PREGAME' | 'WINNING' | 'LOSING'): Promise<string> => {
-    if (isRateLimited || !process.env.API_KEY) {
+    const ai = getAiClient();
+    if (isRateLimited || !ai) {
         return FALLBACK_RIVAL_BANTER[Math.floor(Math.random() * FALLBACK_RIVAL_BANTER.length)];
     }
 

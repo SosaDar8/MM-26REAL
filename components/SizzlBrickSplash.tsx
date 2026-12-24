@@ -451,7 +451,7 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
               }}
             />
             <img
-              src="/sizzlbrick-logo.webp"
+              src="./sizzlbrick-logo.webp"
               alt="SizzlBrick Studios"
               referrerPolicy="no-referrer"
               className="relative w-[min(78vw,640px)] h-auto object-contain select-none"

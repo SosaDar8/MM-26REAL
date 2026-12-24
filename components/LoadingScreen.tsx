@@ -7,10 +7,10 @@ interface LoadingScreenProps {
 }
 
 const PRELOAD_IMAGES = [
-  '/sizzlbrick-logo.webp',
-  '/icon-512.png',
-  '/icon-192.png',
-  '/favicon.png',
+  './sizzlbrick-logo.webp',
+  './icon-512.png',
+  './icon-192.png',
+  './favicon.png',
 ];
 
 const PREP_STAGES = [
@@ -105,7 +105,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
 
         const imagePromises = PRELOAD_IMAGES.map((src) =>
           preloadImageWithTimeout(src, 4000).then(() => {
-            const shortName = src.replace(/^\//, '').toUpperCase();
+            const shortName = src.replace(/^\.?\//, '').toUpperCase();
             markUnitDone(`LOADED ${shortName}`);
           })
         );
@@ -236,7 +236,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
             }}
           />
           <img
-            src="/icon-192.png"
+            src="./icon-192.png"
             alt={GAME_NAME}
             referrerPolicy="no-referrer"
             className="relative w-24 h-24 sm:w-28 sm:h-28 object-contain"
