@@ -883,9 +883,21 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                     <div className="w-1.5 h-1.5 rounded-full" style={{backgroundColor: secondaryColor}}></div>
                                     <div className="w-1.5 h-1.5 rounded-full" style={{backgroundColor: secondaryColor}}></div>
                                 </div>
-                                <div className="absolute top-2 left-1 text-[8px] font-black drop-shadow-md" style={{color: secondaryColor}}>
-                                    {uniform.name.charAt(0)}
-                                </div>
+                                {uniform.logoPlacement?.customText ? (
+                                    <div
+                                        className="absolute top-1.5 left-1/2 -translate-x-1/2 px-1 py-0.2 rounded-sm text-[7px] font-black tracking-tight leading-none whitespace-nowrap shadow border border-black/40"
+                                        style={{
+                                            color: uniform.logoPlacement.fontColor || secondaryColor,
+                                            backgroundColor: 'rgba(0,0,0,0.45)',
+                                        }}
+                                    >
+                                        {uniform.logoPlacement.customText}
+                                    </div>
+                                ) : (
+                                    <div className="absolute top-2 left-1 text-[8px] font-black drop-shadow-md" style={{color: secondaryColor}}>
+                                        {uniform.name.charAt(0)}
+                                    </div>
+                                )}
                             </div>
                         )}
                         {jacketStyle === 'hbcu_heritage' && (

@@ -349,11 +349,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
             <div className="absolute inset-0 z-30 flex flex-col">
                 
                 {/* Floating Profile Button */}
-                <div className="absolute top-6 left-6 z-50 animate-fade-in-down">
+                <div className="absolute top-3 left-12 sm:top-6 sm:left-6 z-50 animate-fade-in-down">
                     {hasAutoSave && (
                         <button 
                             onClick={() => handleLoad(0)} 
-                            className="bg-yellow-600/90 border-2 border-yellow-400 text-white font-bold py-3 px-5 rounded-full flex items-center gap-2 backdrop-blur-sm hover:bg-yellow-500 hover:scale-105 transition-all shadow-lg shadow-yellow-900/50 animate-pulse"
+                            className="bg-yellow-600/90 border-2 border-yellow-400 text-white font-bold py-1.5 px-3 sm:py-3 sm:px-5 text-xs sm:text-sm rounded-full flex items-center gap-1.5 sm:gap-2 backdrop-blur-sm hover:bg-yellow-500 hover:scale-105 transition-all shadow-lg shadow-yellow-900/50 animate-pulse"
                             title="Continue Session"
                         >
                             <span>▶</span>
@@ -361,9 +361,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                         </button>
                     )}
                 </div>
-                <div className="absolute top-6 right-6 z-50 animate-fade-in-down flex items-center gap-3">
+                <div className="absolute top-3 right-3 sm:top-6 sm:right-6 z-50 animate-fade-in-down flex items-center gap-2 sm:gap-3">
                     {user && (
-                        <div className="bg-slate-900/80 border border-slate-700 px-3 py-1 rounded-full flex items-center gap-2 backdrop-blur-sm">
+                        <div className="hidden sm:flex bg-slate-900/80 border border-slate-700 px-3 py-1 rounded-full items-center gap-2 backdrop-blur-sm">
                             <span className="text-white font-bold text-sm tracking-wider">{user.displayName || 'Marcher'}</span>
                             {user?.email && user.email.toLowerCase() === (CREATOR_EMAIL || '').toLowerCase() && (
                                 <span className="text-yellow-400 text-sm" title="Creator">👑</span>
@@ -372,7 +372,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                     )}
                     <button 
                         onClick={() => setShowProfile(true)} 
-                        className={`relative w-14 h-14 bg-slate-900 border-2 ${user?.email && user.email.toLowerCase() === (CREATOR_EMAIL || '').toLowerCase() ? 'border-yellow-500 shadow-[0_0_15px_rgba(250,204,21,0.5)]' : 'border-slate-700'} rounded-full flex items-center justify-center text-2xl hover:bg-slate-800 hover:border-yellow-400 hover:shadow-[0_0_15px_rgba(250,204,21,0.5)] transition-all shadow-lg group overflow-hidden`}
+                        className={`relative w-10 h-10 sm:w-14 sm:h-14 bg-slate-900 border-2 ${user?.email && user.email.toLowerCase() === (CREATOR_EMAIL || '').toLowerCase() ? 'border-yellow-500 shadow-[0_0_15px_rgba(250,204,21,0.5)]' : 'border-slate-700'} rounded-full flex items-center justify-center text-lg sm:text-2xl hover:bg-slate-800 hover:border-yellow-400 hover:shadow-[0_0_15px_rgba(250,204,21,0.5)] transition-all shadow-lg group overflow-hidden`}
                         title="Profile & Cloud"
                     >
                         {user?.photoURL ? (
@@ -381,7 +381,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                             <span className="group-hover:scale-110 transition-transform">👤</span>
                         )}
                         {unreadCount > 0 && (
-                            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-slate-900 z-10 animate-pulse">
+                            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] sm:text-xs font-bold w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center rounded-full border-2 border-slate-900 z-10 animate-pulse">
                                 {unreadCount > 9 ? '9+' : unreadCount}
                             </span>
                         )}
@@ -389,7 +389,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                 </div>
 
                 {/* Floating Load Game Button */}
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 z-40 animate-fade-in-right">
+                <div className="hidden sm:block absolute left-0 top-1/2 -translate-y-1/2 z-40 animate-fade-in-right">
                     <button 
                         onClick={() => setShowLoadMenu(true)} 
                         className="bg-slate-900 border-y-2 border-r-2 border-slate-700 hover:border-green-400 hover:bg-slate-800 text-white p-4 rounded-r-2xl shadow-[0_0_20px_rgba(0,0,0,0.8)] hover:shadow-[0_0_20px_rgba(74,222,128,0.4)] transition-all flex flex-col items-center gap-3 group"
@@ -446,48 +446,48 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                 )}
 
                 {/* Header Section */}
-                <div className="flex-grow flex flex-col items-center justify-center py-6 px-4 overflow-y-auto z-30">
-                    <div className="animate-fade-in-down mb-6 text-center">
+                <div className="flex-grow flex flex-col items-center justify-start sm:justify-center pt-14 sm:pt-6 pb-24 sm:pb-16 px-3 sm:px-4 overflow-y-auto z-30">
+                    <div className="animate-fade-in-down mb-4 sm:mb-6 text-center max-w-full">
                         <p 
-                            className="text-xs font-bold tracking-[0.5em] text-yellow-500 uppercase mb-2 drop-shadow-md font-mono cursor-pointer hover:text-white transition-colors"
+                            className="text-[10px] sm:text-xs font-bold tracking-[0.28em] sm:tracking-[0.5em] text-yellow-500 uppercase mb-1.5 sm:mb-2 drop-shadow-md font-mono cursor-pointer hover:text-white transition-colors"
                             onClick={onCredits}
                             title="View Credits"
                         >
                             SizzlBrick Studios Presents
                         </p>
-                        <h1 className="text-5xl md:text-8xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-400 drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)] transform -rotate-2"
+                        <h1 className="text-[26px] sm:text-5xl md:text-8xl leading-tight font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-400 drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)] transform -rotate-1 sm:-rotate-2"
                             style={{ 
                                 textShadow: '0 0 30px rgba(59, 130, 246, 0.5)',
-                                fontFamily: "'Press Start 2P', cursive" // Keeping the pixel font for main title authenticity
+                                fontFamily: "'Press Start 2P', cursive"
                             }}
                         >
                             {isRetroBowlMode ? "THANK YOU" : GAME_NAME.split("'")[0]}
                         </h1>
-                        <h2 className="text-3xl md:text-5xl font-black text-white italic tracking-widest -mt-2 transform -rotate-2"
-                            style={{ textShadow: '4px 4px 0 #ef4444' }}
+                        <h2 className="text-xl sm:text-3xl md:text-5xl font-black text-white italic tracking-widest mt-0.5 sm:-mt-2 transform -rotate-1 sm:-rotate-2"
+                            style={{ textShadow: '3px 3px 0 #ef4444' }}
                         >
                             {isRetroBowlMode ? "RETRO BOWL" : `'26 EDITION`}
                         </h2>
                         
                         {!isRetroBowlMode && (
-                        <div className="mt-4 transform -rotate-2">
+                        <div className="mt-2.5 sm:mt-4 transform -rotate-1 sm:-rotate-2">
                              <div className="relative inline-block">
-                                <h3 className="text-xl md:text-3xl font-serif font-black italic tracking-[0.2em] uppercase bg-gradient-to-b from-yellow-300 via-yellow-500 to-yellow-800 bg-clip-text text-transparent transform drop-shadow-[0_5px_10px_rgba(0,0,0,0.9)]">
+                                <h3 className="text-sm sm:text-xl md:text-3xl font-serif font-black italic tracking-[0.14em] sm:tracking-[0.2em] uppercase bg-gradient-to-b from-yellow-300 via-yellow-500 to-yellow-800 bg-clip-text text-transparent transform drop-shadow-[0_5px_10px_rgba(0,0,0,0.9)]">
                                     The Definitive Edition
                                 </h3>
                                 <div className="absolute inset-0 bg-yellow-500/20 blur-xl z-[-1] animate-pulse"></div>
-                                <div className="absolute -inset-2 border border-yellow-500/30 rounded-lg skew-x-12 animate-pulse"></div>
+                                <div className="absolute -inset-1.5 sm:-inset-2 border border-yellow-500/30 rounded-lg skew-x-12 animate-pulse"></div>
                              </div>
                         </div>
                         )}
 
-                        <p className="mt-6 text-white font-mono text-xs md:text-sm max-w-md mx-auto transform -rotate-2 bg-black/50 p-2 border-l-2 border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)]">
+                        <p className="mt-3 sm:mt-6 text-white font-mono text-[11px] sm:text-xs md:text-sm max-w-md mx-auto transform -rotate-1 sm:-rotate-2 bg-black/50 p-1.5 sm:p-2 border-l-2 border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)]">
                             {splashText}
                         </p>
                     </div>
 
                     {/* Main Menu Buttons */}
-                    <div className="flex flex-col gap-3.5 w-80 max-w-full items-stretch animate-fade-in-up delay-300 relative z-30 mb-8">
+                    <div className="flex flex-col gap-2.5 sm:gap-3.5 w-full max-w-[320px] items-stretch animate-fade-in-up delay-300 relative z-30 mb-4 sm:mb-8">
                         {/* ⚡ 1-CLICK QUICK PLAY ARCADE MODE */}
                         <div className="group relative">
                             <div className="absolute -inset-1 bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 rounded-lg blur opacity-75 group-hover:opacity-100 animate-pulse transition duration-500 pointer-events-none"></div>
@@ -575,12 +575,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                 </div>
 
                 {/* Footer / Version */}
-                <div className="absolute bottom-0 w-full p-4 md:p-6 flex justify-between items-end text-xs font-mono text-gray-500 z-40 pointer-events-none">
-                    <div className="flex flex-wrap gap-2 sm:gap-3 pointer-events-auto items-center">
+                <div className="absolute bottom-0 w-full px-2.5 pb-12 sm:p-4 md:p-6 flex justify-between items-end gap-2 text-[10px] sm:text-xs font-mono text-gray-500 z-40 pointer-events-none">
+                    <div className="flex flex-wrap gap-1.5 sm:gap-3 pointer-events-auto items-center">
+                        <button className="sm:hidden hover:text-green-300 transition-colors flex items-center gap-1 font-bold text-green-400 bg-green-950/70 border border-green-500/50 px-2 py-0.5 rounded" onClick={() => setShowLoadMenu(true)}>
+                            <span>💾</span> <span>LOAD</span>
+                        </button>
                         <button className="hover:text-white transition-colors" onClick={() => setShowSettings(!showSettings)}>SETTINGS</button>
-                        <button className="hover:text-yellow-400 transition-colors" onClick={() => setShowBugReport(true)}>REPORT BUG</button>
+                        <button className="hover:text-yellow-400 transition-colors" onClick={() => setShowBugReport(true)}>BUG</button>
                         <button className="hover:text-amber-300 transition-colors flex items-center gap-1 font-bold text-amber-400 bg-amber-950/60 border border-amber-500/40 px-2 py-0.5 rounded" onClick={() => setShowCoverArtModal(true)}>
-                            <span>🖼️</span> <span>BOX ART</span>
+                            <span>🖼️</span> <span>ART</span>
                         </button>
                         <button className="hover:text-amber-200 transition-colors flex items-center gap-1 font-bold text-yellow-300 bg-red-950/70 border border-amber-400/60 px-2 py-0.5 rounded" onClick={() => setShowHeritageModal(true)}>
                             <span>✊🏾</span> <span>HBCU HERITAGE &amp; ART</span>

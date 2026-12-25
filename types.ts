@@ -135,6 +135,8 @@ export interface DirectorOutfit {
     hatId?: string;
     accentColor?: string; 
     logoPlacement?: LogoPlacement;
+    greekLetters?: string;
+    orgType?: 'FRATERNITY' | 'SORORITY';
 }
 
 export interface LogoPlacement {
@@ -602,6 +604,7 @@ export interface CareerState {
     pledgeStage?: 'NONE' | 'RUSH' | 'PLEDGING' | 'CROSSED';
     pledgeProgress?: number;
     strollSkill?: number;
+    lineName?: string;
     playerAppearance: Appearance;
     instrument: InstrumentType;
     level: 'Freshman' | 'Sophomore' | 'Junior' | 'Senior' | string;

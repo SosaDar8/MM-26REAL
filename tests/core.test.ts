@@ -192,3 +192,40 @@ describe('INITIAL_TRACKS & musicSequencer', () => {
     }
   });
 });
+
+describe('Greek life jackets & line names', () => {
+  it('defines fraternities and sororities with 3 unique line names and builds idempotent wardrobe jackets', async () => {
+    const {
+      FRATERNITIES,
+      buildGreekLineJacket,
+      ensureGreekJacketInOutfits,
+    } = await import('../components/GreekLifeMiniGame');
+
+    const frats = FRATERNITIES.filter((o) => o.orgType === 'FRATERNITY');
+    const sororities = FRATERNITIES.filter((o) => o.orgType === 'SORORITY');
+    assert.ok(frats.length >= 3);
+    assert.ok(sororities.length >= 3);
+
+    for (const org of FRATERNITIES) {
+      assert.equal(org.lineNameOptions.length, 3, `${org.id} must have exactly 3 line name options`);
+      assert.equal(new Set(org.lineNameOptions).size, 3, `${org.id} line names must be unique`);
+      assert.ok(org.lineNameOptions.every((n) => n.trim().length > 0));
+
+      const jacket = buildGreekLineJacket(org);
+      assert.equal(jacket.id, `greek_jacket_${org.id}`);
+      assert.equal(jacket.topId, 'top_varsity');
+      assert.equal(jacket.topColor, org.colors.primary);
+      assert.equal(jacket.greekLetters, org.greekLetters);
+      assert.equal(jacket.orgType, org.orgType);
+
+      const first = ensureGreekJacketInOutfits([], org);
+      assert.equal(first.added, true);
+      assert.ok(first.outfits.some((o) => o.id === jacket.id));
+
+      const second = ensureGreekJacketInOutfits(first.outfits, org);
+      assert.equal(second.added, false);
+      assert.equal(second.outfits.filter((o) => o.id === jacket.id).length, 1);
+    }
+  });
+});
+

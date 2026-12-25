@@ -38,8 +38,9 @@ export const MiniRadioBar: React.FC<MiniRadioBarProps> = ({
             <button
                 type="button"
                 onClick={onToggleCollapse}
-                className="fixed bottom-12 left-3 z-[90] px-3 py-2 border-2 flex items-center gap-2 shadow-xl cursor-pointer transition-transform hover:scale-105"
+                className="fixed left-2.5 z-[90] px-2.5 py-1.5 border-2 flex items-center gap-1.5 shadow-xl cursor-pointer transition-transform hover:scale-105"
                 style={{
+                    bottom: 'max(0.55rem, env(safe-area-inset-bottom))',
                     backgroundColor: 'var(--ui-panel, #0f172a)',
                     borderColor: station.accentColor,
                     color: 'var(--ui-text, #f8fafc)',
@@ -47,8 +48,8 @@ export const MiniRadioBar: React.FC<MiniRadioBarProps> = ({
                 }}
                 title="Expand Yard FM Radio Tuner"
             >
-                <span className="text-base">📻</span>
-                <span className="text-xs font-black tabular-nums whitespace-nowrap" style={{ color: station.accentColor }}>
+                <span className="text-sm">📻</span>
+                <span className="text-[11px] font-black tabular-nums whitespace-nowrap" style={{ color: station.accentColor }}>
                     {station.dial}
                 </span>
                 {isPlaying && (
@@ -64,8 +65,9 @@ export const MiniRadioBar: React.FC<MiniRadioBarProps> = ({
 
     return (
         <div
-            className="fixed bottom-12 left-3 z-[90] max-w-[370px] border-2 px-3 py-2 shadow-2xl backdrop-blur-md flex flex-col gap-1.5"
+            className="fixed left-2.5 z-[90] w-[min(360px,calc(100vw-4.25rem))] border-2 px-2.5 sm:px-3 py-2 shadow-2xl backdrop-blur-md flex flex-col gap-1.5"
             style={{
+                bottom: 'max(0.55rem, env(safe-area-inset-bottom))',
                 backgroundColor: 'var(--ui-panel, rgba(15, 23, 42, 0.94))',
                 borderColor: station.accentColor,
                 color: 'var(--ui-text, #f8fafc)',

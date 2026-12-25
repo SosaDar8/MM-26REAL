@@ -567,7 +567,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
           </div>
       </div>
 
-      <div className="absolute top-4 left-4 z-40 flex gap-2">
+      <div className="absolute top-2.5 sm:top-4 left-12 sm:left-4 right-2.5 sm:right-auto z-40 flex flex-wrap gap-1.5 sm:gap-2 max-w-[calc(100vw-3.5rem)]">
           {gameState.settings.partyMode && (
               <div className="bg-purple-600 border-2 border-purple-300 p-2 text-white font-bold animate-pulse shadow-lg">
                   🎉 PARTY MODE
@@ -647,9 +647,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
       )}
 
       {showHUD && !hideUI && (
-        <div className="z-10 w-full max-w-7xl flex flex-col h-full max-h-[610px] pt-9 pb-8 px-2 animate-fade-in overflow-hidden">
-            <div className="flex-grow flex gap-4 min-h-0 overflow-hidden">
-            <div className="w-1/3 flex flex-col gap-2 min-h-0">
+        <div className="z-10 w-full max-w-7xl flex flex-col h-full md:max-h-[680px] pt-20 sm:pt-14 md:pt-12 pb-16 sm:pb-12 px-2 animate-fade-in overflow-y-auto md:overflow-hidden">
+            <div className="flex-grow flex flex-col md:flex-row gap-3 sm:gap-4 min-h-0 md:overflow-hidden">
+            <div className="w-full md:w-1/3 flex flex-col gap-2 min-h-0 shrink-0">
                 <div className="bg-[#111] border-4 border-white shadow-[6px_6px_0_0_#000] p-3 flex-grow flex flex-col items-center text-center relative overflow-hidden group">
                     <div className="absolute top-0 left-0 w-full h-3 border-b-2 border-white" style={{ backgroundColor: primaryColor }}></div>
                     <div className="w-20 h-20 bg-gray-800 border-4 border-white mb-1.5 overflow-hidden relative shadow-lg mt-1 flex items-center justify-center shrink-0">
@@ -702,9 +702,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
                 </div>
             </div>
 
-            <div className="w-2/3 flex flex-col gap-2 min-h-0">
-                <div className="flex justify-between items-center bg-[#111] p-2 border-4 border-white shadow-[4px_4px_0_0_#000] shrink-0">
-                    <h1 className="text-lg font-pixel text-yellow-400 tracking-wider">YEAR {gameState.year || 1} SCHEDULE</h1>
+            <div className="w-full md:w-2/3 flex flex-col gap-2 min-h-0 shrink-0 md:shrink">
+                <div className="flex flex-wrap justify-between items-center gap-1.5 bg-[#111] p-2 border-4 border-white shadow-[4px_4px_0_0_#000] shrink-0">
+                    <h1 className="text-sm sm:text-lg font-pixel text-yellow-400 tracking-wider">YEAR {gameState.year || 1} SCHEDULE</h1>
                     <div className="flex gap-1.5">
                         <button onClick={() => setShowWeeklyOverview(true)} className="px-2 py-0.5 bg-green-900 border-2 border-green-500 hover:bg-green-800 text-[10px] text-white shadow-lg font-bold">WEEKLY OVERVIEW</button>
                         <button

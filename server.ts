@@ -176,6 +176,18 @@ async function startServer() {
       },
       appType: "spa",
     });
+    app.use((req, res, next) => {
+      if (req.url?.startsWith("/node_modules/.vite/deps/")) {
+        const origSetHeader = res.setHeader.bind(res);
+        res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+          if (name.toLowerCase() === "cache-control") {
+            return origSetHeader(name, "no-cache");
+          }
+          return origSetHeader(name, value);
+        }) as typeof res.setHeader;
+      }
+      next();
+    });
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');

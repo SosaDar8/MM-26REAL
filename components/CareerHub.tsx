@@ -8,7 +8,7 @@ import { BandMemberVisual } from './BandMemberVisual';
 import { StandBattle } from './StandBattle';
 import { CampusMap } from './CampusMap';
 import { DateCutsceneModal } from './DateCutsceneModal';
-import { GreekLifeMiniGame } from './GreekLifeMiniGame';
+import { GreekLifeMiniGame, getGreekOrgById, getGreekOrgByName, ensureGreekJacketInOutfits } from './GreekLifeMiniGame';
 import { AcademicCutsceneModal } from './AcademicCutsceneModal';
 import { CAMPUS_JOBS, DATE_SCENARIOS, DateScenario, advanceCareerTime, INITIAL_TIME_STATE, getCampusLocationsForSchool } from '../services/campusMapData';
 import { SECTION_CULTURAL_SPOTLIGHTS, campusQuadArt, drumlineCloseupArt } from '../services/artAssets';
@@ -115,11 +115,24 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
         if (!career.perks || career.perks.length === 0) {
             updates.perks = PERK_TREE;
         }
+        let workingOutfits = (!career.outfits || career.outfits.length === 0)
+            ? DEFAULT_STUDENT_OUTFITS.map(o => ({ ...o }))
+            : career.outfits;
         if (!career.outfits || career.outfits.length === 0) {
-            updates.outfits = DEFAULT_STUDENT_OUTFITS.map(o => ({ ...o }));
+            updates.outfits = workingOutfits;
+        }
+        if (career.pledgeStage === 'CROSSED') {
+            const greekOrg = getGreekOrgById(career.pledgeOrg) || getGreekOrgByName(career.socialGroup);
+            if (greekOrg) {
+                const { outfits: withJacket, added } = ensureGreekJacketInOutfits(workingOutfits, greekOrg);
+                if (added) {
+                    updates.outfits = withJacket;
+                    workingOutfits = withJacket;
+                }
+            }
         }
         if (!career.casualOutfit) {
-            updates.casualOutfit = { ...DEFAULT_STUDENT_OUTFITS[0] };
+            updates.casualOutfit = { ...workingOutfits[0] };
         }
         if (!career.unlockedItems) {
             updates.unlockedItems = ['item_freshman_tee'];
@@ -582,23 +595,34 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
         const studentBottoms = CLOTHING_OPTIONS.BOTTOMS.filter(b => STUDENT_BOTTOM_IDS.includes(b.id));
         const studentHats = CLOTHING_OPTIONS.HATS.filter(h => STUDENT_HAT_IDS.includes(h.id));
 
+        const activeGreekOrg = career.pledgeStage === 'CROSSED'
+            ? (getGreekOrgById(career.pledgeOrg) || getGreekOrgByName(career.socialGroup))
+            : undefined;
+
         return (
-            <div className="flex flex-col lg:flex-row gap-6 h-full overflow-hidden">
+            <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 h-full overflow-y-auto lg:overflow-hidden pb-20 lg:pb-0">
                 {/* Left: Student Status & Daily Agenda */}
-                <div className="w-full lg:w-1/3 flex flex-col gap-4 overflow-y-auto">
+                <div className="w-full lg:w-1/3 flex flex-col gap-3 sm:gap-4 lg:overflow-y-auto shrink-0">
                     {/* Student ID Badge */}
-                    <div className="bg-white text-black p-4 border-l-8 border-yellow-500 rounded shadow-lg">
-                        <div className="flex justify-between items-start">
-                            <div>
+                    <div className="bg-white text-black p-3 sm:p-4 border-l-8 border-yellow-500 rounded shadow-lg">
+                        <div className="flex justify-between items-start gap-2">
+                            <div className="min-w-0">
                                 <span className="bg-yellow-400 text-black text-[9px] font-black px-1.5 py-0.5 rounded uppercase">STUDENT ID</span>
-                                <h2 className="text-2xl font-black uppercase italic tracking-tight mt-1">{career.playerName}</h2>
-                                <div className="text-xs text-gray-600 font-bold">
+                                <h2 className="text-xl sm:text-2xl font-black uppercase italic tracking-tight mt-1 truncate">{career.playerName}</h2>
+                                <div className="text-[11px] sm:text-xs text-gray-600 font-bold">
                                     {career.level} • {career.instrument} • <span className="text-amber-700">{getSectionDisplayName(gameState, career.instrument)}</span>
                                 </div>
+                                {activeGreekOrg && (
+                                    <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black text-white shadow-sm" style={{ backgroundColor: activeGreekOrg.colors.primary }}>
+                                        <span>{activeGreekOrg.greekLetters}</span>
+                                        <span>•</span>
+                                        <span>{activeGreekOrg.memberTitle}{career.lineName ? ` "${career.lineName}"` : ''}</span>
+                                    </div>
+                                )}
                             </div>
-                            <div className="text-right">
-                                <div className="text-[10px] text-gray-500 font-bold">CHAIR RANK</div>
-                                <div className="text-sm font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                            <div className="text-right shrink-0">
+                                <div className="text-[9px] sm:text-[10px] text-gray-500 font-bold">CHAIR RANK</div>
+                                <div className="text-[11px] sm:text-sm font-black text-blue-700 bg-blue-50 px-1.5 sm:px-2 py-0.5 rounded border border-blue-200 leading-tight">
                                     {RANK_TITLES[career.rankIndex || 0]}
                                 </div>
                             </div>
@@ -709,7 +733,9 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                             >
                                 <div className="font-bold text-purple-200">🏛️ Greek Row & Stroll</div>
                                 <div className="text-[10px] text-purple-300 mt-1">
-                                    {career.pledgeStage === 'CROSSED' ? `Brother of ${career.socialGroup || 'Frat'}` : 'Pledging & Stepping'}
+                                    {career.pledgeStage === 'CROSSED'
+                                        ? `${activeGreekOrg?.memberTitle || 'Member'}${career.lineName ? ` "${career.lineName}"` : ''} • ${activeGreekOrg?.greekLetters || career.socialGroup || 'Greek'}`
+                                        : 'Pledging & Stepping'}
                                 </div>
                             </button>
 
@@ -738,19 +764,19 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                 </div>
 
                 {/* Right: Dorm Room Live Visual & Wardrobe Closet */}
-                <div className="w-full lg:w-2/3 flex flex-col gap-4 overflow-y-auto">
+                <div className="w-full lg:w-2/3 flex flex-col gap-4 lg:overflow-y-auto shrink-0">
                     {/* Dorm Room Visual Scene */}
-                    <div className="bg-gradient-to-b from-slate-900 via-slate-800 to-amber-950/40 p-6 rounded-2xl border-4 border-slate-700 relative overflow-hidden shadow-2xl min-h-[360px] flex flex-col justify-between">
+                    <div className="bg-gradient-to-b from-slate-900 via-slate-800 to-amber-950/40 p-3.5 sm:p-6 rounded-2xl border-2 sm:border-4 border-slate-700 relative overflow-hidden shadow-2xl min-h-[290px] sm:min-h-[360px] flex flex-col justify-between">
                         
                         {/* Dorm Room Wall Posters */}
-                        <div className="absolute top-4 left-6 flex gap-4 opacity-95">
-                            <div className="w-24 h-32 bg-black border-2 border-yellow-400 rounded shadow-md overflow-hidden relative rotate-[-3deg]">
+                        <div className="absolute top-3 left-3 sm:top-4 sm:left-6 flex gap-2 sm:gap-4 opacity-90 pointer-events-none">
+                            <div className="w-16 h-20 sm:w-24 sm:h-32 bg-black border-2 border-yellow-400 rounded shadow-md overflow-hidden relative rotate-[-3deg]">
                                 <img src={drumlineCloseupArt} alt="Section Pride Poster" className="w-full h-full object-cover opacity-85" style={{ imageRendering: 'pixelated' }} />
-                                <div className="absolute inset-x-0 bottom-0 bg-black/80 p-1 text-center">
-                                    <span className="text-[7px] font-black text-yellow-300 block truncate uppercase">{getSectionDisplayName(gameState, career.instrument)}</span>
+                                <div className="absolute inset-x-0 bottom-0 bg-black/80 p-0.5 sm:p-1 text-center">
+                                    <span className="text-[6px] sm:text-[7px] font-black text-yellow-300 block truncate uppercase">{getSectionDisplayName(gameState, career.instrument)}</span>
                                 </div>
                             </div>
-                            <div className="w-28 h-20 bg-black border-2 border-white rounded shadow-md overflow-hidden relative rotate-[4deg]">
+                            <div className="hidden sm:block w-28 h-20 bg-black border-2 border-white rounded shadow-md overflow-hidden relative rotate-[4deg]">
                                 <img src={campusQuadArt} alt="HBCU Campus Quad" className="w-full h-full object-cover opacity-85" style={{ imageRendering: 'pixelated' }} />
                                 <div className="absolute inset-x-0 bottom-0 bg-black/80 px-1 py-0.5 text-center">
                                     <span className="text-[7px] font-black text-white uppercase">HERITAGE 2026</span>
@@ -759,29 +785,29 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                         </div>
 
                         {/* Dorm Bed & Mini-Fridge Area */}
-                        <div className="absolute bottom-6 right-6 flex items-end gap-3 z-10">
+                        <div className="absolute bottom-14 sm:bottom-6 right-3 sm:right-6 flex items-end gap-2 sm:gap-3 z-10">
                             {/* Mini-Fridge */}
-                            <div className="w-24 bg-gray-200 border-4 border-gray-400 rounded-lg p-2 text-black shadow-xl flex flex-col items-center">
-                                <span className="text-[8px] font-black text-gray-700 uppercase">MINI-FRIDGE</span>
-                                <span className="text-3xl my-1">🧊</span>
+                            <div className="w-20 sm:w-24 bg-gray-200 border-2 sm:border-4 border-gray-400 rounded-lg p-1.5 sm:p-2 text-black shadow-xl flex flex-col items-center">
+                                <span className="text-[7px] sm:text-[8px] font-black text-gray-700 uppercase">FRIDGE</span>
+                                <span className="text-xl sm:text-3xl my-0.5 sm:my-1">🧊</span>
                                 <button 
                                     onClick={() => performAction('SNACK', 10, 0)}
-                                    className="w-full text-[9px] bg-green-600 hover:bg-green-500 text-white font-black py-1 rounded cursor-pointer mt-1"
+                                    className="w-full text-[8px] sm:text-[9px] bg-green-600 hover:bg-green-500 text-white font-black py-1 rounded cursor-pointer mt-0.5"
                                 >
-                                    GRAB SNACK ($10)
+                                    SNACK $10
                                 </button>
                             </div>
                             
                             {/* Dorm Bed */}
-                            <div className="w-44 h-24 bg-blue-700 border-4 border-blue-900 rounded-t-xl p-2 text-white shadow-xl flex flex-col justify-between">
+                            <div className="hidden sm:flex w-44 h-24 bg-blue-700 border-4 border-blue-900 rounded-t-xl p-2 text-white shadow-xl flex-col justify-between">
                                 <div className="w-12 h-6 bg-white rounded-md mx-auto shadow-inner"></div>
                                 <span className="text-[9px] font-mono text-center opacity-80">DORM BED</span>
                             </div>
                         </div>
 
                         {/* Player Student Avatar on Center Stage */}
-                        <div className="flex flex-col items-center justify-center my-auto z-10">
-                            <div className="transform scale-125 mb-2">
+                        <div className="flex flex-col items-center justify-center my-auto z-10 py-2">
+                            <div className="transform scale-105 sm:scale-125 mb-2">
                                 <BandMemberVisual 
                                     appearance={career.playerAppearance}
                                     instrument={career.instrument}
@@ -793,7 +819,6 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                                         hatColor: activeFit.hatColor || activeFit.topColor || '#3b82f6',
                                         plumeColor: activeFit.secondaryColor || activeFit.accentColor || '#fbbf24',
                                         accentColor: activeFit.secondaryColor || activeFit.accentColor || '#fbbf24',
-                                        secondaryColor: activeFit.secondaryColor || activeFit.accentColor || '#fbbf24',
                                         tieColor: activeFit.secondaryColor || activeFit.accentColor || '#fbbf24',
                                         shoeColor: activeFit.shoeColor || '#111',
                                         hatStyle: activeFit.hatId === 'hat_snapback' || activeFit.hatId === 'hat_cap' ? 'cap' : (activeFit.hatId === 'hat_beanie' ? 'beret' : (activeFit.hatId === 'hat_bucket' ? 'bucket' : (activeFit.hatId === 'hat_shako' ? 'shako' : (activeFit.hatId === 'hat_pride' ? 'pride_hat' : 'none')))),
@@ -801,65 +826,88 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                                         pantsStyle: (activeFit.bottomId === 'bot_shorts' || activeFit.bottomId === 'bot_rehearsal_shorts') ? 'shorts' : ((activeFit.bottomId === 'bot_student_joggers' || activeFit.bottomId === 'bot_track_pants') ? 'sweatpants' : (activeFit.bottomId === 'bot_jeans' ? 'jeans' : 'regular')),
                                         topId: activeFit.topId,
                                         bottomId: activeFit.bottomId,
-                                        hatId: activeFit.hatId
+                                        hatId: activeFit.hatId,
+                                        logoPlacement: activeFit.logoPlacement || (activeFit.greekLetters ? {
+                                            enabled: true,
+                                            logoType: 'CUSTOM',
+                                            position: 'CHEST_CENTER',
+                                            size: 'MEDIUM',
+                                            applyTo: 'CASUAL',
+                                            customText: activeFit.greekLetters,
+                                            fontColor: activeFit.secondaryColor || activeFit.accentColor || '#ffffff',
+                                        } : undefined)
                                     }}
                                 />
                             </div>
                             
-                            <div className="bg-black/70 px-4 py-1.5 rounded-full border border-yellow-500/60 text-xs font-bold text-yellow-300 mt-2 shadow">
+                            <div className="bg-black/75 px-3 py-1 rounded-full border border-yellow-500/60 text-[10px] sm:text-xs font-bold text-yellow-300 mt-1 shadow max-w-full truncate">
                                 {career.playerName} • {activeFit.name || 'Student Rehearsal Fit'}
                             </div>
                         </div>
 
                         {/* Closet Toggle Button */}
-                        <div className="flex justify-between items-center z-10">
+                        <div className="flex justify-between items-center gap-2 z-10 mt-2">
                             <Button 
                                 onClick={() => setShowCloset(!showCloset)}
-                                className="!py-2 !px-4 !text-xs !bg-yellow-500 hover:!bg-yellow-400 !text-black !font-black shadow-lg"
+                                className="!py-2 !px-3 sm:!px-4 !text-[10px] sm:!text-xs !bg-yellow-500 hover:!bg-yellow-400 !text-black !font-black shadow-lg"
                             >
-                                🚪 {showCloset ? 'CLOSE WARDROBE' : 'OPEN DORM WARDROBE'}
+                                🚪 {showCloset ? 'CLOSE WARDROBE' : 'WARDROBE'}
                             </Button>
 
                             <Button
                                 onClick={() => setActiveTab('MAP')}
-                                className="!py-2 !px-4 !text-xs !bg-blue-600 hover:!bg-blue-500 !text-white !font-black shadow-lg"
+                                className="!py-2 !px-3 sm:!px-4 !text-[10px] sm:!text-xs !bg-blue-600 hover:!bg-blue-500 !text-white !font-black shadow-lg"
                             >
-                                🚶 GO OUTSIDE &rarr;
+                                🚶 CAMPUS &rarr;
                             </Button>
                         </div>
                     </div>
 
                     {/* Wardrobe Closet Drawer */}
                     {showCloset && (
-                        <div className="bg-slate-900 border-2 border-yellow-500/70 p-4 rounded-xl shadow-xl animate-fadeIn space-y-4">
-                            <div className="flex justify-between items-center border-b border-gray-700 pb-2">
-                                <h3 className="font-bold text-yellow-400 text-sm flex items-center gap-2">
-                                    <span>👔</span> <span>STUDENT DORM CLOSET (NO DIRECTOR SUITS)</span>
+                        <div className="bg-slate-900 border-2 border-yellow-500/70 p-3 sm:p-4 rounded-xl shadow-xl animate-fadeIn space-y-3 sm:space-y-4">
+                            <div className="flex justify-between items-center gap-2 border-b border-gray-700 pb-2">
+                                <h3 className="font-bold text-yellow-400 text-xs sm:text-sm flex items-center gap-1.5">
+                                    <span>👔</span> <span>STUDENT DORM CLOSET</span>
                                 </h3>
-                                <span className="text-[10px] text-gray-400">Equip shirts, bibbers, and caps</span>
+                                <span className="text-[9px] sm:text-[10px] text-gray-400 hidden sm:inline">Equip jackets, shirts &amp; caps</span>
                             </div>
 
-                            {/* Preset Student Fits */}
+                            {/* Preset Student Fits (includes unlocked Greek line jackets!) */}
                             <div>
-                                <label className="text-[10px] font-bold text-gray-400 block mb-1 uppercase">QUICK OUTFIT PRESETS</label>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                    {(career.outfits || DEFAULT_STUDENT_OUTFITS).map((outfit) => (
-                                        <button
-                                            key={outfit.id}
-                                            onClick={() => handleEquipStudentOutfit(outfit)}
-                                            className={`p-2 rounded border text-left text-xs font-bold transition-all cursor-pointer ${
-                                                activeFit.id === outfit.id 
-                                                    ? 'bg-yellow-500 text-black border-white shadow-md' 
-                                                    : 'bg-slate-800 text-gray-300 border-gray-700 hover:bg-slate-700'
-                                            }`}
-                                        >
-                                            <div className="truncate">{outfit.name}</div>
-                                            <div className="flex gap-1 mt-1.5">
-                                                <div className="w-3 h-3 rounded-full border border-black" style={{ backgroundColor: outfit.topColor }}></div>
-                                                <div className="w-3 h-3 rounded-full border border-black" style={{ backgroundColor: outfit.bottomColor }}></div>
-                                            </div>
-                                        </button>
-                                    ))}
+                                <label className="text-[10px] font-bold text-gray-400 block mb-1 uppercase">OUTFITS &amp; GREEK LINE JACKETS</label>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                                    {(career.outfits || DEFAULT_STUDENT_OUTFITS).map((outfit) => {
+                                        const isActive = activeFit.id === outfit.id;
+                                        const isGreek = Boolean(outfit.greekLetters || outfit.id.startsWith('greek_jacket_'));
+                                        return (
+                                            <button
+                                                key={outfit.id}
+                                                onClick={() => handleEquipStudentOutfit(outfit)}
+                                                className={`p-2 rounded border-2 text-left text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                                                    isActive
+                                                        ? 'bg-yellow-500 text-black border-white shadow-md'
+                                                        : isGreek
+                                                            ? 'bg-purple-950/70 text-yellow-100 border-yellow-400/70 hover:bg-purple-900/70'
+                                                            : 'bg-slate-800 text-gray-300 border-gray-700 hover:bg-slate-700'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-1 mb-0.5">
+                                                    {isGreek && (
+                                                        <span className={`text-[9px] font-black px-1 rounded ${isActive ? 'bg-black/20 text-black' : 'bg-black/50 text-yellow-300'}`}>
+                                                            {outfit.greekLetters || 'GREEK'}
+                                                        </span>
+                                                    )}
+                                                    {isActive && <span className="text-[9px] font-black ml-auto">✓</span>}
+                                                </div>
+                                                <div className="line-clamp-2 leading-tight">{outfit.name}</div>
+                                                <div className="flex gap-1 mt-1.5">
+                                                    <div className="w-3 h-3 rounded-full border border-black" style={{ backgroundColor: outfit.topColor }}></div>
+                                                    <div className="w-3 h-3 rounded-full border border-black" style={{ backgroundColor: outfit.secondaryColor || outfit.accentColor || outfit.bottomColor }}></div>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                             </div>
 
@@ -1526,94 +1574,94 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
             )}
 
             {/* Career Top Bar & Clock HUD */}
-            <div className="bg-slate-950 px-4 py-2 border-b-2 border-slate-800 flex justify-between items-center shrink-0">
-                <div className="flex items-center gap-4">
-                    <span className="text-sm font-black text-yellow-400">{gameState.identity.schoolName}</span>
-                    <div className="bg-black/60 px-3 py-1 rounded-lg border border-yellow-500/40 flex items-center gap-2 text-xs font-mono">
+            <div className="bg-slate-950 px-2.5 sm:px-4 py-2 border-b-2 border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1.5 sm:gap-3 shrink-0">
+                <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0">
+                    <span className="text-xs sm:text-sm font-black text-yellow-400 truncate">{gameState.identity.schoolName}</span>
+                    <div className="bg-black/60 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg border border-yellow-500/40 flex items-center gap-1.5 text-[10px] sm:text-xs font-mono shrink-0">
                         <span>⏰ {timeString}</span>
                         <span className="text-gray-500">&bull;</span>
-                        <span className="text-emerald-400 font-bold">{currentTime.dayOfWeek} (WEEK {career.week})</span>
-                        <span className="text-gray-500">&bull;</span>
-                        <span className="text-yellow-300 font-bold">{currentTime.period.replace('_', ' ')}</span>
+                        <span className="text-emerald-400 font-bold">{currentTime.dayOfWeek} W{career.week}</span>
+                        <span className="text-gray-500 hidden md:inline">&bull;</span>
+                        <span className="text-yellow-300 font-bold hidden md:inline">{currentTime.period.replace('_', ' ')}</span>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-0">
                     {/* Direct Football Game Attendance Button */}
                     <button
                         onClick={handleAttendFootballGame}
-                        className="bg-gradient-to-r from-red-600 via-amber-600 to-yellow-500 hover:from-red-500 hover:to-yellow-400 text-black font-black text-xs px-3.5 py-1 rounded-lg border border-yellow-400 shadow-md cursor-pointer transition-all flex items-center gap-1.5 uppercase hover:scale-105 active:scale-95"
+                        className="bg-gradient-to-r from-red-600 via-amber-600 to-yellow-500 hover:from-red-500 hover:to-yellow-400 text-black font-black text-[10px] sm:text-xs px-2.5 sm:px-3.5 py-1 rounded-lg border border-yellow-400 shadow-md cursor-pointer transition-all flex items-center gap-1 uppercase whitespace-nowrap shrink-0"
                         title="Board the travel bus and attend varsity football game"
                     >
-                        <span>🏈</span> <span>ATTEND FOOTBALL GAME</span>
+                        <span>🏈</span> <span className="sm:hidden">GAME</span><span className="hidden sm:inline">ATTEND FOOTBALL GAME</span>
                     </button>
 
                     <button
                         onClick={() => setPhase(GamePhase.QUESTS)}
-                        className={`text-[10px] font-bold px-2.5 py-1 rounded border cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                        className={`text-[10px] font-bold px-2 py-1 rounded border cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 ${
                             dynasty.claimableTotal > 0
                                 ? 'bg-emerald-600 hover:bg-emerald-500 text-black border-emerald-300 font-black animate-pulse'
                                 : 'bg-amber-950/80 hover:bg-amber-800 text-amber-200 border-amber-400/70'
                         }`}
                         title="Open Personal Goals, Contracts & Legacy Tier Roadmap"
                     >
-                        <span>🎯</span> <span>{dynasty.claimableTotal > 0 ? `GOALS (${dynasty.claimableTotal})` : 'GOALS'}</span>
+                        <span>🎯</span> <span>{dynasty.claimableTotal > 0 ? `(${dynasty.claimableTotal})` : 'GOALS'}</span>
                     </button>
 
                     <button
                         onClick={() => window.dispatchEvent(new CustomEvent('mf-open-league'))}
-                        className="text-[10px] bg-amber-950/80 hover:bg-amber-800 text-amber-200 font-bold px-2.5 py-1 rounded border border-amber-400/70 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                        className="text-[10px] bg-amber-950/80 hover:bg-amber-800 text-amber-200 font-bold px-2 py-1 rounded border border-amber-400/70 cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
                         title="Open National Poll, Crew Chat & Achievements"
                     >
-                        <span>🏆</span> <span>POLL #{getPlayerRankFromPoll(gameState)}</span>
+                        <span>🏆</span> <span>#{getPlayerRankFromPoll(gameState)}</span>
                     </button>
 
                     <button
                         onClick={() => window.dispatchEvent(new CustomEvent('mf-open-radio'))}
-                        className="text-[10px] bg-cyan-950/80 hover:bg-cyan-800 text-cyan-200 font-bold px-2.5 py-1 rounded border border-cyan-400/70 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                        className="text-[10px] bg-cyan-950/80 hover:bg-cyan-800 text-cyan-200 font-bold px-2 py-1 rounded border border-cyan-400/70 cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
                         title="Open Yard FM Band Radio"
                     >
-                        <span>📻</span> <span>RADIO</span>
+                        <span>📻</span> <span className="hidden sm:inline">RADIO</span>
                     </button>
 
                     <button
                         onClick={() => window.dispatchEvent(new CustomEvent('mf-open-theme-studio', { detail: { tab: 'BOUTIQUE' } }))}
-                        className="text-[10px] bg-fuchsia-950/80 hover:bg-fuchsia-800 text-fuchsia-200 font-bold px-2.5 py-1 rounded border border-fuchsia-400/70 cursor-pointer flex items-center gap-1"
+                        className="text-[10px] bg-fuchsia-950/80 hover:bg-fuchsia-800 text-fuchsia-200 font-bold px-2 py-1 rounded border border-fuchsia-400/70 cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
                         title="Open UI Theme Boutique & Custom Theme Studio"
                     >
-                        <span>🎨</span> <span>THEMES</span>
+                        <span>🎨</span> <span className="hidden sm:inline">THEMES</span>
                     </button>
 
                     <button
                         onClick={() => updateCareerState({ timeOfDay: advanceCareerTime(currentTime, 1) })}
-                        className="text-[10px] bg-slate-800 hover:bg-slate-700 text-gray-300 font-bold px-2.5 py-1 rounded border border-gray-700 cursor-pointer"
+                        className="text-[10px] bg-slate-800 hover:bg-slate-700 text-gray-300 font-bold px-2 py-1 rounded border border-gray-700 cursor-pointer whitespace-nowrap shrink-0"
                         title="Wait 1 hour"
                     >
-                        +1 HR WAIT
+                        +1H
                     </button>
-                    <div className="text-xs font-mono font-bold text-green-400 bg-black/40 px-3 py-1 rounded border border-green-500/30">
+                    <div className="text-[10px] sm:text-xs font-mono font-bold text-green-400 bg-black/40 px-2 py-1 rounded border border-green-500/30 shrink-0">
                         ${career.wallet || 0}
                     </div>
                 </div>
             </div>
 
             {/* Navigation Tabs Header */}
-            <div className="flex border-b-4 border-slate-800 bg-slate-950 overflow-x-auto shrink-0">
+            <div className="flex border-b-2 sm:border-b-4 border-slate-800 bg-slate-950 overflow-x-auto shrink-0">
                 {[
-                    { id: 'DORM', label: 'MY DORM', icon: '🏠' },
-                    { id: 'MAP', label: 'CAMPUS MAP', icon: '🗺️' },
-                    { id: 'PRACTICE', label: 'PRACTICE PIT', icon: '🎵' },
-                    { id: 'SECTION', label: 'CHAIR LADDER', icon: '📈' },
-                    { id: 'GREEK', label: 'GREEK ROW & STROLL', icon: '🏛️' },
-                    { id: 'DATES', label: 'ROMANCE & DATES', icon: '💖' },
-                    { id: 'JOBS', label: 'STUDENT JOBS', icon: '💼' },
-                    { id: 'PERKS', label: 'SKILLS & PERKS', icon: '⚡' },
-                    { id: 'ACADEMICS', label: 'STUDY HALL', icon: '📝' }
+                    { id: 'DORM', label: 'DORM', icon: '🏠' },
+                    { id: 'MAP', label: 'MAP', icon: '🗺️' },
+                    { id: 'PRACTICE', label: 'PRACTICE', icon: '🎵' },
+                    { id: 'SECTION', label: 'CHAIRS', icon: '📈' },
+                    { id: 'GREEK', label: 'GREEK', icon: '🏛️' },
+                    { id: 'DATES', label: 'DATES', icon: '💖' },
+                    { id: 'JOBS', label: 'JOBS', icon: '💼' },
+                    { id: 'PERKS', label: 'PERKS', icon: '⚡' },
+                    { id: 'ACADEMICS', label: 'STUDY', icon: '📝' }
                 ].map(tab => (
                     <button 
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id as any)}
-                        className={`flex-1 py-3 px-3 text-xs font-bold uppercase transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                        className={`flex-none sm:flex-1 py-2.5 sm:py-3 px-2.5 sm:px-3 text-[10px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
                             activeTab === tab.id 
                                 ? 'bg-slate-900 text-yellow-400 border-b-4 border-yellow-400 font-black' 
                                 : 'text-gray-400 hover:text-white hover:bg-slate-900/60'
@@ -1625,7 +1673,7 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
             </div>
 
             {/* Main Content Viewport */}
-            <div className="flex-grow p-4 overflow-hidden">
+            <div className="flex-grow p-2.5 sm:p-4 overflow-hidden">
                 {activeTab === 'DORM' && renderDorm()}
                 {activeTab === 'MAP' && (
                     <CampusMap

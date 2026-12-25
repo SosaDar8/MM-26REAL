@@ -579,12 +579,13 @@ export const PhoneUI: React.FC<PhoneUIProps> = ({
             {!isOpen && (
                 <div 
                     onClick={togglePhone}
-                    className="fixed bottom-10 right-3.5 z-50 w-12 h-12 bg-black rounded-xl border-2 border-gray-500 shadow-xl cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
+                    className="fixed right-2.5 z-50 w-10 h-10 sm:w-12 sm:h-12 bg-black rounded-xl border-2 border-gray-500 shadow-xl cursor-pointer hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
+                    style={{ bottom: 'calc(max(0.55rem, env(safe-area-inset-bottom)) + 2.9rem)' }}
                 >
                     <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-purple-600 opacity-80"></div>
-                    <span className="text-3xl relative z-10">📱</span>
+                    <span className="text-2xl sm:text-3xl relative z-10">📱</span>
                     {unreadCount > 0 && (
-                        <div className="absolute top-1 right-1 w-4 h-4 bg-red-500 rounded-full text-[10px] flex items-center justify-center text-white font-bold border border-white">
+                        <div className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] sm:text-[10px] flex items-center justify-center text-white font-bold border border-white">
                             {unreadCount}
                         </div>
                     )}
@@ -592,8 +593,8 @@ export const PhoneUI: React.FC<PhoneUIProps> = ({
             )}
 
             {/* Phone Container */}
-            <div className={`fixed bottom-4 right-4 z-50 transition-all duration-300 transform ${isOpen ? 'translate-y-0 opacity-100' : 'translate-y-[120%] opacity-0 pointer-events-none'}`}>
-                <div className="relative w-[300px] h-[580px] bg-black rounded-[3rem] border-8 border-gray-800 shadow-2xl p-3">
+            <div className={`fixed bottom-3 right-3 z-50 transition-all duration-300 transform ${isOpen ? 'translate-y-0 opacity-100' : 'translate-y-[120%] opacity-0 pointer-events-none'}`}>
+                <div className="relative w-[min(300px,calc(100vw-1.5rem))] h-[min(580px,calc(100dvh-2rem))] bg-black rounded-[2.5rem] sm:rounded-[3rem] border-8 border-gray-800 shadow-2xl p-2.5 sm:p-3">
                     
                     {/* PHYSICAL BUTTONS (Power/Volume) */}
                     <div 

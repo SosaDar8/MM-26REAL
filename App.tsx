@@ -94,6 +94,7 @@ const GameScaler: React.FC<{
     onSetUiScale?: (scale: number) => void
 }> = ({ children, gameState, activeTheme, showControls = true, onSetDeviceMode, onSetUiScale }) => {
     const containerRef = useRef<HTMLDivElement>(null);
+    const [controlsOpen, setControlsOpen] = useState(false);
     const currentMode = (gameState.settings?.deviceMode || gameState.settings?.inputMode || 'PC') as 'PC' | 'MOBILE' | 'TABLET';
     const uiScalePercent = Math.max(70, Math.min(140, gameState.settings?.uiScale || 100));
     const themeCssVars = getThemeCssVars(activeTheme);
@@ -120,59 +121,77 @@ const GameScaler: React.FC<{
                 {children}
             </div>
 
-            {/* Quick Device Switcher & UI Scale Pill (hidden on loading/splash screens) */}
+            {/* Collapsible Single-Button Device & UI Scale Control */}
             {showControls && (onSetDeviceMode || onSetUiScale) && (
                 <div
-                    className="fixed right-2.5 z-[9999] bg-gray-900/90 hover:bg-gray-900 backdrop-blur-md border border-gray-700/80 px-2 py-1 rounded-full flex items-center gap-1 shadow-2xl text-[10px] sm:text-[11px] select-none transition-all"
-                    style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+                    className="fixed right-2.5 z-[9999] flex items-center justify-end gap-1.5 select-none"
+                    style={{ bottom: 'max(0.55rem, env(safe-area-inset-bottom))' }}
                 >
-                    {onSetDeviceMode && (
-                        <>
-                            <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] mr-0.5 hidden sm:inline">Device:</span>
-                            {(['PC', 'MOBILE', 'TABLET'] as const).map(m => (
-                                <button
-                                    key={m}
-                                    type="button"
-                                    onClick={() => onSetDeviceMode(m)}
-                                    className={`px-1.5 sm:px-2 py-0.5 rounded-full font-bold transition-all flex items-center gap-0.5 cursor-pointer ${
-                                        currentMode === m 
-                                            ? 'bg-blue-600 text-white shadow-sm' 
-                                            : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
-                                    }`}
-                                    title={`Switch input mode to ${m}`}
-                                >
-                                    <span>{m === 'PC' ? '🖥️' : m === 'MOBILE' ? '📱' : '📲'}</span>
-                                    <span className="hidden xs:inline sm:inline">{m}</span>
-                                </button>
-                            ))}
-                        </>
+                    {controlsOpen && (
+                        <div className="bg-gray-900/95 backdrop-blur-md border border-gray-600/90 px-2 py-1.5 rounded-full flex items-center gap-1 shadow-2xl text-[10px] sm:text-[11px] max-w-[calc(100vw-3.75rem)] overflow-x-auto">
+                            {onSetDeviceMode && (
+                                <>
+                                    <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] mr-0.5 hidden sm:inline">Device:</span>
+                                    {(['PC', 'MOBILE', 'TABLET'] as const).map(m => (
+                                        <button
+                                            key={m}
+                                            type="button"
+                                            onClick={() => onSetDeviceMode(m)}
+                                            className={`px-1.5 sm:px-2 py-0.5 rounded-full font-bold transition-all flex items-center gap-0.5 cursor-pointer shrink-0 ${
+                                                currentMode === m 
+                                                    ? 'bg-blue-600 text-white shadow-sm' 
+                                                    : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
+                                            }`}
+                                            title={`Switch input mode to ${m}`}
+                                        >
+                                            <span>{m === 'PC' ? '🖥️' : m === 'MOBILE' ? '📱' : '📲'}</span>
+                                            <span className="hidden sm:inline">{m}</span>
+                                        </button>
+                                    ))}
+                                </>
+                            )}
+
+                            {onSetUiScale && (
+                                <>
+                                    <div className="h-3.5 w-px bg-gray-700 mx-0.5 shrink-0"></div>
+                                    <button
+                                        type="button"
+                                        onClick={() => onSetUiScale(Math.max(70, uiScalePercent - 10))}
+                                        className="w-6 h-6 rounded-full flex items-center justify-center text-gray-200 hover:text-white bg-gray-800/80 hover:bg-gray-700 font-black cursor-pointer text-xs shrink-0"
+                                        title="Make UI Smaller"
+                                    >
+                                        −
+                                    </button>
+                                    <span className="text-blue-400 font-mono font-bold text-[10px] min-w-[30px] text-center shrink-0">
+                                        {uiScalePercent}%
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => onSetUiScale(Math.min(140, uiScalePercent + 10))}
+                                        className="w-6 h-6 rounded-full flex items-center justify-center text-gray-200 hover:text-white bg-gray-800/80 hover:bg-gray-700 font-black cursor-pointer text-xs shrink-0"
+                                        title="Make UI Bigger"
+                                    >
+                                        +
+                                    </button>
+                                </>
+                            )}
+                        </div>
                     )}
 
-                    {onSetUiScale && (
-                        <>
-                            <div className="h-3 w-px bg-gray-700 mx-0.5"></div>
-                            <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] hidden sm:inline">UI:</span>
-                            <button
-                                type="button"
-                                onClick={() => onSetUiScale(Math.max(70, uiScalePercent - 10))}
-                                className="w-5 h-5 rounded flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-800 font-black cursor-pointer text-xs"
-                                title="Make UI Smaller"
-                            >
-                                -
-                            </button>
-                            <span className="text-blue-400 font-mono font-bold text-[10px] min-w-[30px] text-center">
-                                {uiScalePercent}%
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => onSetUiScale(Math.min(140, uiScalePercent + 10))}
-                                className="w-5 h-5 rounded flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-800 font-black cursor-pointer text-xs"
-                                title="Make UI Bigger"
-                            >
-                                +
-                            </button>
-                        </>
-                    )}
+                    <button
+                        type="button"
+                        onClick={() => setControlsOpen(open => !open)}
+                        className={`w-9 h-9 rounded-full border shadow-2xl flex items-center justify-center text-sm cursor-pointer transition-all shrink-0 backdrop-blur-md ${
+                            controlsOpen
+                                ? 'bg-blue-600 border-blue-300 text-white'
+                                : 'bg-gray-900/90 hover:bg-gray-800 border-gray-600 text-gray-200'
+                        }`}
+                        title={controlsOpen ? 'Collapse Display & Zoom Controls' : `Display & Zoom (${uiScalePercent}%)`}
+                        aria-label="Toggle Display & Zoom Controls"
+                        aria-expanded={controlsOpen}
+                    >
+                        {controlsOpen ? '✕' : '🔍'}
+                    </button>
                 </div>
             )}
         </div>
@@ -552,7 +571,7 @@ const loadState = (): GameState => {
 
 const App: React.FC = () => {
 
-  const [gameState, setGameState] = useState<GameState>(loadState());
+  const [gameState, setGameState] = useState<GameState>(() => loadState());
   const [currentPhase, setCurrentPhase] = useState<GamePhase | 'SETUP_AVATAR'>(GamePhase.TITLE);
   const [bootStage, setBootStage] = useState<'loading' | 'splash' | 'ready'>('loading');
   const [auditionCandidate, setAuditionCandidate] = useState<BandMember | null>(null);
@@ -2531,7 +2550,7 @@ const App: React.FC = () => {
           {bootStage === 'ready' && (
               <button 
                   onClick={toggleFullscreen}
-                  className="absolute top-4 left-20 z-[999] bg-gray-800/80 hover:bg-gray-700 text-white p-2 rounded shadow-lg border border-gray-600 transition-colors flex items-center justify-center w-10 h-10"
+                  className="absolute top-2.5 sm:top-4 left-2.5 sm:left-20 z-[999] bg-gray-800/80 hover:bg-gray-700 text-white p-1.5 sm:p-2 rounded shadow-lg border border-gray-600 transition-colors flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 text-sm sm:text-base"
                   title="Toggle Fullscreen"
               >
                   ⛶
@@ -2539,9 +2558,9 @@ const App: React.FC = () => {
           )}
 
           {/* Notification System */}
-          <div className="absolute top-4 right-4 z-[999] flex flex-col gap-2 pointer-events-none">
+          <div className="absolute top-3 right-3 z-[999] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-1.5rem)]">
               {appToast && (
-                  <div className={`pointer-events-auto border-l-4 p-3 shadow-2xl flex items-start justify-between gap-3 w-72 bg-gray-950/95 backdrop-blur-md ${
+                  <div className={`pointer-events-auto border-l-4 p-2.5 sm:p-3 shadow-2xl flex items-start justify-between gap-2 sm:gap-3 w-[min(18rem,calc(100vw-1.5rem))] bg-gray-950/95 backdrop-blur-md ${
                       appToast.tone === 'success' ? 'border-emerald-400' : appToast.tone === 'warn' ? 'border-red-500' : 'border-cyan-400'
                   }`}>
                       <div className="min-w-0">
@@ -2558,7 +2577,7 @@ const App: React.FC = () => {
                   </div>
               )}
               {notifications.map(n => (
-                  <div key={n.id} className={`bg-gray-900 border-l-4 border-yellow-500 p-3 shadow-lg animate-bounce-in flex items-center gap-3 w-64`}>
+                  <div key={n.id} className="bg-gray-900 border-l-4 border-yellow-500 p-2.5 sm:p-3 shadow-lg animate-bounce-in flex items-center gap-2.5 sm:gap-3 w-[min(16rem,calc(100vw-1.5rem))]">
                       <div className="text-2xl">{n.icon}</div>
                       <div>
                           <div className="text-[10px] text-gray-400 font-bold uppercase">Achievement</div>
@@ -2622,7 +2641,7 @@ const App: React.FC = () => {
                <>
                    <button 
                        onClick={() => setShowCreatorMenu(true)}
-                       className="absolute top-3 left-[360px] z-[999] bg-purple-600 hover:bg-purple-500 text-white p-1.5 rounded-lg shadow-lg border-2 border-white animate-pulse text-xs font-bold"
+                       className="absolute top-2.5 sm:top-4 left-12 sm:left-32 z-[999] bg-purple-600 hover:bg-purple-500 text-white w-8 h-8 sm:w-10 sm:h-10 rounded-lg shadow-lg border-2 border-white animate-pulse text-xs sm:text-sm font-bold flex items-center justify-center"
                        title="Open Creator Menu"
                    >
                        🛠️
