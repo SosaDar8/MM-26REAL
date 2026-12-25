@@ -4,6 +4,16 @@ import { auth, db, googleProvider, signInWithPopup, signOut, onAuthStateChanged,
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 
 import { InboxMessage } from '../types';
+import {
+    AUTO_SAVE_KEY,
+    MAX_MANUAL_SLOTS,
+    SAVE_SLOT_PREFIX,
+    compactGameStateForSave,
+    deleteSaveKey,
+    readRawLocalStorageCompacted,
+    writeAutoSaveSync,
+    writeSaveKey,
+} from '../services/saveStorage';
 
 const CREATOR_EMAIL = 'andrewdann79@gmail.com';
 const CREATOR_USERNAME = 'SosaDaGr8';
@@ -121,7 +131,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
 
                 if (updated) {
                     parsed.inbox = currentInbox;
-                    localStorage.setItem('MF_GAME_STATE', JSON.stringify(parsed));
+                    writeAutoSaveSync(parsed);
                 }
                 
                 setInboxMessages(currentInbox.sort((a, b) => b.timestamp - a.timestamp));
@@ -141,9 +151,10 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                     const userDoc = await getDoc(userDocRef);
                     if (!userDoc.exists()) {
                         let finalUsername = currentUser.displayName || 'Marcher';
+                        const safeFinalUsername = (finalUsername || 'Marcher').toLowerCase();
                         
                         // Check if default username is taken
-                        const usernameDocRef = doc(db, 'usernames', finalUsername.toLowerCase());
+                        const usernameDocRef = doc(db, 'usernames', safeFinalUsername);
                         const usernameDoc = await getDoc(usernameDocRef);
                         if (usernameDoc.exists() && usernameDoc.data()?.uid !== currentUser.uid) {
                             finalUsername = `${finalUsername}${Math.floor(Math.random() * 10000)}`;
@@ -158,7 +169,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                             createdAt: Date.now()
                         };
                         await setDoc(userDocRef, newProfile);
-                        await setDoc(doc(db, 'usernames', finalUsername.toLowerCase()), { uid: currentUser.uid });
+                        await setDoc(doc(db, 'usernames', (finalUsername || 'Marcher').toLowerCase()), { uid: currentUser.uid });
                         setUserProfileData(newProfile);
                         setEditUsername(finalUsername);
                     } else {
@@ -203,12 +214,14 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
         try {
             if (isSignUp) {
                 if (!username.trim()) throw new Error("Username is required.");
-                if (username.trim().toLowerCase() === CREATOR_USERNAME.toLowerCase() && email.trim().toLowerCase() !== CREATOR_EMAIL.toLowerCase()) {
+                const safeUser = (username || '').trim().toLowerCase();
+                const safeEmail = (email || '').trim().toLowerCase();
+                if (safeUser === (CREATOR_USERNAME || '').toLowerCase() && safeEmail !== (CREATOR_EMAIL || '').toLowerCase()) {
                     throw new Error("This username is reserved for the creator.");
                 }
                 
                 // Check if username is taken
-                const usernameDocRef = doc(db, 'usernames', username.trim().toLowerCase());
+                const usernameDocRef = doc(db, 'usernames', safeUser);
                 const usernameDoc = await getDoc(usernameDocRef);
                 if (usernameDoc.exists()) {
                     throw new Error("This username is already taken.");
@@ -258,13 +271,15 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
         setError(null);
         try {
             if (!editUsername.trim()) throw new Error("Username cannot be empty.");
-            if (editUsername.trim().toLowerCase() === CREATOR_USERNAME.toLowerCase() && user.email?.toLowerCase() !== CREATOR_EMAIL.toLowerCase()) {
+            const safeEdit = (editUsername || '').trim().toLowerCase();
+            const safeUserEmail = (user.email || '').toLowerCase();
+            if (safeEdit === (CREATOR_USERNAME || '').toLowerCase() && safeUserEmail !== (CREATOR_EMAIL || '').toLowerCase()) {
                 throw new Error("This username is reserved for the creator.");
             }
             
             // Check if username is taken
-            if (editUsername.trim().toLowerCase() !== user.displayName?.toLowerCase()) {
-                const usernameDocRef = doc(db, 'usernames', editUsername.trim().toLowerCase());
+            if (safeEdit !== (user.displayName || '').toLowerCase()) {
+                const usernameDocRef = doc(db, 'usernames', safeEdit);
                 const usernameDoc = await getDoc(usernameDocRef);
                 if (usernameDoc.exists()) {
                     throw new Error("This username is already taken.");
@@ -272,7 +287,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                 
                 // Delete old username
                 if (user.displayName) {
-                    await deleteDoc(doc(db, 'usernames', user.displayName.toLowerCase()));
+                    await deleteDoc(doc(db, 'usernames', (user.displayName || '').toLowerCase()));
                 }
                 // Claim new username
                 await setDoc(usernameDocRef, { uid: user.uid });
@@ -323,7 +338,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                     currentInbox[msgIndex].read = true;
                     parsed.inbox = currentInbox;
                     
-                    localStorage.setItem('MF_GAME_STATE', JSON.stringify(parsed));
+                    writeAutoSaveSync(parsed);
                     setInboxMessages([...currentInbox].sort((a, b) => b.timestamp - a.timestamp));
                     
                     setModalConfig({
@@ -351,7 +366,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                     currentInbox[msgIndex].read = true;
                     parsed.inbox = currentInbox;
                     
-                    localStorage.setItem('MF_GAME_STATE', JSON.stringify(parsed));
+                    writeAutoSaveSync(parsed);
                     setInboxMessages([...currentInbox].sort((a, b) => b.timestamp - a.timestamp));
                 }
             }
@@ -425,10 +440,10 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
 
         try {
             const allSaves: Record<string, string | null> = {
-                'MF_GAME_STATE': localStorage.getItem('MF_GAME_STATE')
+                'MF_GAME_STATE': readRawLocalStorageCompacted(AUTO_SAVE_KEY)
             };
-            for (let i = 1; i <= 5; i++) {
-                allSaves[`MF_SAVE_${i}`] = localStorage.getItem(`MF_SAVE_${i}`);
+            for (let i = 1; i <= MAX_MANUAL_SLOTS; i++) {
+                allSaves[`${SAVE_SLOT_PREFIX}${i}`] = readRawLocalStorageCompacted(`${SAVE_SLOT_PREFIX}${i}`);
             }
 
             const hasData = Object.values(allSaves).some(data => data !== null);
@@ -436,10 +451,15 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                 throw new Error("No active band or save slots found to save. Start a game first!");
             }
 
+            const serializedSaves = JSON.stringify(allSaves);
+            if (serializedSaves.length > 900000) {
+                throw new Error("Cloud save is too large (over 900 KB). Try clearing unused save slots or custom audio first.");
+            }
+
             const saveDocRef = doc(db, 'user_saves', user.uid);
             await setDoc(saveDocRef, {
                 uid: user.uid,
-                saveData: JSON.stringify(allSaves),
+                saveData: serializedSaves,
                 updatedAt: Date.now()
             });
 
@@ -499,19 +519,21 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
             try {
                 const allSaves = JSON.parse(data.saveData);
                 if (typeof allSaves === 'object' && allSaves !== null && !Array.isArray(allSaves) && (allSaves['MF_GAME_STATE'] !== undefined || allSaves['MF_SAVE_1'] !== undefined)) {
-                    if (allSaves['MF_GAME_STATE']) localStorage.setItem('MF_GAME_STATE', allSaves['MF_GAME_STATE']);
-                    for (let i = 1; i <= 5; i++) {
-                        if (allSaves[`MF_SAVE_${i}`]) {
-                            localStorage.setItem(`MF_SAVE_${i}`, allSaves[`MF_SAVE_${i}`]);
+                    if (allSaves['MF_GAME_STATE']) {
+                        await writeSaveKey(AUTO_SAVE_KEY, compactGameStateForSave(JSON.parse(allSaves['MF_GAME_STATE'])));
+                    }
+                    for (let i = 1; i <= MAX_MANUAL_SLOTS; i++) {
+                        if (allSaves[`${SAVE_SLOT_PREFIX}${i}`]) {
+                            await writeSaveKey(`${SAVE_SLOT_PREFIX}${i}`, compactGameStateForSave(JSON.parse(allSaves[`${SAVE_SLOT_PREFIX}${i}`])));
                         } else {
-                            localStorage.removeItem(`MF_SAVE_${i}`);
+                            await deleteSaveKey(`${SAVE_SLOT_PREFIX}${i}`);
                         }
                     }
                 } else {
-                    localStorage.setItem('MF_GAME_STATE', data.saveData);
+                    await writeSaveKey(AUTO_SAVE_KEY, compactGameStateForSave(JSON.parse(data.saveData)));
                 }
             } catch (e) {
-                localStorage.setItem('MF_GAME_STATE', data.saveData);
+                await writeSaveKey(AUTO_SAVE_KEY, compactGameStateForSave(JSON.parse(data.saveData)));
             }
 
             setCloudLoadSuccess(true);
@@ -553,10 +575,10 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
 
         try {
             const allSaves: Record<string, string | null> = {
-                'MF_GAME_STATE': localStorage.getItem('MF_GAME_STATE')
+                'MF_GAME_STATE': readRawLocalStorageCompacted(AUTO_SAVE_KEY)
             };
-            for (let i = 1; i <= 5; i++) {
-                allSaves[`MF_SAVE_${i}`] = localStorage.getItem(`MF_SAVE_${i}`);
+            for (let i = 1; i <= MAX_MANUAL_SLOTS; i++) {
+                allSaves[`${SAVE_SLOT_PREFIX}${i}`] = readRawLocalStorageCompacted(`${SAVE_SLOT_PREFIX}${i}`);
             }
 
             const hasData = Object.values(allSaves).some(data => data !== null);
@@ -564,12 +586,17 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                 throw new Error("No active band or save slots found to export. Start a game first!");
             }
 
+            const serializedSaves = JSON.stringify(allSaves);
+            if (serializedSaves.length > 900000) {
+                throw new Error("Shared save is too large (over 900 KB). Try clearing unused save slots or custom audio first.");
+            }
+
             const code = generateShareCode();
             const saveDocRef = doc(db, 'shared_saves', code);
             
             await setDoc(saveDocRef, {
                 code: code,
-                saveData: JSON.stringify(allSaves),
+                saveData: serializedSaves,
                 createdAt: Date.now()
             });
 
@@ -629,19 +656,21 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
             try {
                 const allSaves = JSON.parse(data.saveData);
                 if (typeof allSaves === 'object' && allSaves !== null && !Array.isArray(allSaves) && (allSaves['MF_GAME_STATE'] !== undefined || allSaves['MF_SAVE_1'] !== undefined)) {
-                    if (allSaves['MF_GAME_STATE']) localStorage.setItem('MF_GAME_STATE', allSaves['MF_GAME_STATE']);
-                    for (let i = 1; i <= 5; i++) {
-                        if (allSaves[`MF_SAVE_${i}`]) {
-                            localStorage.setItem(`MF_SAVE_${i}`, allSaves[`MF_SAVE_${i}`]);
+                    if (allSaves['MF_GAME_STATE']) {
+                        await writeSaveKey(AUTO_SAVE_KEY, compactGameStateForSave(JSON.parse(allSaves['MF_GAME_STATE'])));
+                    }
+                    for (let i = 1; i <= MAX_MANUAL_SLOTS; i++) {
+                        if (allSaves[`${SAVE_SLOT_PREFIX}${i}`]) {
+                            await writeSaveKey(`${SAVE_SLOT_PREFIX}${i}`, compactGameStateForSave(JSON.parse(allSaves[`${SAVE_SLOT_PREFIX}${i}`])));
                         } else {
-                            localStorage.removeItem(`MF_SAVE_${i}`);
+                            await deleteSaveKey(`${SAVE_SLOT_PREFIX}${i}`);
                         }
                     }
                 } else {
-                    localStorage.setItem('MF_GAME_STATE', data.saveData);
+                    await writeSaveKey(AUTO_SAVE_KEY, compactGameStateForSave(JSON.parse(data.saveData)));
                 }
             } catch (e) {
-                localStorage.setItem('MF_GAME_STATE', data.saveData);
+                await writeSaveKey(AUTO_SAVE_KEY, compactGameStateForSave(JSON.parse(data.saveData)));
             }
 
             setImportCode('');
@@ -777,7 +806,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                                         </div>
                                     </div>
                                     
-                                    {user.email?.toLowerCase() === CREATOR_EMAIL.toLowerCase() && (
+                                    {user.email && user.email.toLowerCase() === (CREATOR_EMAIL || '').toLowerCase() && (
                                         <div className="mt-4 p-3 bg-yellow-900/20 border border-yellow-700/50 rounded-lg">
                                             <label className="text-xs text-yellow-500 uppercase tracking-wider mb-2 block font-bold text-center">👑 Creator Exclusive Avatar</label>
                                             <div className="flex justify-center">
@@ -839,7 +868,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onClose }) => {
                                 <div className="flex items-center gap-2">
                                     <h3 className="text-2xl font-bold text-white flex items-center">
                                         {user.displayName || 'Marcher'}
-                                        {user.email?.toLowerCase() === CREATOR_EMAIL.toLowerCase() && (
+                                        {user.email && user.email.toLowerCase() === (CREATOR_EMAIL || '').toLowerCase() && (
                                             <span className="ml-2 text-yellow-400 text-xl" title="Creator">👑</span>
                                         )}
                                     </h3>

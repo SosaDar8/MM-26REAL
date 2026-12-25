@@ -10,12 +10,16 @@ interface BankAppProps {
 }
 
 export const BankApp: React.FC<BankAppProps> = ({ gameState, onTransaction, onBack }) => {
-    // Sort transactions by date (newest first) - assuming date is string ISO or comparable
-    // For this mock, we assume they are added sequentially.
-    const history = [...gameState.transactions].reverse();
+    const [statusError, setStatusError] = React.useState<string | null>(null);
+    const isCareerMode = gameState.mode === 'CAREER';
+    const career = gameState.career;
+    const balance = isCareerMode ? (career?.wallet || 0) : gameState.funds;
+    const rawHistory = isCareerMode ? (career?.transactions || []) : gameState.transactions;
+    const history = [...rawHistory].reverse();
 
     const handlePurchase = (item: string, cost: number) => {
-        if (gameState.funds >= cost) {
+        if (balance >= cost) {
+            setStatusError(null);
             onTransaction({
                 id: `tx-${Date.now()}`,
                 date: new Date().toLocaleDateString(),
@@ -25,7 +29,9 @@ export const BankApp: React.FC<BankAppProps> = ({ gameState, onTransaction, onBa
                 description: item
             });
         } else {
-            alert("Insufficient Funds!");
+            const msg = isCareerMode ? "Insufficient Student Wallet Balance!" : "Insufficient Funds!";
+            setStatusError(msg);
+            setTimeout(() => setStatusError(prev => (prev === msg ? null : prev)), 3000);
         }
     };
 
@@ -34,45 +40,85 @@ export const BankApp: React.FC<BankAppProps> = ({ gameState, onTransaction, onBa
             {/* Header */}
             <div className="bg-green-700 p-4 text-white shadow-md">
                 <div className="flex justify-between items-center">
-                    <span className="font-bold text-lg">First Pixel Bank</span>
-                    <button onClick={onBack} className="text-sm bg-green-800 px-2 py-1 rounded">Close</button>
+                    <span className="font-bold text-lg">{isCareerMode ? 'Campus Student Card' : 'First Pixel Bank'}</span>
+                    <button onClick={onBack} className="text-sm bg-green-800 px-2 py-1 rounded cursor-pointer">Close</button>
                 </div>
                 <div className="mt-4 text-center">
-                    <div className="text-sm opacity-80">Available Balance</div>
-                    <div className="text-4xl font-bold">${gameState.funds.toLocaleString()}</div>
+                    <div className="text-sm opacity-80">{isCareerMode ? 'Student Cash Balance' : 'Available Balance'}</div>
+                    <div className="text-4xl font-bold">${balance.toLocaleString()}</div>
                 </div>
+                {statusError && (
+                    <div className="mt-2 bg-red-950/90 border border-red-400 text-red-100 text-xs font-bold text-center py-1.5 px-2 rounded">
+                        {statusError}
+                    </div>
+                )}
             </div>
 
             {/* Actions */}
             <div className="grid grid-cols-2 gap-2 p-4 bg-white border-b border-gray-200">
-                <button 
-                    onClick={() => handlePurchase("New Uniforms Material", 500)}
-                    className="flex flex-col items-center justify-center p-2 bg-blue-50 rounded hover:bg-blue-100"
-                >
-                    <span className="text-2xl">👕</span>
-                    <span className="text-xs font-bold mt-1">Buy Uniforms ($500)</span>
-                </button>
-                <button 
-                    onClick={() => handlePurchase("Instrument Repair", 200)}
-                    className="flex flex-col items-center justify-center p-2 bg-orange-50 rounded hover:bg-orange-100"
-                >
-                    <span className="text-2xl">🔧</span>
-                    <span className="text-xs font-bold mt-1">Repairs ($200)</span>
-                </button>
-                <button 
-                    onClick={() => handlePurchase("Travel Bus Rental", 1000)}
-                    className="flex flex-col items-center justify-center p-2 bg-yellow-50 rounded hover:bg-yellow-100"
-                >
-                    <span className="text-2xl">🚌</span>
-                    <span className="text-xs font-bold mt-1">Travel Fund ($1k)</span>
-                </button>
-                <button 
-                    onClick={() => handlePurchase("Marketing Blast", 300)}
-                    className="flex flex-col items-center justify-center p-2 bg-purple-50 rounded hover:bg-purple-100"
-                >
-                    <span className="text-2xl">📢</span>
-                    <span className="text-xs font-bold mt-1">Ads ($300)</span>
-                </button>
+                {isCareerMode ? (
+                    <>
+                        <button 
+                            onClick={() => handlePurchase("Practice Pad & Sticks", 30)}
+                            className="flex flex-col items-center justify-center p-2 bg-blue-50 rounded hover:bg-blue-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">🥁</span>
+                            <span className="text-xs font-bold mt-1">Practice Pad ($30)</span>
+                        </button>
+                        <button 
+                            onClick={() => handlePurchase("Fast Food Combo Meal", 12)}
+                            className="flex flex-col items-center justify-center p-2 bg-orange-50 rounded hover:bg-orange-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">🍔</span>
+                            <span className="text-xs font-bold mt-1">Food Run ($12)</span>
+                        </button>
+                        <button 
+                            onClick={() => handlePurchase("Energy Drink 4-Pack", 15)}
+                            className="flex flex-col items-center justify-center p-2 bg-yellow-50 rounded hover:bg-yellow-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">⚡</span>
+                            <span className="text-xs font-bold mt-1">Energy Pack ($15)</span>
+                        </button>
+                        <button 
+                            onClick={() => handlePurchase("Section Merch Tee", 25)}
+                            className="flex flex-col items-center justify-center p-2 bg-purple-50 rounded hover:bg-purple-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">👕</span>
+                            <span className="text-xs font-bold mt-1">Section Tee ($25)</span>
+                        </button>
+                    </>
+                ) : (
+                    <>
+                        <button 
+                            onClick={() => handlePurchase("New Uniforms Material", 500)}
+                            className="flex flex-col items-center justify-center p-2 bg-blue-50 rounded hover:bg-blue-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">👕</span>
+                            <span className="text-xs font-bold mt-1">Buy Uniforms ($500)</span>
+                        </button>
+                        <button 
+                            onClick={() => handlePurchase("Instrument Repair", 200)}
+                            className="flex flex-col items-center justify-center p-2 bg-orange-50 rounded hover:bg-orange-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">🔧</span>
+                            <span className="text-xs font-bold mt-1">Repairs ($200)</span>
+                        </button>
+                        <button 
+                            onClick={() => handlePurchase("Travel Bus Rental", 1000)}
+                            className="flex flex-col items-center justify-center p-2 bg-yellow-50 rounded hover:bg-yellow-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">🚌</span>
+                            <span className="text-xs font-bold mt-1">Travel Fund ($1k)</span>
+                        </button>
+                        <button 
+                            onClick={() => handlePurchase("Marketing Blast", 300)}
+                            className="flex flex-col items-center justify-center p-2 bg-purple-50 rounded hover:bg-purple-100 cursor-pointer"
+                        >
+                            <span className="text-2xl">📢</span>
+                            <span className="text-xs font-bold mt-1">Ads ($300)</span>
+                        </button>
+                    </>
+                )}
             </div>
 
             {/* Transaction History */}

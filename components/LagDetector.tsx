@@ -1,16 +1,33 @@
 import React, { useState, useEffect, useRef } from 'react';
 
-export const LagDetector: React.FC = () => {
+interface LagDetectorProps {
+    onEnableRetroMode: () => void;
+    isRetroMode: boolean;
+}
+
+export const LagDetector: React.FC<LagDetectorProps> = ({ onEnableRetroMode, isRetroMode }) => {
     const [isLagging, setIsLagging] = useState(false);
     const [showWarning, setShowWarning] = useState(false);
+    const [hasDismissed, setHasDismissed] = useState(() => {
+        return localStorage.getItem('lagWarningDismissed') === 'true';
+    });
+
     const frameCount = useRef(0);
     const lastTime = useRef(performance.now());
     const lagFrames = useRef(0);
 
     useEffect(() => {
+        if (hasDismissed || isRetroMode) return;
+
         let animationFrameId: number;
 
         const checkFPS = () => {
+            if (document.hidden) {
+                frameCount.current = 0;
+                lastTime.current = performance.now();
+                animationFrameId = requestAnimationFrame(checkFPS);
+                return;
+            }
             const now = performance.now();
             frameCount.current++;
 
@@ -37,9 +54,20 @@ export const LagDetector: React.FC = () => {
         animationFrameId = requestAnimationFrame(checkFPS);
 
         return () => cancelAnimationFrame(animationFrameId);
-    }, [showWarning]);
+    }, [showWarning, hasDismissed, isRetroMode]);
 
-    if (!showWarning) return null;
+    if (!showWarning || hasDismissed || isRetroMode) return null;
+
+    const handleDismiss = () => {
+        setShowWarning(false);
+        setHasDismissed(true);
+        localStorage.setItem('lagWarningDismissed', 'true');
+    };
+
+    const handleRetroMode = () => {
+        onEnableRetroMode();
+        handleDismiss();
+    };
 
     return (
         <div className="fixed top-4 right-4 z-[100] bg-red-900 border-2 border-red-500 p-4 text-white shadow-lg animate-bounce-in max-w-sm">
@@ -51,16 +79,22 @@ export const LagDetector: React.FC = () => {
             </p>
             <ul className="text-xs list-disc pl-4 mb-4 space-y-1 text-gray-300">
                 <li>Close other browser tabs or applications.</li>
-                <li>Ensure hardware acceleration is enabled in your browser settings.</li>
-                <li>If playing a rhythm game, try a lower difficulty.</li>
-                <li>Refresh the page if the issue persists.</li>
+                <li>Turn on <strong>Retro Mode</strong> to disable complex effects.</li>
             </ul>
-            <button 
-                onClick={() => setShowWarning(false)}
-                className="w-full bg-red-800 hover:bg-red-700 border border-red-500 py-1 text-xs"
-            >
-                DISMISS
-            </button>
+            <div className="flex gap-2">
+                <button 
+                    onClick={handleRetroMode}
+                    className="flex-1 bg-yellow-600 hover:bg-yellow-500 text-black font-bold border border-yellow-400 py-2 text-xs"
+                >
+                    ENABLE RETRO MODE
+                </button>
+                <button 
+                    onClick={handleDismiss}
+                    className="flex-1 bg-red-800 hover:bg-red-700 border border-red-500 py-2 text-xs"
+                >
+                    DISMISS
+                </button>
+            </div>
         </div>
     );
 };

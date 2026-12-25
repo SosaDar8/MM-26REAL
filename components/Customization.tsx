@@ -1,9 +1,10 @@
 
 import React, { useState, useMemo } from 'react';
-import { GameState, Director, BandIdentity, DirectorTrait, BandMember, InstrumentType, Uniform, Drill, DrillFrame } from '../types';
+import { GameState, Director, BandIdentity, DirectorTrait, BandMember, InstrumentType, Uniform, Drill, DrillFrame, BandPose } from '../types';
 import { Button } from './Button';
 import { TRAIT_DESCRIPTIONS, MASCOTS, COLORS, SCHOOL_PREFIXES, SCHOOL_NOUNS, BAND_ADJECTIVES, BAND_NOUNS, SCHOOL_PRESETS, getRandomAppearance, OG_MEMBERS, containsProfanity, FORMER_DIRECTORS, TINY_FONT, GRID_SIZE, RECRUIT_NAMES, RECRUIT_SURNAMES, INITIAL_DRILL } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
+import { PoseSelector } from './PoseSelector';
 
 interface CustomizationProps {
   onComplete: (director: Director, identity: BandIdentity, bandName: string, initialLineup: BandMember[], initialUniform: Uniform, initialDrill?: Drill) => void;
@@ -29,6 +30,7 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
   const [secondaryColor, setSecondaryColor] = useState(COLORS[7].hex);
   const [errorMsg, setErrorMsg] = useState("");
   const [previewInstrument, setPreviewInstrument] = useState<InstrumentType>(InstrumentType.MACE);
+  const [previewPose, setPreviewPose] = useState<BandPose>('NONE');
 
   // Memoize random former director to ensure consistency in text
   const previousDirectorName = useMemo(() => FORMER_DIRECTORS[Math.floor(Math.random() * FORMER_DIRECTORS.length)], []);
@@ -72,7 +74,7 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
       // "Metro A&M University" -> "MAMU" -> maybe truncate to 2 or 3 chars.
       // Grid is 10x10.
       
-      const words = name.split(' ').filter(w => w.length > 0 && w.toLowerCase() !== 'the' && w.toLowerCase() !== 'of');
+      const words = (name || '').split(' ').filter(w => w && w.length > 0 && w.toLowerCase() !== 'the' && w.toLowerCase() !== 'of');
       let initials = "";
       words.forEach(w => {
           if (w.includes('&')) {
@@ -352,7 +354,7 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
         {step === 2 ? "Program Identity" : "Ensemble Configuration"}
       </h1>
 
-      <div className="bg-slate-800 p-8 border-4 border-white w-full max-w-4xl shadow-[12px_12px_0_rgba(0,0,0,0.5)] relative overflow-hidden h-[70vh] flex flex-col">
+      <div className="bg-slate-800 p-8 border-4 border-white w-full max-w-4xl shadow-[12px_12px_0_rgba(0,0,0,0.5)] relative overflow-hidden h-full max-h-[600px] flex flex-col">
         {step === 2 ? (
           <div className="space-y-6 overflow-y-auto pr-2 custom-scrollbar">
              {errorMsg && <div className="bg-red-600 text-white p-2 font-bold text-center border-2 border-white animate-pulse">{errorMsg}</div>}
@@ -540,7 +542,7 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
                                                         if (e.target.checked) setActiveInstruments(prev => ({...prev, 'TENORS': true}));
                                                     }}
                                                 />
-                                                <span className="text-xs">Waist Tenor</span>
+                                                <span className="text-xs">Waist / Leg Tenor</span>
                                             </label>
                                         </div>
                                     </div>
@@ -562,9 +564,16 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
                             instrument={previewInstrument}
                             uniform={previewUniform}
                             appearance={{ skinColor: '#dca586', hairColor: '#000', hairStyle: gender === 'FEMALE' ? 20 : 1, bodyType: 'average', accessoryId: 0 }}
-                            isPlaying={true}
+                            isPlaying={previewPose === 'PLAYING'}
+                            isMarching={previewPose === 'PLAYING'}
+                            pose={previewPose}
                         />
                     </div>
+                    <PoseSelector
+                        pose={previewPose}
+                        onChange={setPreviewPose}
+                        className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20"
+                    />
                 </div>
             </div>
         )}

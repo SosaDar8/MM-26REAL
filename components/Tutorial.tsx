@@ -94,6 +94,9 @@ export const Tutorial: React.FC<TutorialProps> = ({ gameState, onComplete }) => 
                             guardUniform={gameState.uniforms.find(u => u.id === gameState.guardUniformId)}
                             logoGrid={gameState.identity.bandLogo}
                             logoText={gameState.identity.bandLogoText}
+                            director={gameState.director}
+                            isMarching={false}
+                            gameState={gameState}
                          />
                     </div>
                 )}

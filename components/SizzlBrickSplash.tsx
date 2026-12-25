@@ -17,7 +17,6 @@ interface Ember {
   spark: boolean;
 }
 
-// 37-step Doom-style classic pixel fire palette (charcoal -> deep crimson -> flame orange -> blazing yellow -> white-hot)
 const FIRE_PALETTE: [number, number, number][] = [
   [7, 3, 2],
   [22, 6, 3],
@@ -50,7 +49,9 @@ const MAX_HEAT = FIRE_PALETTE.length - 1;
 
 const playIgnitionSfx = () => {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     if (ctx.state === 'suspended') {
@@ -59,7 +60,6 @@ const playIgnitionSfx = () => {
 
     const now = ctx.currentTime;
 
-    // Deep sub bass grill slam
     const boom = ctx.createOscillator();
     const boomGain = ctx.createGain();
     boom.type = 'triangle';
@@ -71,7 +71,6 @@ const playIgnitionSfx = () => {
     boom.start(now);
     boom.stop(now + 0.56);
 
-    // Filtered noise burst for literal flame whoosh + sizzle
     const dur = 1.6;
     const sampleCount = Math.floor(ctx.sampleRate * dur);
     const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
@@ -99,7 +98,7 @@ const playIgnitionSfx = () => {
     noise.start(now);
     noise.stop(now + dur);
 
-    setTimeout(() => {
+    window.setTimeout(() => {
       ctx.close().catch(() => {});
     }, 1900);
   } catch {
@@ -124,7 +123,6 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
     onComplete();
   }, [onComplete]);
 
-  // Sequence choreography
   useEffect(() => {
     phaseRef.current = 'ignite';
     const timers: number[] = [];
@@ -140,17 +138,8 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
       }, 480)
     );
 
-    timers.push(
-      window.setTimeout(() => {
-        setFlashOpacity(0);
-      }, 680)
-    );
-
-    timers.push(
-      window.setTimeout(() => {
-        setShake(false);
-      }, 900)
-    );
+    timers.push(window.setTimeout(() => setFlashOpacity(0), 680));
+    timers.push(window.setTimeout(() => setShake(false), 900));
 
     timers.push(
       window.setTimeout(() => {
@@ -174,18 +163,13 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
       }, 4650)
     );
 
-    timers.push(
-      window.setTimeout(() => {
-        finish();
-      }, 5300)
-    );
+    timers.push(window.setTimeout(() => finish(), 5300));
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
     };
   }, [finish]);
 
-  // Keyboard skip
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
@@ -197,7 +181,6 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [finish]);
 
-  // Real-time 60fps cellular pixel fire + glowing spark/ember canvas
   useEffect(() => {
     const fireCanvas = fireCanvasRef.current;
     const emberCanvas = emberCanvasRef.current;
@@ -233,7 +216,9 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
 
     const embers: Ember[] = [];
     const spawnEmber = (originX: number, originY: number, burst = false) => {
-      const angle = burst ? -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4 : -Math.PI / 2 + (Math.random() - 0.5) * 0.65;
+      const angle = burst
+        ? -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4
+        : -Math.PI / 2 + (Math.random() - 0.5) * 0.65;
       const speed = burst ? 2.5 + Math.random() * 10 : 1.0 + Math.random() * 3.6;
       const palettePick = ['#fff9d6', '#ffe066', '#ff9f1c', '#ff5400', '#e61c00'];
       embers.push({
@@ -256,13 +241,12 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
       tick++;
       const currentPhase = phaseRef.current;
 
-      // Control fire intensity per splash phase
       let intensity = 0.72;
       let decayChance = 2;
       if (currentPhase === 'ignite') {
         intensity = 0.55;
         decayChance = 3;
-      } else if (currentPhase === 'slam') {
+      } else if (currentPhase === 'slam' || currentPhase === 'out') {
         intensity = 1.0;
         decayChance = 1;
       } else if (currentPhase === 'hold') {
@@ -271,12 +255,8 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
       } else if (currentPhase === 'title') {
         intensity = 0.92;
         decayChance = 1;
-      } else if (currentPhase === 'out') {
-        intensity = 1.0;
-        decayChance = 1;
       }
 
-      // Seed bottom fuel row (stronger under center grill area)
       const bottomOffset = (gridH - 1) * gridW;
       for (let x = 0; x < gridW; x++) {
         const distCenter = Math.abs(x / gridW - 0.5) * 2;
@@ -285,14 +265,15 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
         if (currentPhase === 'ignite' && distCenter > Math.min(1, tick / 22)) {
           heat[bottomOffset + x] = 0;
         } else if (flicker < intensity * centerBoost + 0.15) {
-          const val = Math.round(MAX_HEAT * (0.72 + Math.random() * 0.28) * Math.min(1, centerBoost + 0.28));
+          const val = Math.round(
+            MAX_HEAT * (0.72 + Math.random() * 0.28) * Math.min(1, centerBoost + 0.28)
+          );
           heat[bottomOffset + x] = Math.min(MAX_HEAT, val);
         } else {
           heat[bottomOffset + x] = Math.max(0, Math.round(MAX_HEAT * 0.45));
         }
       }
 
-      // Propagate cellular fire upward with slight wind jitter
       for (let y = 0; y < gridH - 1; y++) {
         const row = y * gridW;
         const below = (y + 1) * gridW;
@@ -301,16 +282,18 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
           if (src === 0) {
             heat[row + x] = 0;
           } else {
-            const rand = Math.floor(Math.random() * 3); // 0, 1, 2
+            const rand = Math.floor(Math.random() * 3);
             const dstX = Math.max(0, Math.min(gridW - 1, x - rand + 1));
             const heightFactor = y < gridH * 0.3 ? 1 : 0;
             const cool = Math.random() < 0.52 ? rand % (decayChance + 1) : 0;
-            heat[row + dstX] = Math.max(0, src - cool - (heightFactor && Math.random() < 0.4 ? 1 : 0));
+            heat[row + dstX] = Math.max(
+              0,
+              src - cool - (heightFactor && Math.random() < 0.4 ? 1 : 0)
+            );
           }
         }
       }
 
-      // Paint fire imageData (transparent background when cool so warm gradient shows)
       const data = imageData.data;
       for (let i = 0; i < heat.length; i++) {
         const hVal = heat[i];
@@ -330,7 +313,6 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
       }
       fireCtx.putImageData(imageData, 0, 0);
 
-      // Foreground ember / spark burst physics
       const ew = emberCanvas.width;
       const eh = emberCanvas.height;
       emberCtx.clearRect(0, 0, ew, eh);
@@ -340,11 +322,14 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
         const cx = ew / 2;
         const cy = eh * 0.5;
         for (let i = 0; i < 110; i++) {
-          spawnEmber(cx + (Math.random() - 0.5) * ew * 0.35, cy + (Math.random() - 0.5) * eh * 0.16, true);
+          spawnEmber(
+            cx + (Math.random() - 0.5) * ew * 0.35,
+            cy + (Math.random() - 0.5) * eh * 0.16,
+            true
+          );
         }
       }
 
-      // Ambient rising embers from bottom flames
       const ambientRate = currentPhase === 'ignite' ? 2 : 5;
       for (let i = 0; i < ambientRate; i++) {
         if (Math.random() < 0.8) {
@@ -395,11 +380,10 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
       role="button"
       tabIndex={0}
       aria-label="Skip SizzlBrick Studios intro"
-      className={`fixed inset-0 z-[200] overflow-hidden cursor-pointer select-none bg-[#070302] transition-opacity duration-700 ${
+      className={`fixed inset-0 z-[2000] overflow-hidden cursor-pointer select-none bg-[#070302] transition-opacity duration-700 ${
         phase === 'out' ? 'opacity-0' : 'opacity-100'
       }`}
     >
-      {/* Ambient furnace backdrop glow */}
       <div
         className="absolute inset-0 pointer-events-none transition-opacity duration-500"
         style={{
@@ -409,14 +393,12 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
         }}
       />
 
-      {/* Roaring cellular pixel fire canvas */}
       <canvas
         ref={fireCanvasRef}
         className="absolute inset-0 w-full h-full pointer-events-none opacity-95"
         style={{ imageRendering: 'pixelated' }}
       />
 
-      {/* Vignette to frame the flames dramatically */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
@@ -425,13 +407,11 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
         }}
       />
 
-      {/* Center Stage (shakes on logo slam) */}
       <div
         className={`relative z-10 w-full h-full flex flex-col items-center justify-center px-6 transition-transform ${
           shake ? 'animate-[crank-shake_0.09s_infinite]' : ''
         }`}
       >
-        {/* SizzlBrick Studios Logo Reveal */}
         <div
           className={`flex flex-col items-center transition-all duration-300 ease-out ${
             showLogo
@@ -442,7 +422,6 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
           }`}
         >
           <div className="relative">
-            {/* Pulsing fiery backlight behind grill bowl */}
             <div
               className="absolute -inset-6 rounded-full blur-3xl opacity-80 animate-pulse pointer-events-none"
               style={{
@@ -475,7 +454,6 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
           </div>
         </div>
 
-        {/* Game Title Flash */}
         <div
           className={`flex flex-col items-center text-center transition-all duration-300 ${
             showTitle
@@ -504,13 +482,11 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
         </div>
       </div>
 
-      {/* Foreground sparks and ember burst canvas */}
       <canvas
         ref={emberCanvasRef}
         className="absolute inset-0 w-full h-full pointer-events-none z-20"
       />
 
-      {/* White-gold ignition flash */}
       <div
         className="absolute inset-0 pointer-events-none z-30 transition-opacity duration-200"
         style={{
@@ -520,7 +496,6 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
         }}
       />
 
-      {/* Subtle skip cue */}
       <div className="absolute bottom-5 right-6 z-40 font-mono text-xs sm:text-sm tracking-[0.25em] uppercase text-orange-200/60 pointer-events-none">
         TAP OR PRESS ANY KEY TO SKIP
       </div>

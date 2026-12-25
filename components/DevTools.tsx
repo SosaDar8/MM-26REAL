@@ -106,7 +106,7 @@ export const DevTools: React.FC<DevToolsProps> = ({ gameState, setGameState, set
                 <div className="absolute bottom-12 right-0 bg-black/90 border-2 border-green-500 p-4 w-80 shadow-2xl rounded-lg backdrop-blur-md">
                     <h3 className="text-green-400 font-mono font-bold mb-4 border-b border-green-800 pb-2">DEV CONSOLE</h3>
                     
-                    <div className="space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
+                    <div className="space-y-4 max-h-[480px] overflow-y-auto custom-scrollbar">
                         <div>
                             <label className="text-xs text-gray-400 font-bold block mb-1">RESOURCES</label>
                             <div className="grid grid-cols-2 gap-2">

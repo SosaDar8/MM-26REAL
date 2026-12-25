@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { GameState, BandMember, ScheduleEvent, EventType, InstrumentType, Uniform, ShopItem, CustomAsset, RoomDecoration } from '../types';
 import { Button } from './Button';
-import { generateBalancedRoster, RECRUIT_NAMES, RECRUIT_SURNAMES } from '../constants';
+import { generateBalancedRoster, RECRUIT_NAMES, RECRUIT_SURNAMES, DEFAULT_UNIFORMS, DEFAULT_APPEARANCE } from '../constants';
 import { FactoryMode } from './FactoryMode';
+import { BandMemberVisual, DEFAULT_ARM_LENGTH, DEFAULT_ARM_WIDTH, getScaledArmMetrics, setGlobalArmMetrics } from './BandMemberVisual';
 
 interface CreatorMenuProps {
     gameState: GameState;
@@ -11,8 +12,9 @@ interface CreatorMenuProps {
 }
 
 export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameState, onClose }) => {
-    const [activeTab, setActiveTab] = useState<'MEMBERS' | 'EVENTS' | 'UNIFORMS' | 'SHOP' | 'FACTORY' | 'BAND ROOM'>('MEMBERS');
+    const [activeTab, setActiveTab] = useState<'MEMBERS' | 'PROPORTIONS' | 'EVENTS' | 'UNIFORMS' | 'SHOP' | 'FACTORY' | 'BAND ROOM'>('MEMBERS');
     const [showFactory, setShowFactory] = useState(false);
+    const [previewBodyType, setPreviewBodyType] = useState<'slim' | 'average' | 'heavy'>('average');
 
     // Add Member State
     const [newMemberName, setNewMemberName] = useState('');
@@ -36,10 +38,16 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
 
     // Band Room State
     const [selectedDecorType, setSelectedDecorType] = useState<RoomDecoration['type']>('POSTER');
+    const [creatorNotice, setCreatorNotice] = useState<string | null>(null);
+
+    const showCreatorNotice = (msg: string) => {
+        setCreatorNotice(msg);
+        setTimeout(() => setCreatorNotice(prev => (prev === msg ? null : prev)), 3500);
+    };
 
     const handleAddMember = () => {
         if (!newMemberName && !useRandomName) {
-            alert("Please enter a name or select 'Random Name'");
+            showCreatorNotice("Please enter a name or select 'Random Name'.");
             return;
         }
         
@@ -81,7 +89,7 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
 
             const newMember: BandMember = {
                 ...baseMember,
-                id: `creator_member_${Date.now()}_${i}`,
+                id: `creator_member_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
                 name: name,
                 instrument: instrument,
                 marchSkill: newMemberSkill,
@@ -98,7 +106,7 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
         }));
         if (!useRandomName) setNewMemberName('');
         setNewMemberQuantity(1);
-        alert(`Added ${newMemberQuantity} member(s) to the band!`);
+        showCreatorNotice(`Added ${newMemberQuantity} member(s) to the band!`);
     };
 
     const handleAddEvent = () => {
@@ -119,7 +127,7 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
         }));
         setNewEventName('');
         setNewEventOpponent('');
-        alert(`Added event: ${newEventName}`);
+        showCreatorNotice(`Added event: ${newEventName}`);
     };
 
     const handleAddUniform = () => {
@@ -140,7 +148,7 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
             uniforms: [...prev.uniforms, newUniform]
         }));
         setNewUniformName('');
-        alert(`Added uniform: ${newUniformName}. You can edit it in the Uniform Editor.`);
+        showCreatorNotice(`Added uniform: ${newUniformName}. Edit it in the Uniform Editor.`);
     };
 
     const handleAddShopItem = () => {
@@ -159,7 +167,7 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
             unlockedItems: [...prev.unlockedItems, newItem.id] // Auto-unlock for creator
         }));
         setNewShopItemName('');
-        alert(`Added ${newShopItemName} to the shop and unlocked it!`);
+        showCreatorNotice(`Added ${newShopItemName} to the shop and unlocked it!`);
     };
 
     const handleSaveAsset = (newAsset: CustomAsset) => {
@@ -168,7 +176,7 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
             customAssets: [...(prev.customAssets || []), newAsset]
         }));
         setShowFactory(false);
-        alert(`Fabricated new asset: ${newAsset.name}`);
+        showCreatorNotice(`Fabricated new asset: ${newAsset.name}`);
     };
 
     const handleAddDecoration = () => {
@@ -216,7 +224,7 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
 
     return (
         <div className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 font-sans animate-fade-in">
-            <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-purple-500 text-white p-6 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-[0_0_50px_rgba(168,85,247,0.2)]">
+            <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-purple-500 text-white p-6 rounded-2xl w-full max-w-4xl max-h-[640px] overflow-y-auto shadow-[0_0_50px_rgba(168,85,247,0.2)]">
                 <div className="flex justify-between items-center mb-8 border-b border-purple-500/30 pb-4">
                     <div className="flex items-center gap-4">
                         <span className="text-4xl">🛠️</span>
@@ -228,14 +236,21 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
                     <button onClick={onClose} className="text-gray-400 hover:text-white text-3xl font-bold transition-colors">&times;</button>
                 </div>
 
+                {creatorNotice && (
+                    <div className="mb-4 bg-purple-950/90 border border-purple-400 text-purple-100 px-4 py-2 rounded-lg text-xs font-bold flex justify-between items-center">
+                        <span>{creatorNotice}</span>
+                        <button onClick={() => setCreatorNotice(null)} className="cursor-pointer font-black">✕</button>
+                    </div>
+                )}
+
                 <div className="flex gap-2 mb-8 overflow-x-auto pb-2 scrollbar-hide">
-                    {(['MEMBERS', 'EVENTS', 'UNIFORMS', 'SHOP', 'FACTORY', 'BAND ROOM'] as const).map(tab => (
+                    {(['MEMBERS', 'PROPORTIONS', 'EVENTS', 'UNIFORMS', 'SHOP', 'FACTORY', 'BAND ROOM'] as const).map(tab => (
                         <button
                             key={tab}
                             onClick={() => setActiveTab(tab)}
                             className={`px-6 py-3 font-bold rounded-lg uppercase whitespace-nowrap transition-all duration-200 transform hover:scale-105 ${activeTab === tab ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
                         >
-                            {tab}
+                            {tab === 'PROPORTIONS' ? 'BODY & ARMS' : tab}
                         </button>
                     ))}
                 </div>
@@ -351,6 +366,157 @@ export const CreatorMenu: React.FC<CreatorMenuProps> = ({ gameState, setGameStat
                             </div>
                         </div>
                     )}
+
+                    {activeTab === 'PROPORTIONS' && (() => {
+                        const curLength = gameState.settings?.defaultArmLength ?? DEFAULT_ARM_LENGTH;
+                        const curWidth = gameState.settings?.defaultArmWidth ?? DEFAULT_ARM_WIDTH;
+                        const previewUniform = gameState.uniforms?.find(u => u.id === gameState.activeUniformId) || gameState.uniforms?.[0] || DEFAULT_UNIFORMS[0];
+                        const baseAppearance = gameState.director?.appearance || gameState.members?.[0]?.appearance || DEFAULT_APPEARANCE;
+                        const slimMetrics = getScaledArmMetrics('slim', curLength, curWidth);
+                        const avgMetrics = getScaledArmMetrics('average', curLength, curWidth);
+                        const heavyMetrics = getScaledArmMetrics('heavy', curLength, curWidth);
+
+                        const updateArmSettings = (nextLength: number, nextWidth: number) => {
+                            setGlobalArmMetrics(nextLength, nextWidth);
+                            setGameState(prev => ({
+                                ...prev,
+                                settings: {
+                                    ...prev.settings,
+                                    defaultArmLength: nextLength,
+                                    defaultArmWidth: nextWidth
+                                }
+                            }));
+                        };
+
+                        return (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                                <div className="space-y-6 bg-gray-800/80 p-6 rounded-xl border border-purple-500/30">
+                                    <div className="flex justify-between items-center border-b border-purple-500/30 pb-3">
+                                        <div>
+                                            <h3 className="text-xl font-bold text-purple-300">Character Arm Controls</h3>
+                                            <p className="text-xs text-gray-400">Adjust global arm length &amp; width (scales automatically per body type)</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                updateArmSettings(DEFAULT_ARM_LENGTH, DEFAULT_ARM_WIDTH);
+                                                showCreatorNotice('Reset arms to default dimensions (64px × 17px).');
+                                            }}
+                                            className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-xs font-bold text-white rounded border border-gray-500 cursor-pointer"
+                                        >
+                                            Reset Default
+                                        </button>
+                                    </div>
+
+                                    {/* Arm Length Slider */}
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-xs font-bold uppercase tracking-wider text-gray-300">Default Arm Length</label>
+                                            <span className="font-mono text-sm font-black text-purple-300 bg-black/40 px-2.5 py-0.5 rounded border border-purple-500/40">
+                                                {curLength}px
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min={36}
+                                            max={90}
+                                            step={1}
+                                            value={curLength}
+                                            onChange={e => updateArmSettings(Number(e.target.value), curWidth)}
+                                            className="w-full accent-purple-500 cursor-pointer"
+                                        />
+                                        <div className="flex justify-between text-[10px] text-gray-500 font-mono">
+                                            <span>36px (Short)</span>
+                                            <span>64px (Default)</span>
+                                            <span>90px (Long)</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Arm Width Slider */}
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-xs font-bold uppercase tracking-wider text-gray-300">Default Arm Width</label>
+                                            <span className="font-mono text-sm font-black text-pink-300 bg-black/40 px-2.5 py-0.5 rounded border border-pink-500/40">
+                                                {curWidth}px
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min={10}
+                                            max={28}
+                                            step={1}
+                                            value={curWidth}
+                                            onChange={e => updateArmSettings(curLength, Number(e.target.value))}
+                                            className="w-full accent-pink-500 cursor-pointer"
+                                        />
+                                        <div className="flex justify-between text-[10px] text-gray-500 font-mono">
+                                            <span>10px (Thin)</span>
+                                            <span>17px (Default)</span>
+                                            <span>28px (Thick)</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Body-Type Scaling Breakdown */}
+                                    <div className="bg-black/40 border border-gray-700 rounded-lg p-3.5 space-y-2">
+                                        <div className="text-[10px] font-black uppercase tracking-widest text-gray-400">Body-Type Scaled Output</div>
+                                        <div className="grid grid-cols-3 gap-2 text-center">
+                                            <div className={`p-2 rounded border ${previewBodyType === 'slim' ? 'bg-purple-900/50 border-purple-400' : 'bg-gray-900/60 border-gray-700'}`}>
+                                                <div className="text-[10px] font-bold text-gray-400 uppercase">Slim</div>
+                                                <div className="text-xs font-mono font-bold text-white">{slimMetrics.armWidth}w × {slimMetrics.armHeight}h</div>
+                                            </div>
+                                            <div className={`p-2 rounded border ${previewBodyType === 'average' ? 'bg-purple-900/50 border-purple-400' : 'bg-gray-900/60 border-gray-700'}`}>
+                                                <div className="text-[10px] font-bold text-gray-400 uppercase">Average</div>
+                                                <div className="text-xs font-mono font-bold text-white">{avgMetrics.armWidth}w × {avgMetrics.armHeight}h</div>
+                                            </div>
+                                            <div className={`p-2 rounded border ${previewBodyType === 'heavy' ? 'bg-purple-900/50 border-purple-400' : 'bg-gray-900/60 border-gray-700'}`}>
+                                                <div className="text-[10px] font-bold text-gray-400 uppercase">Heavy</div>
+                                                <div className="text-xs font-mono font-bold text-white">{heavyMetrics.armWidth}w × {heavyMetrics.armHeight}h</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Live Character Preview */}
+                                <div className="bg-gray-900/90 border border-gray-700 rounded-xl p-6 flex flex-col items-center justify-between min-h-[340px]">
+                                    <div className="w-full flex justify-between items-center mb-3">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Live Body-Type Preview</span>
+                                        <div className="flex gap-1.5">
+                                            {(['slim', 'average', 'heavy'] as const).map(bt => (
+                                                <button
+                                                    key={bt}
+                                                    type="button"
+                                                    onClick={() => setPreviewBodyType(bt)}
+                                                    className={`px-2.5 py-1 text-[10px] font-black uppercase rounded border cursor-pointer transition-colors ${
+                                                        previewBodyType === bt
+                                                            ? 'bg-purple-600 border-purple-300 text-white'
+                                                            : 'bg-gray-800 border-gray-600 text-gray-400 hover:text-white'
+                                                    }`}
+                                                >
+                                                    {bt}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex-1 flex items-center justify-center py-4">
+                                        <BandMemberVisual
+                                            instrument={InstrumentType.TRUMPET}
+                                            uniform={previewUniform}
+                                            appearance={{ ...baseAppearance, bodyType: previewBodyType }}
+                                            scale={1.45}
+                                            showInstrument={false}
+                                            customAssets={gameState.customAssets}
+                                            bandIdentity={gameState.identity}
+                                        />
+                                    </div>
+
+                                    <div className="text-[11px] text-gray-400 text-center font-mono">
+                                        Showing <span className="text-purple-300 font-bold uppercase">{previewBodyType}</span> body type &bull; Applies immediately across all characters
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })()}
 
                     {activeTab === 'EVENTS' && (
                         <div className="space-y-6 max-w-xl mx-auto">

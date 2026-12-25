@@ -75,6 +75,7 @@
         },
         "bandData": {
           "type": "string",
+          "maxLength": 900000,
           "description": "JSON stringified band data (members, uniforms, identity)."
         },
         "updatedAt": {
@@ -95,6 +96,7 @@
         },
         "saveData": {
           "type": "string",
+          "maxLength": 900000,
           "description": "JSON stringified full game state."
         },
         "updatedAt": {
@@ -111,10 +113,12 @@
       "properties": {
         "code": {
           "type": "string",
+          "pattern": "^[A-Z0-9]{6}$",
           "description": "The 6-character share code."
         },
         "saveData": {
           "type": "string",
+          "maxLength": 900000,
           "description": "JSON stringified game state."
         },
         "createdAt": {

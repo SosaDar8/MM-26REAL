@@ -3,11 +3,16 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { RhythmGame } from './RhythmGame';
 import { Button } from './Button';
 import { generateAnnouncerCommentary } from '../services/geminiService';
-import { DirectorTrait, Uniform, BandIdentity, BattleMove, BattleMoveType, BandMember, InstrumentType, GameState } from '../types';
+import { DirectorTrait, Uniform, BandIdentity, BattleMove, BattleMoveType, BandMember, InstrumentType, GameState, MusicTrack } from '../types';
 import { BandMemberVisual } from './BandMemberVisual';
-import { getRandomAppearance, generateOpponentIdentity, BATTLE_MOVES, DEFAULT_UNIFORMS } from '../constants';
+import { getRandomAppearance, generateOpponentIdentity, BATTLE_MOVES, DEFAULT_UNIFORMS, getSectionDisplayName } from '../constants';
 import { soundManager } from '../services/soundManager';
+import { getCustomTrackSequence } from '../services/musicSequencer';
 import { HackerMenu } from './HackerMenu';
+import { PerformanceGradeOverview } from './PerformanceGradeOverview';
+import { evaluatePerformance } from '../services/gradeEvaluator';
+import { PerformanceGradeOverviewData } from '../types';
+import { stadiumClassicArt, drumlineCloseupArt } from '../services/artAssets';
 
 interface StandBattleProps {
   onWin: (reward: number) => void;
@@ -22,11 +27,15 @@ interface StandBattleProps {
   members?: BandMember[]; // Pass in actual members for visualization
   gameState?: GameState;
   setGameState?: React.Dispatch<React.SetStateAction<GameState>>;
+  battleType?: string;
+  onExit?: () => void;
+  isArcade?: boolean;
 }
 
 export const StandBattle: React.FC<StandBattleProps> = ({ 
     onWin, 
     onLose, 
+    onExit,
     directorTrait, 
     playerUniform = DEFAULT_UNIFORMS[0],
     dmUniform,
@@ -36,13 +45,21 @@ export const StandBattle: React.FC<StandBattleProps> = ({
     opponentName = "RIVALS",
     members = [],
     gameState,
-    setGameState
+    setGameState,
+    battleType,
+    isArcade = false
 }) => {
   const [phase, setPhase] = useState<'SELECT_MOVE' | 'BATTLE_RESOLUTION' | 'RHYTHM_GAME' | 'OPPONENT_TURN' | 'ROUND_RESULT'>('SELECT_MOVE');
   const [playerScore, setPlayerScore] = useState(0);
   const [opponentScore, setOpponentScore] = useState(0);
   const [round, setRound] = useState(1);
-  const [announcerText, setAnnouncerText] = useState("CHOOSE YOUR ATTACK!");
+  const [announcerText, setAnnouncerText] = useState(
+      battleType === 'DRUMLINE' 
+          ? "DRUMLINE DUEL! LAY DOWN THE CHOPS!" 
+          : isArcade 
+              ? "ARCADE DUEL! CHOOSE YOUR ATTACK!" 
+              : "CHOOSE YOUR ATTACK!"
+  );
   const [showHackerMenu, setShowHackerMenu] = useState(false);
   
   // RPG State
@@ -54,6 +71,18 @@ export const StandBattle: React.FC<StandBattleProps> = ({
   // Round results
   const [lastPlayerScore, setLastPlayerScore] = useState(0);
   const [lastOpponentScore, setLastOpponentScore] = useState(0);
+  const [playedTracks, setPlayedTracks] = useState<any[]>([]);
+  const [oppTrack, setOppTrack] = useState<any | undefined>(undefined);
+  const [battleEvaluation, setBattleEvaluation] = useState<PerformanceGradeOverviewData | null>(null);
+  const [battleWinState, setBattleWinState] = useState<boolean>(false);
+
+  // Dynamic Groove Theft Counter-Strike State
+  const [theftActive, setTheftActive] = useState(false);
+  const [theftBeats, setTheftBeats] = useState<number>(0);
+  const [theftSuccess, setTheftSuccess] = useState(false);
+  const opponentTurnTimerRef = React.useRef<any>(null);
+  const theftOpenTimerRef = React.useRef<any>(null);
+  const finalScoreRef = React.useRef<{ player: number; opp: number }>({ player: 0, opp: 0 });
 
   const opponentData = useMemo(() => {
       if (gameState?.rivalIdentity && gameState?.activeEventId?.startsWith('COMMUNITY_BATTLE')) {
@@ -129,7 +158,7 @@ export const StandBattle: React.FC<StandBattleProps> = ({
       }, 3000);
   };
 
-  const handleRhythmComplete = (score: number, energy: number) => {
+  const handleRhythmComplete = (score: number, energy: number, accuracy?: number, track?: MusicTrack) => {
       // Calculate final score based on RPG outcome
       const finalPlayerScore = Math.floor(score * multiplier * (directorTrait === DirectorTrait.SHOWMAN ? 1.1 : 1.0));
       
@@ -142,6 +171,11 @@ export const StandBattle: React.FC<StandBattleProps> = ({
       setLastPlayerScore(finalPlayerScore);
       setLastOpponentScore(finalOppScore);
 
+      // Save the track that was played if we received one, so MeTube can replay it!
+      if (track) {
+          setPlayedTracks(prev => [...prev, track]);
+      }
+
       setPhase('OPPONENT_TURN');
       setAnnouncerText("OPPONENT'S TURN!");
       
@@ -150,56 +184,166 @@ export const StandBattle: React.FC<StandBattleProps> = ({
       const types: ('cadence' | 'song' | 'chant')[] = ['cadence', 'song', 'chant'];
       const type = types[Math.floor(Math.random() * types.length)];
       
-      soundManager.startOpponentBand(intensity, quality, type);
+      let customAudioUrl;
+      let customSequence;
+      let customBpm;
+      let stolenTrackRef;
+
+      // 30% chance for opponent to "steal" a custom track if available and they have advantage or neutral
+      if (gameState?.musicLibrary && gameState.musicLibrary.filter(t => t.isCustom).length > 0 && Math.random() < 0.3 && advantage !== 'PLAYER') {
+          const customTracks = gameState.musicLibrary.filter(t => t.isCustom);
+          const stolenTrack = customTracks[Math.floor(Math.random() * customTracks.length)];
+          customAudioUrl = stolenTrack.audioUrl;
+          customSequence = stolenTrack.sequence;
+          customBpm = stolenTrack.bpm;
+          stolenTrackRef = stolenTrack;
+          setAnnouncerText(`THEY STOLE YOUR SONG: ${stolenTrack.title}!`);
+      } else {
+          // Play a regular track from the library as opponent
+          const stdTracks = gameState?.musicLibrary ? gameState.musicLibrary.filter(t => !t.isCustom) : [];
+          if (stdTracks.length > 0) stolenTrackRef = stdTracks[Math.floor(Math.random() * stdTracks.length)];
+          if (stolenTrackRef) {
+              customAudioUrl = stolenTrackRef.audioUrl;
+              customSequence = stolenTrackRef.sequence || getCustomTrackSequence(stolenTrackRef.category, stolenTrackRef.bpm, stolenTrackRef.id);
+              customBpm = stolenTrackRef.bpm;
+          }
+      }
+      
+      setOppTrack(stolenTrackRef);
+      
+      soundManager.startOpponentBand(intensity, quality, type, customAudioUrl, customSequence, customBpm);
+
+       // Opponent plays for 5-7 seconds
+       const playDuration = customAudioUrl || customSequence ? 7000 : 5200;
+       finalScoreRef.current = { player: finalPlayerScore, opp: finalOppScore };
+       setTheftActive(false);
+       setTheftBeats(0);
+       setTheftSuccess(false);
+
+       // Open Groove Theft Counter-Strike Window after 1.5s
+       if (theftOpenTimerRef.current) clearTimeout(theftOpenTimerRef.current);
+       theftOpenTimerRef.current = setTimeout(() => {
+           setTheftActive(true);
+           setAnnouncerText("⚡ THEFT OPPORTUNITY: CUT 'EM OFF & STEAL THE GROOVE! ⚡");
+           soundManager.playSubBassPunch(1.0);
+       }, 1500);
+
+       if (opponentTurnTimerRef.current) clearTimeout(opponentTurnTimerRef.current);
+       opponentTurnTimerRef.current = setTimeout(() => {
+           completeRoundResolution(finalPlayerScore, finalOppScore);
+       }, playDuration);
+   };
+
+  // Complete Round Resolution (used by both normal timeout and successful theft)
+  const completeRoundResolution = (finalPlayerScore: number, finalOppScore: number) => {
+      soundManager.stopOpponentBand();
+      setTheftActive(false);
+      setPlayerScore(p => p + finalPlayerScore);
+      setOpponentScore(o => o + finalOppScore);
+      setLastPlayerScore(finalPlayerScore);
+      setLastOpponentScore(finalOppScore);
+
+      setPhase('ROUND_RESULT');
+      
+      const roundWin = finalPlayerScore > finalOppScore;
+      setAnnouncerText(roundWin ? "ROUND WON!" : "ROUND LOST!");
+      if(roundWin) soundManager.playSuccess(); else soundManager.playError();
 
       setTimeout(() => {
-          soundManager.stopOpponentBand();
-          setPlayerScore(p => p + finalPlayerScore);
-          setOpponentScore(o => o + finalOppScore);
+          if (round >= 3) {
+              const isWin = playerScore + finalPlayerScore > opponentScore + finalOppScore;
+              
+              window.dispatchEvent(new CustomEvent('mf-phone-action', {
+                  detail: { action: 'ADD_CLIPS', data: 2 }
+              }));
 
-          setPhase('ROUND_RESULT');
-          
-          const roundWin = finalPlayerScore > finalOppScore;
-          setAnnouncerText(roundWin ? "ROUND WON!" : "ROUND LOST!");
-          if(roundWin) soundManager.playSuccess(); else soundManager.playError();
+              const prefix = battleType === 'FIFTH_QUARTER' ? '5th Quarter' : battleType === 'ZERO_QUARTER' ? 'Zero Quarter' : 'Stand Battle';
+              const battleVideo = {
+                  id: `battle-${Date.now()}`,
+                  title: `${prefix} vs ${opponentData.identity.schoolName} (${isWin ? 'VICTORY' : 'DEFEAT'})`,
+                  thumbnail: battleType === 'DRUMLINE' ? drumlineCloseupArt : stadiumClassicArt,
+                  views: Math.floor(Math.random() * 5000) + 1000,
+                  likes: Math.floor(Math.random() * 500) + 50,
+                  duration: playedTracks.length > 0 && playedTracks[playedTracks.length - 1]?.duration ? playedTracks[playedTracks.length - 1].duration : "3:45",
+                  timestamp: "Just now",
+                  category: 'BATTLE',
+                  track: playedTracks.length > 0 ? playedTracks[playedTracks.length - 1] : undefined,
+                  replayData: playedTracks.length > 0 ? {
+                      trackIds: playedTracks.map(t => t.id),
+                      type: 'BATTLE',
+                      totalDurationSeconds: playedTracks.reduce((total, track) => total + (track.duration ? (parseInt(track.duration.split(':')[0]) * 60 + parseInt(track.duration.split(':')[1] || '0')) : 120), 0)
+                  } : undefined
+              };
+              window.dispatchEvent(new CustomEvent('mf-phone-action', {
+                  detail: { action: 'ADD_BATTLE_VIDEO', data: battleVideo }
+              }));
 
-          setTimeout(() => {
-              if (round >= 3) {
-                  const isWin = playerScore + finalPlayerScore > opponentScore + finalOppScore;
-                  
-                  // Award clips for the battle
-                  window.dispatchEvent(new CustomEvent('mf-phone-action', {
-                      detail: { action: 'ADD_CLIPS', data: 2 } // Battles are intense, 2 clips
-                  }));
-
-                  // Add battle video to MeTube
-                  const battleVideo = {
-                      id: `battle-${Date.now()}`,
-                      title: `${isWin ? 'VICTORY' : 'BATTLE'} vs ${opponentData.identity.schoolName}`,
-                      thumbnail: `https://picsum.photos/seed/battle-${Date.now()}/400/225`,
-                      views: Math.floor(Math.random() * 5000) + 1000,
-                      likes: Math.floor(Math.random() * 500) + 50,
-                      duration: "3:45",
-                      timestamp: "Just now",
-                      category: 'BATTLE'
-                  };
-                  window.dispatchEvent(new CustomEvent('mf-phone-action', {
-                      detail: { action: 'ADD_BATTLE_VIDEO', data: battleVideo }
-                  }));
-
-                  if (isWin) {
-                      onWin(1000);
-                  } else {
-                      onLose();
-                  }
-              } else {
-                  setRound(r => r + 1);
-                  setPhase('SELECT_MOVE');
-                  setAnnouncerText("NEXT ROUND! CHOOSE WISELY.");
-              }
-          }, 3000);
-      }, 5000); // 5 seconds of opponent playing
+              setBattleWinState(isWin);
+              const evalData = evaluatePerformance({
+                  score: playerScore + finalPlayerScore,
+                  opponentScore: opponentScore + finalOppScore,
+                  opponentName: opponentData.identity.schoolName,
+                  crowdEnergy: isWin ? 85 : 35,
+                  accuracy: isWin ? 0.88 : 0.62,
+                  totalNotes: 120,
+                  hitNotes: isWin ? 106 : 74,
+                  maxCombo: isWin ? 35 : 14,
+                  crankHits: isWin ? 12 : 3,
+                  directorName: gameState?.director?.name || 'DR. MARCUS PAYNE',
+                  directorTitle: 'DIRECTOR OF BANDS',
+                  trackTitle: playedTracks.length > 0 ? (playedTracks[playedTracks.length - 1]?.title || 'STAND BATTLE CADENCE') : 'STAND BATTLE CADENCE',
+                  performanceType: prefix
+              });
+              setBattleEvaluation(evalData);
+          } else {
+              setRound(r => r + 1);
+              setPhase('SELECT_MOVE');
+              setAnnouncerText("NEXT ROUND! CHOOSE WISELY.");
+          }
+      }, 3000);
   };
+
+  // Execute Groove Theft Beat
+  const executeTheftBeat = () => {
+      if (!theftActive || theftSuccess || phase !== 'OPPONENT_TURN') return;
+      const nextBeats = theftBeats + 1;
+      setTheftBeats(nextBeats);
+      soundManager.playSnareCalloutLive(0);
+      soundManager.playSubBassPunch(1.1);
+
+      if (nextBeats >= 3) {
+          // CUT 'EM OFF!
+          setTheftSuccess(true);
+          setTheftActive(false);
+          soundManager.stopOpponentBand();
+          soundManager.playBattleCutoffChime();
+          soundManager.playCrowdRoarSwell(80);
+
+          if (opponentTurnTimerRef.current) clearTimeout(opponentTurnTimerRef.current);
+          if (theftOpenTimerRef.current) clearTimeout(theftOpenTimerRef.current);
+
+          const stolenBonus = 2200;
+          setAnnouncerText(`🔥 OH MY GOODNESS! ${identity?.schoolName?.toUpperCase() || 'YOU'} CUT 'EM OFF! GROOVE STOLEN! 🔥`);
+          
+          setTimeout(() => {
+              completeRoundResolution(finalScoreRef.current.player + stolenBonus, Math.max(0, Math.floor(finalScoreRef.current.opp * 0.25)));
+          }, 1800);
+      }
+  };
+
+  // Keyboard listener for Space/C/Enter to execute theft during opponent turn
+  useEffect(() => {
+      const handleTheftKey = (e: KeyboardEvent) => {
+          if (phase === 'OPPONENT_TURN' && theftActive && !theftSuccess) {
+              if (e.code === 'Space' || e.key === 'c' || e.key === 'C' || e.key === 'Enter') {
+                  e.preventDefault();
+                  executeTheftBeat();
+              }
+          }
+      };
+      window.addEventListener('keydown', handleTheftKey);
+      return () => window.removeEventListener('keydown', handleTheftKey);
+  }, [phase, theftActive, theftSuccess, theftBeats]);
 
   // Helper to render a group of band members
   const renderBandGroup = (isPlayer: boolean, count: number) => {
@@ -237,15 +381,36 @@ export const StandBattle: React.FC<StandBattleProps> = ({
     <div className="w-full h-full flex flex-col bg-slate-900 relative font-mono text-white">
        {/* Top Bar */}
        <div className="h-16 bg-black border-b-4 border-blue-600 flex justify-between items-center px-4 z-10 shadow-lg">
-           <div className="text-blue-400 font-black text-2xl flex flex-col">
-               <span className="text-[10px] text-gray-400">YOU</span>
-               {playerScore}
+           <div className="flex items-center gap-3">
+               {onExit && (
+                   <button 
+                       onClick={onExit}
+                       className="bg-red-950/80 hover:bg-red-800 border-2 border-red-500 hover:border-red-400 text-white font-mono font-bold text-xs px-2.5 py-1.5 rounded flex items-center gap-1 shadow-lg transition-all cursor-pointer"
+                       title="Exit Arcade"
+                   >
+                       <span>◀</span>
+                       <span>EXIT</span>
+                   </button>
+               )}
+               <div className="text-blue-400 font-black text-xl sm:text-2xl flex flex-col">
+                   <span className="text-[10px] text-gray-400">YOU</span>
+                   {playerScore}
+               </div>
            </div>
-           <div className="text-yellow-400 font-black text-3xl animate-pulse tracking-widest bg-gray-900 px-4 py-1 border-2 border-yellow-600">
-               ROUND {round}/3
+
+           <div className="flex flex-col items-center">
+               {isArcade && (
+                   <span className="text-[9px] font-black uppercase tracking-widest text-amber-400 bg-amber-950/80 px-2 py-0.5 rounded border border-amber-500/50 -mb-1 animate-pulse">
+                       ⚡ ARCADE: {battleType === 'DRUMLINE' ? 'DRUMLINE CADENCE DUEL' : 'STAND BATTLE DUEL'}
+                   </span>
+               )}
+               <div className="text-yellow-400 font-black text-2xl sm:text-3xl animate-pulse tracking-widest bg-gray-900 px-4 py-0.5 border-2 border-yellow-600">
+                   ROUND {round}/3
+               </div>
            </div>
-           <div className="text-red-500 font-black text-2xl flex flex-col text-right">
-               <span className="text-[10px] text-gray-400">RIVAL</span>
+
+           <div className="text-red-500 font-black text-xl sm:text-2xl flex flex-col text-right">
+               <span className="text-[10px] text-gray-400">{opponentData.identity.schoolName || 'RIVAL'}</span>
                {opponentScore}
            </div>
        </div>
@@ -258,11 +423,30 @@ export const StandBattle: React.FC<StandBattleProps> = ({
        </div>
 
        {/* Main Content */}
-       <div className="flex-grow relative flex items-center justify-center">
+       <div className="flex-grow relative flex items-center justify-center overflow-hidden">
+           <img
+               src={battleType === 'DRUMLINE' ? drumlineCloseupArt : stadiumClassicArt}
+               alt="Stand Battle Arena"
+               className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+               style={{ imageRendering: 'pixelated' }}
+           />
+           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/50 to-slate-950/80 pointer-events-none"></div>
            
            {/* RPG SELECTION PHASE */}
            {phase === 'SELECT_MOVE' && (
-               <div className="w-full max-w-5xl grid grid-cols-3 gap-8 p-8 animate-fade-in">
+               <div className="w-full max-w-5xl flex flex-col gap-4 p-8 animate-fade-in relative z-10">
+                   <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-black uppercase tracking-wider">
+                       <span className="bg-amber-950/90 border border-amber-400/60 text-amber-300 px-3 py-1 rounded-full">
+                           🎺 {getSectionDisplayName(gameState || identity, 'BRASS')}
+                       </span>
+                       <span className="bg-red-950/90 border border-red-400/60 text-red-200 px-3 py-1 rounded-full">
+                           🥁 {getSectionDisplayName(gameState || identity, 'DRUMLINE')}
+                       </span>
+                       <span className="bg-blue-950/90 border border-blue-400/60 text-blue-200 px-3 py-1 rounded-full">
+                           🎶 {getSectionDisplayName(gameState || identity, 'WOODWINDS')}
+                       </span>
+                   </div>
+                   <div className="grid grid-cols-3 gap-8">
                    {BATTLE_MOVES.map(move => (
                        <button 
                             key={move.id} 
@@ -280,6 +464,7 @@ export const StandBattle: React.FC<StandBattleProps> = ({
                            </div>
                        </button>
                    ))}
+                   </div>
                </div>
            )}
 
@@ -341,20 +526,105 @@ export const StandBattle: React.FC<StandBattleProps> = ({
                      members={members} // Pass actual members so visualizer shows them
                      logoGrid={identity?.bandLogo || gameState?.identity.bandLogo}
                      logoText={identity?.bandLogoText || gameState?.identity.bandLogoText}
+                     gameState={gameState} // Pass gameState for access to identity.bannerText
+                     musicLibrary={gameState?.musicLibrary}
+                     director={gameState?.director}
+                     isMarching={false}
                    />
                </div>
            )}
 
-           {/* OPPONENT TURN PHASE */}
-           {phase === 'OPPONENT_TURN' && (
-               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-40">
-                   <h2 className="text-4xl font-black text-red-500 mb-8 animate-pulse">{opponentName} IS PLAYING!</h2>
-                   <div className="scale-150 mb-12">
-                       {renderBandGroup(false, 7)}
-                   </div>
-                   <div className="text-xl text-gray-300 italic">Listen closely...</div>
-               </div>
-           )}
+            {/* OPPONENT TURN PHASE WITH DYNAMIC GROOVE THEFT */}
+            {phase === 'OPPONENT_TURN' && (
+                <div className="absolute inset-0 z-40">
+                    <RhythmGame 
+                      difficulty="medium"
+                      onComplete={() => {}} 
+                      uniform={opponentData.uniform}
+                      tuneType="BATTLE"
+                      environment="ARENA"
+                      logoText={opponentName}
+                      gameState={gameState}
+                      musicLibrary={gameState?.musicLibrary}
+                      director={undefined}
+                      isMarching={false}
+                      members={Array.from({ length: 20 }, (_, i) => ({ id: i, name: `Member ${i}`, instrument: [InstrumentType.TRUMPET, InstrumentType.TROMBONE, InstrumentType.SNARE, InstrumentType.BASS, InstrumentType.CYMBAL, InstrumentType.TUBA, InstrumentType.MELLOPHONE, InstrumentType.BARITONE, InstrumentType.TENOR_QUADS, InstrumentType.TENOR_CHEST, InstrumentType.TENOR_WAIST, InstrumentType.MAJORETTE][i % 12], skill: 75, energy: 100, morale: 100, appearance: getRandomAppearance() }))}
+                      autoPlay={true}
+                      forceTrack={oppTrack}
+                    />
+                    
+                    {/* Header Announcement */}
+                    <div className="absolute top-10 left-0 right-0 flex flex-col items-center pointer-events-none z-50">
+                        <h2 className="text-3xl sm:text-4xl font-black text-red-500 mb-2 animate-pulse drop-shadow-[0_2px_10px_rgba(239,68,68,0.8)]">
+                            {opponentName} IS PLAYING!
+                        </h2>
+                        <div className="text-sm sm:text-base text-yellow-300 font-bold italic bg-black/75 px-5 py-1.5 rounded-full border border-yellow-500/50 shadow-lg">
+                            {announcerText}
+                        </div>
+                    </div>
+
+                    {/* DYNAMIC GROOVE THEFT COUNTER-STRIKE HUD */}
+                    {theftActive && !theftSuccess && (
+                        <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-[70] w-11/12 max-w-lg bg-black/90 border-4 border-yellow-400 rounded-2xl p-4 shadow-[0_0_40px_rgba(234,179,8,0.7)] flex flex-col items-center text-center animate-bounce-in">
+                            <div className="flex items-center gap-2 text-yellow-400 font-black text-xs sm:text-sm tracking-wider uppercase mb-1">
+                                <span className="animate-pulse">⚡</span>
+                                <span>GROOVE THEFT OPPORTUNITY</span>
+                                <span className="animate-pulse">⚡</span>
+                            </div>
+                            
+                            <p className="text-[11px] text-gray-300 mb-3">
+                                Tap 3 beats in rhythm or press <span className="text-yellow-400 font-bold font-mono">SPACE / ENTER</span> to cut them off!
+                            </p>
+
+                            {/* 3 Beat Step Indicators */}
+                            <div className="flex gap-3 mb-3">
+                                {[1, 2, 3].map(beat => (
+                                    <div 
+                                        key={beat} 
+                                        className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center font-black text-base transition-all ${
+                                            theftBeats >= beat 
+                                                ? 'bg-gradient-to-tr from-yellow-400 to-amber-500 text-black border-white shadow-[0_0_15px_rgba(234,179,8,1)] scale-110' 
+                                                : 'bg-neutral-900 text-gray-500 border-neutral-700'
+                                        }`}
+                                    >
+                                        {beat === 3 ? '✂️' : beat}
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Big Action Tap Button */}
+                            <button
+                                onClick={executeTheftBeat}
+                                className="w-full bg-gradient-to-r from-red-600 via-rose-500 to-yellow-500 hover:from-red-500 hover:to-yellow-400 text-white font-black text-sm sm:text-base py-3 px-6 rounded-xl border-2 border-white shadow-2xl uppercase tracking-wider transition-all transform active:scale-95 cursor-pointer animate-pulse"
+                            >
+                                {theftBeats === 0 && "⚡ STRIKE BEAT 1 (SPACE)"}
+                                {theftBeats === 1 && "🔥 STRIKE BEAT 2 (SPACE)"}
+                                {theftBeats === 2 && "✂️ CUT 'EM OFF! (SPACE)"}
+                            </button>
+                        </div>
+                    )}
+
+                    {/* THEFT SUCCESS FULL-SCREEN FLASH */}
+                    {theftSuccess && (
+                        <div className="absolute inset-0 z-[80] bg-black/85 flex flex-col items-center justify-center pointer-events-none animate-bounce-in">
+                            <div className="text-5xl sm:text-7xl font-black text-yellow-400 italic tracking-tighter drop-shadow-[0_0_40px_rgba(234,179,8,1)] animate-pulse text-center">
+                                🔥 GROOVE STOLEN! 🔥
+                            </div>
+                            <div className="text-xl sm:text-2xl text-white font-pixel uppercase tracking-widest mt-2 drop-shadow-md">
+                                ✂️ RIVALS CUT OFF • +2,200 STEAL BONUS ✂️
+                            </div>
+                            <div className="text-sm font-mono text-cyan-400 mt-2 bg-black/70 px-4 py-1 rounded-full border border-cyan-400 animate-pulse">
+                                THE STADIUM BELONGS TO US!
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Semi-transparent backdrop when theft is not active */}
+                    {!theftActive && !theftSuccess && (
+                        <div className="absolute inset-0 z-[60] pointer-events-none"></div>
+                    )}
+                </div>
+            )}
 
            {/* ROUND RESULT */}
            {phase === 'ROUND_RESULT' && (
@@ -376,6 +646,35 @@ export const StandBattle: React.FC<StandBattleProps> = ({
        )}
        {showHackerMenu && gameState && setGameState && (
            <HackerMenu gameState={gameState} setGameState={setGameState} onClose={() => setShowHackerMenu(false)} />
+       )}
+
+       {/* BATTLE PERFORMANCE GRADE OVERVIEW */}
+       {battleEvaluation && (
+           <PerformanceGradeOverview
+               data={battleEvaluation}
+               onContinue={() => {
+                   setBattleEvaluation(null);
+                   if (battleWinState) {
+                       onWin(1000);
+                   } else {
+                       onLose();
+                   }
+               }}
+               onRetry={isArcade ? () => {
+                   setBattleEvaluation(null);
+                   setPlayerScore(0);
+                   setOpponentScore(0);
+                   setRound(1);
+                   setPhase('SELECT_MOVE');
+                   setAnnouncerText(battleType === 'DRUMLINE' ? "DRUMLINE REMATCH! LAY DOWN THE CHOPS!" : "ARCADE REMATCH! ROUND 1!");
+                   soundManager.playSuccess();
+               } : undefined}
+               performanceType={isArcade ? (battleType === 'DRUMLINE' ? 'ARCADE DRUMLINE DUEL' : 'ARCADE STAND BATTLE') : (battleType || 'STAND BATTLE')}
+               schoolColors={{
+                   primary: identity?.primaryColor || gameState?.identity?.primaryColor || '#1e3a8a',
+                   secondary: identity?.secondaryColor || gameState?.identity?.secondaryColor || '#f59e0b'
+               }}
+           />
        )}
     </div>
   );

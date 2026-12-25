@@ -1,9 +1,10 @@
 
 import React, { useState, useEffect } from 'react';
-import { Director, DirectorOutfit, Appearance, Uniform, InstrumentType, TransformConfig, ShopItem, CustomAsset, BandIdentity } from '../types';
+import { Director, DirectorOutfit, Appearance, Uniform, InstrumentType, TransformConfig, ShopItem, CustomAsset, BandIdentity, BandPose } from '../types';
 import { Button } from './Button';
 import { COLORS, HAIR_STYLES_MALE, HAIR_STYLES_FEMALE, CLOTHING_OPTIONS, SHOP_ITEMS, FACE_OPTIONS } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
+import { PoseSelector } from './PoseSelector';
 
 interface AvatarEditorProps {
     director: Director;
@@ -13,9 +14,10 @@ interface AvatarEditorProps {
     customShopItems?: ShopItem[];
     customAssets?: CustomAsset[];
     bandIdentity?: BandIdentity;
+    isStudent?: boolean;
 }
 
-export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, onBack, unlockedItems = [], customShopItems = [], customAssets = [], bandIdentity }) => {
+export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, onBack, unlockedItems = [], customShopItems = [], customAssets = [], bandIdentity, isStudent = false }) => {
     // Local state for gender to allow toggling
     const [gender, setGender] = useState<'MALE' | 'FEMALE'>(director.gender || 'MALE');
 
@@ -42,6 +44,7 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
     const [view, setView] = useState<'FRONT' | 'BACK'>('FRONT');
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [transformTarget, setTransformTarget] = useState<'HAIR' | 'HAT' | 'ACCESSORY' | 'EYES' | 'BROWS' | 'FACIAL_HAIR' | 'GLASSES'>('HAIR');
+    const [previewPose, setPreviewPose] = useState<BandPose>('NONE');
     
     // Drag Logic
     const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -188,8 +191,8 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
 
         let hatStyle: any = 'none';
         if (activeOutfit.hatId === 'hat_shako') hatStyle = 'shako';
-        else if (activeOutfit.hatId === 'hat_beanie') hatStyle = 'beret'; // Beanie reuses beret shape approx
-        else if (activeOutfit.hatId === 'hat_cap') hatStyle = 'cap';
+        else if (activeOutfit.hatId === 'hat_beanie') hatStyle = 'beret';
+        else if (activeOutfit.hatId === 'hat_cap' || activeOutfit.hatId === 'hat_snapback') hatStyle = 'cap';
         else if (activeOutfit.hatId === 'hat_bucket') hatStyle = 'bucket';
         else if (activeOutfit.hatId === 'hat_stetson') hatStyle = 'stetson';
         else if (activeOutfit.hatId === 'hat_bearskin') hatStyle = 'bearskin';
@@ -200,13 +203,15 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
         else if (activeOutfit.hatId === 'hat_pride') hatStyle = 'pride_hat';
 
         let jacketStyle: any = 'tshirt';
-        // Precise mapping for HBCU gear
+        // Precise mapping for student and director tops
         if (activeOutfit.topId === 'top_varsity') jacketStyle = 'varsity';
-        else if (activeOutfit.topId === 'top_hoodie') jacketStyle = 'hoodie';
+        else if (activeOutfit.topId === 'top_hoodie' || activeOutfit.topId === 'top_campus_hoodie') jacketStyle = 'hoodie';
         else if (activeOutfit.topId === 'top_suit') jacketStyle = 'suit';
         else if (activeOutfit.topId === 'top_hbcu') jacketStyle = 'hbcu_heritage'; 
-        else if (activeOutfit.topId === 'top_windbreaker') jacketStyle = 'windbreaker';
+        else if (activeOutfit.topId === 'top_windbreaker' || activeOutfit.topId === 'top_section_windbreaker') jacketStyle = 'windbreaker';
         else if (activeOutfit.topId === 'top_polo') jacketStyle = 'polo';
+        else if (activeOutfit.topId === 'top_vest') jacketStyle = 'vest';
+        else if (activeOutfit.topId === 'top_rehearsal_tank') jacketStyle = 'tank_top';
         else if (activeOutfit.topId === 'top_unitard') jacketStyle = 'unitard';
         else if (activeOutfit.topId === 'top_dress') jacketStyle = 'dress';
         else if (activeOutfit.topId === 'top_bodysuit') jacketStyle = 'bodysuit';
@@ -214,8 +219,10 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
         else if (activeOutfit.topId === 'top_pride_shirt') jacketStyle = 'pride_shirt';
 
         let pantsStyle: any = 'regular';
-        if (activeOutfit.bottomId === 'bot_shorts') pantsStyle = 'shorts';
+        if (activeOutfit.bottomId === 'bot_shorts' || activeOutfit.bottomId === 'bot_rehearsal_shorts') pantsStyle = 'shorts';
         else if (activeOutfit.bottomId === 'bot_slacks') pantsStyle = 'slacks';
+        else if (activeOutfit.bottomId === 'bot_jeans') pantsStyle = 'jeans';
+        else if (activeOutfit.bottomId === 'bot_student_joggers' || activeOutfit.bottomId === 'bot_track_pants') pantsStyle = 'sweatpants';
         else if (activeOutfit.bottomId === 'bot_skirt') pantsStyle = 'skirt';
         else if (activeOutfit.bottomId === 'bot_leggings') pantsStyle = 'leggings';
         else if (activeOutfit.bottomId === 'bottom_pride_pants') pantsStyle = 'pride_pants';
@@ -225,9 +232,11 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
             name: 'Director Preview',
             jacketColor: activeOutfit.topColor || '#fff',
             pantsColor: activeOutfit.bottomColor || '#000',
-            hatColor: activeOutfit.topColor || '#fff', 
+            hatColor: activeOutfit.hatColor || activeOutfit.topColor || '#fff', 
             plumeColor: activeOutfit.secondaryColor || activeOutfit.accentColor || 'transparent',
-            accentColor: activeOutfit.accentColor || '#f00', 
+            accentColor: activeOutfit.secondaryColor || activeOutfit.accentColor || '#fbbf24', 
+            tieColor: activeOutfit.secondaryColor || activeOutfit.accentColor || '#fbbf24',
+            shoeColor: activeOutfit.shoeColor || '#111',
             hatStyle,
             jacketStyle,
             pantsStyle,
@@ -235,23 +244,43 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
             bottomId: activeOutfit.bottomId,
             hatId: activeOutfit.hatId,
             logoPlacement: activeOutfit.logoPlacement
-        };
+        } as Uniform;
     };
 
-    const EXTENDED_CLOTHING = {
+    const isStudentMode = Boolean(isStudent || director.name === 'New Band Member' || director.name.includes('Student') || director.currentOutfitId?.startsWith('s_fit'));
+
+    const STUDENT_ALLOWED_TOPS = ['top_basic_tee', 'top_freshman_tee', 'top_section_windbreaker', 'top_rehearsal_tank', 'top_campus_hoodie', 'top_hoodie', 'top_varsity', 'top_pride_shirt'];
+    const STUDENT_ALLOWED_BOTTOMS = ['bot_jeans', 'bot_student_joggers', 'bot_track_pants', 'bot_rehearsal_shorts', 'bot_shorts', 'bottom_pride_pants'];
+    const STUDENT_ALLOWED_HATS = ['hat_cap', 'hat_snapback', 'hat_beanie', 'hat_bucket', 'hat_pride'];
+
+    const DIRECTOR_ALLOWED_TOPS = ['top_suit', 'top_polo', 'top_vest', 'top_varsity', 'top_hbcu', 'top_windbreaker', 'top_pride_shirt'];
+    const DIRECTOR_ALLOWED_BOTTOMS = ['bot_slacks', 'bot_jeans', 'bottom_pride_pants'];
+    const DIRECTOR_ALLOWED_HATS = ['hat_fedora', 'hat_trilby', 'hat_bowler', 'hat_cap', 'hat_stetson', 'hat_pride'];
+
+    const EXTENDED_CLOTHING = isStudentMode ? {
         TOPS: [
-            ...CLOTHING_OPTIONS.TOPS.filter(t => ['top_suit', 'top_polo', 'top_vest'].includes(t.id)),
-            { id: 'top_pride_shirt', name: 'Pride Shirt' },
+            ...CLOTHING_OPTIONS.TOPS.filter(t => STUDENT_ALLOWED_TOPS.includes(t.id)),
             ...customAssets.filter(a => a.type === 'JACKET').map(a => ({ id: a.id, name: a.name }))
         ],
         BOTTOMS: [
-            ...CLOTHING_OPTIONS.BOTTOMS.filter(b => ['bot_slacks'].includes(b.id)),
-            { id: 'bottom_pride_pants', name: 'Pride Pants' },
+            ...CLOTHING_OPTIONS.BOTTOMS.filter(b => STUDENT_ALLOWED_BOTTOMS.includes(b.id)),
             ...customAssets.filter(a => a.type === 'PANTS').map(a => ({ id: a.id, name: a.name }))
         ],
         HATS: [
-            ...CLOTHING_OPTIONS.HATS,
-            { id: 'hat_pride', name: 'Pride Hat' },
+            ...CLOTHING_OPTIONS.HATS.filter(h => STUDENT_ALLOWED_HATS.includes(h.id)),
+            ...customAssets.filter(a => a.type === 'HAT').map(a => ({ id: a.id, name: a.name }))
+        ]
+    } : {
+        TOPS: [
+            ...CLOTHING_OPTIONS.TOPS.filter(t => DIRECTOR_ALLOWED_TOPS.includes(t.id)),
+            ...customAssets.filter(a => a.type === 'JACKET').map(a => ({ id: a.id, name: a.name }))
+        ],
+        BOTTOMS: [
+            ...CLOTHING_OPTIONS.BOTTOMS.filter(b => DIRECTOR_ALLOWED_BOTTOMS.includes(b.id)),
+            ...customAssets.filter(a => a.type === 'PANTS').map(a => ({ id: a.id, name: a.name }))
+        ],
+        HATS: [
+            ...CLOTHING_OPTIONS.HATS.filter(h => DIRECTOR_ALLOWED_HATS.includes(h.id)),
             ...customAssets.filter(a => a.type === 'HAT').map(a => ({ id: a.id, name: a.name }))
         ]
     };
@@ -304,7 +333,7 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
             {/* EDITOR SIDEBAR */}
             <div className="w-1/3 p-6 border-r border-gray-700 overflow-y-auto bg-black pb-32 flex flex-col gap-8 shadow-2xl z-10 custom-scrollbar">
                 <div className="flex justify-between items-center border-b-4 border-yellow-600 pb-2">
-                    <h2 className="text-3xl font-mono text-yellow-400 uppercase tracking-widest">AVATAR</h2>
+                    <h2 className="text-3xl font-mono text-yellow-400 uppercase tracking-widest">{isStudentMode ? 'STUDENT' : 'DIRECTOR'}</h2>
                     <div className="flex gap-1">
                         <button 
                             onClick={() => handleGenderChange('MALE')} 
@@ -327,36 +356,69 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
                         <label className="text-gray-500 text-xs font-bold uppercase block">CURRENT OUTFIT</label>
                         <Button 
                             onClick={() => {
-                                const mainColor = COLORS[Math.floor(Math.random() * COLORS.length)].hex;
-                                const secondaryColor = COLORS[Math.floor(Math.random() * COLORS.length)].hex;
-                                const neutrals = ['#ffffff', '#000000', '#333333', '#e5e7eb', '#1f2937', '#f3f4f6'];
-                                const neutral = neutrals[Math.floor(Math.random() * neutrals.length)];
-                                
+                                // High quality, aesthetic color palettes and natural looks
+                                const aestheticPalettes = [
+                                    { top: '#1e3a8a', bot: '#0f172a', acc: '#f59e0b' }, // Navy & Gold
+                                    { top: '#991b1b', bot: '#18181b', acc: '#f8fafc' }, // Crimson & White
+                                    { top: '#065f46', bot: '#064e3b', acc: '#fef3c7' }, // Emerald & Cream
+                                    { top: '#581c87', bot: '#1e1b4b', acc: '#e2e8f0' }, // Royal Purple & Silver
+                                    { top: '#1c1917', bot: '#292524', acc: '#ef4444' }, // Stealth Black & Red
+                                    { top: '#b45309', bot: '#18181b', acc: '#fef08a' }, // Warm Amber & Gold
+                                    { top: '#0284c7', bot: '#0f172a', acc: '#ffffff' }, // Carolina Blue & Slate
+                                    { top: '#831843', bot: '#18181b', acc: '#fbcfe8' }, // Berry & Rose
+                                    { top: '#475569', bot: '#0f172a', acc: '#38bdf8' }  // Steel & Electric Blue
+                                ];
+                                const palette = aestheticPalettes[Math.floor(Math.random() * aestheticPalettes.length)];
+
+                                const skinProfiles = [
+                                    { skin: '#3E2723', hairs: ['#000000', '#1c1917'], eyes: '#1c1917' }, // Deep Espresso
+                                    { skin: '#5D4037', hairs: ['#000000', '#1c1917', '#3f2305'], eyes: '#2c1608' }, // Rich Mocha
+                                    { skin: '#734426', hairs: ['#000000', '#1c1917', '#4a3b32'], eyes: '#3f2305' }, // Deep Chestnut
+                                    { skin: '#8d5524', hairs: ['#000000', '#1c1917', '#653819'], eyes: '#3f2305' }, // Warm Bronze
+                                    { skin: '#ad733e', hairs: ['#000000', '#2e1065', '#4a3b32', '#854d0e'], eyes: '#451a03' }, // Golden Tan
+                                    { skin: '#c68642', hairs: ['#000000', '#3f2305', '#854d0e', '#b45309'], eyes: '#451a03' }, // Warm Honey
+                                    { skin: '#e0ac69', hairs: ['#000000', '#1c1917', '#4a3b32', '#b45309'], eyes: '#2c1608' }, // Olive Bronze
+                                    { skin: '#e8b88a', hairs: ['#1c1917', '#3f2305', '#b45309', '#ca8a04'], eyes: '#1c1917' }, // Warm Beige
+                                    { skin: '#f5cda7', hairs: ['#1c1917', '#3f2305', '#ca8a04', '#d97706'], eyes: '#0284c7' }, // Golden Fair
+                                    { skin: '#fce0d8', hairs: ['#000000', '#3f2305', '#b45309', '#ca8a04'], eyes: '#059669' }  // Fair Porcelain
+                                ];
+                                const profile = skinProfiles[Math.floor(Math.random() * skinProfiles.length)];
+                                const hairColor = profile.hairs[Math.floor(Math.random() * profile.hairs.length)];
+
+                                const hairStyleList = AVAILABLE_HAIR_STYLES.length > 0 ? AVAILABLE_HAIR_STYLES : [{ id: 1 }];
+                                const randomHair = hairStyleList[Math.floor(Math.random() * hairStyleList.length)].id;
+
                                 setAppearance({
                                     ...appearance,
-                                    skinColor: ['#fecaca', '#dca586', '#a16207', '#5D4037', '#3E2723', '#fcd34d'][Math.floor(Math.random() * 6)],
-                                    hairColor: ['#000000', '#3E2723', '#5D4037', '#8D6E63', '#FFC107', '#E0E0E0', '#B71C1C'][Math.floor(Math.random() * 7)],
-                                    hairStyle: AVAILABLE_HAIR_STYLES[Math.floor(Math.random() * AVAILABLE_HAIR_STYLES.length)].id,
-                                    bodyType: ['slim', 'average', 'heavy'][Math.floor(Math.random() * 3)] as any,
-                                    height: 0.9 + Math.random() * 0.2,
-                                    eyeId: FACE_OPTIONS.EYES[Math.floor(Math.random() * FACE_OPTIONS.EYES.length)].id,
-                                    eyebrowId: FACE_OPTIONS.BROWS[Math.floor(Math.random() * FACE_OPTIONS.BROWS.length)].id,
-                                    mouthId: FACE_OPTIONS.MOUTHS[Math.floor(Math.random() * FACE_OPTIONS.MOUTHS.length)].id,
-                                    facialHairId: FACE_OPTIONS.FACIAL_HAIR[Math.floor(Math.random() * FACE_OPTIONS.FACIAL_HAIR.length)].id,
-                                    glassesId: FACE_OPTIONS.GLASSES[Math.floor(Math.random() * FACE_OPTIONS.GLASSES.length)].id
+                                    skinColor: profile.skin,
+                                    hairColor: hairColor,
+                                    eyeColor: profile.eyes,
+                                    hairStyle: randomHair,
+                                    bodyType: ['athletic', 'average', 'slim'][Math.floor(Math.random() * 3)] as any,
+                                    height: parseFloat((0.96 + Math.random() * 0.08).toFixed(2)),
+                                    eyeId: [1, 2, 4, 6][Math.floor(Math.random() * 4)],
+                                    eyebrowId: [1, 2, 3][Math.floor(Math.random() * 3)],
+                                    mouthId: [0, 1, 3, 4][Math.floor(Math.random() * 4)],
+                                    facialHairId: gender === 'FEMALE' ? 0 : (Math.random() < 0.2 ? Math.floor(Math.random() * 3) + 1 : 0),
+                                    glassesId: Math.random() < 0.15 ? Math.floor(Math.random() * 4) + 1 : 0
                                 });
+
+                                const tops = EXTENDED_CLOTHING.TOPS;
+                                const bottoms = EXTENDED_CLOTHING.BOTTOMS;
+                                const hats = EXTENDED_CLOTHING.HATS;
+
                                 updateOutfit({
-                                    topId: EXTENDED_CLOTHING.TOPS[Math.floor(Math.random() * EXTENDED_CLOTHING.TOPS.length)].id,
-                                    bottomId: EXTENDED_CLOTHING.BOTTOMS[Math.floor(Math.random() * EXTENDED_CLOTHING.BOTTOMS.length)].id,
-                                    hatId: Math.random() > 0.5 ? EXTENDED_CLOTHING.HATS[Math.floor(Math.random() * EXTENDED_CLOTHING.HATS.length)].id : undefined,
-                                    topColor: mainColor,
-                                    bottomColor: neutral,
-                                    secondaryColor: secondaryColor
+                                    topId: tops[Math.floor(Math.random() * tops.length)].id,
+                                    bottomId: bottoms[Math.floor(Math.random() * bottoms.length)].id,
+                                    hatId: Math.random() > 0.5 ? hats[Math.floor(Math.random() * hats.length)].id : undefined,
+                                    topColor: palette.top,
+                                    bottomColor: palette.bot,
+                                    accentColor: palette.acc
                                 });
                             }}
-                            className="bg-purple-600 hover:bg-purple-500 border-purple-400 text-[10px] py-1 px-2"
+                            className="bg-purple-600 hover:bg-purple-500 border-purple-400 text-[10px] py-1 px-2 font-bold cursor-pointer transition-all shadow"
                         >
-                            🎲 RANDOMIZE LOOK
+                            ✨ STYLISH RANDOMIZER
                         </Button>
                     </div>
                     <div className="flex gap-2 mb-2">
@@ -594,31 +656,96 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
                             {renderClothingGrid(EXTENDED_CLOTHING.BOTTOMS, activeOutfit.bottomId, (id) => updateOutfit({ bottomId: id }))}
                         </div>
 
-                        <div className="pt-2 border-t border-gray-700">
-                            <label className="text-[10px] text-gray-400 font-bold uppercase mb-2 block">FABRIC COLORS</label>
-                            <div className="flex justify-between gap-4 mb-2">
-                                <div className="flex-1">
-                                    <span className="text-[9px] uppercase text-gray-500 block mb-1">Top</span>
-                                    <div className="flex flex-wrap gap-1">
-                                        {COLORS.map(c => (
-                                            <button key={c.name} onClick={() => updateOutfit({ topColor: c.hex })} className={`w-4 h-4 border ${activeOutfit.topColor === c.hex ? 'border-white scale-125' : 'border-transparent'}`} style={{ backgroundColor: c.hex }} />
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className="flex-1">
-                                    <span className="text-[9px] uppercase text-gray-500 block mb-1">Bottom</span>
-                                    <div className="flex flex-wrap gap-1">
-                                        {COLORS.map(c => (
-                                            <button key={c.name} onClick={() => updateOutfit({ bottomColor: c.hex })} className={`w-4 h-4 border ${activeOutfit.bottomColor === c.hex ? 'border-white scale-125' : 'border-transparent'}`} style={{ backgroundColor: c.hex }} />
-                                        ))}
-                                    </div>
-                                </div>
+                        <div className="pt-2 border-t border-gray-700 space-y-3">
+                            <div className="flex justify-between items-center">
+                                <label className="text-[10px] text-gray-400 font-bold uppercase block">CLOTHING COLORS & PALETTE</label>
+                                <span className="text-[9px] text-yellow-400 font-mono">Full Spectrum Unlocked</span>
                             </div>
-                            <div className="flex-1">
-                                <span className="text-[9px] uppercase text-gray-500 block mb-1">Secondary / Trim</span>
+
+                            {/* Top Color */}
+                            <div className="bg-gray-800/80 p-2.5 rounded border border-gray-700">
+                                <div className="flex justify-between items-center mb-1.5">
+                                    <span className="text-[10px] uppercase font-bold text-gray-300">Top / Jacket Color</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <input 
+                                            type="color" 
+                                            value={activeOutfit.topColor || '#ffffff'}
+                                            onChange={(e) => updateOutfit({ topColor: e.target.value })}
+                                            className="w-5 h-5 rounded cursor-pointer border border-gray-500 bg-transparent p-0"
+                                            title="Custom Color Picker"
+                                        />
+                                        <span className="text-[9px] text-gray-400 font-mono uppercase">{activeOutfit.topColor || '#fff'}</span>
+                                    </div>
+                                </div>
                                 <div className="flex flex-wrap gap-1">
                                     {COLORS.map(c => (
-                                        <button key={c.name} onClick={() => updateOutfit({ secondaryColor: c.hex })} className={`w-4 h-4 border ${activeOutfit.secondaryColor === c.hex ? 'border-white scale-125' : 'border-transparent'}`} style={{ backgroundColor: c.hex }} />
+                                        <button key={c.name} onClick={() => updateOutfit({ topColor: c.hex })} className={`w-5 h-5 rounded-sm border ${activeOutfit.topColor === c.hex ? 'border-white scale-125 ring-1 ring-yellow-400' : 'border-gray-600'}`} style={{ backgroundColor: c.hex }} title={c.name} />
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Bottom Color */}
+                            <div className="bg-gray-800/80 p-2.5 rounded border border-gray-700">
+                                <div className="flex justify-between items-center mb-1.5">
+                                    <span className="text-[10px] uppercase font-bold text-gray-300">Pants / Bottoms Color</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <input 
+                                            type="color" 
+                                            value={activeOutfit.bottomColor || '#000000'}
+                                            onChange={(e) => updateOutfit({ bottomColor: e.target.value })}
+                                            className="w-5 h-5 rounded cursor-pointer border border-gray-500 bg-transparent p-0"
+                                            title="Custom Color Picker"
+                                        />
+                                        <span className="text-[9px] text-gray-400 font-mono uppercase">{activeOutfit.bottomColor || '#000'}</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                    {COLORS.map(c => (
+                                        <button key={c.name} onClick={() => updateOutfit({ bottomColor: c.hex })} className={`w-5 h-5 rounded-sm border ${activeOutfit.bottomColor === c.hex ? 'border-white scale-125 ring-1 ring-yellow-400' : 'border-gray-600'}`} style={{ backgroundColor: c.hex }} title={c.name} />
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Hat Color */}
+                            <div className="bg-gray-800/80 p-2.5 rounded border border-gray-700">
+                                <div className="flex justify-between items-center mb-1.5">
+                                    <span className="text-[10px] uppercase font-bold text-gray-300">Headwear / Hat Color</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <input 
+                                            type="color" 
+                                            value={activeOutfit.hatColor || activeOutfit.topColor || '#ffffff'}
+                                            onChange={(e) => updateOutfit({ hatColor: e.target.value })}
+                                            className="w-5 h-5 rounded cursor-pointer border border-gray-500 bg-transparent p-0"
+                                            title="Custom Color Picker"
+                                        />
+                                        <span className="text-[9px] text-gray-400 font-mono uppercase">{activeOutfit.hatColor || activeOutfit.topColor || '#fff'}</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                    {COLORS.map(c => (
+                                        <button key={c.name} onClick={() => updateOutfit({ hatColor: c.hex })} className={`w-5 h-5 rounded-sm border ${(activeOutfit.hatColor || activeOutfit.topColor) === c.hex ? 'border-white scale-125 ring-1 ring-yellow-400' : 'border-gray-600'}`} style={{ backgroundColor: c.hex }} title={c.name} />
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Secondary / Trim Color */}
+                            <div className="bg-gray-800/80 p-2.5 rounded border border-gray-700">
+                                <div className="flex justify-between items-center mb-1.5">
+                                    <span className="text-[10px] uppercase font-bold text-gray-300">Accent Trim / Stripes</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <input 
+                                            type="color" 
+                                            value={activeOutfit.secondaryColor || activeOutfit.accentColor || '#fbbf24'}
+                                            onChange={(e) => updateOutfit({ secondaryColor: e.target.value, accentColor: e.target.value })}
+                                            className="w-5 h-5 rounded cursor-pointer border border-gray-500 bg-transparent p-0"
+                                            title="Custom Color Picker"
+                                        />
+                                        <span className="text-[9px] text-gray-400 font-mono uppercase">{activeOutfit.secondaryColor || '#fbbf24'}</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                    {COLORS.map(c => (
+                                        <button key={c.name} onClick={() => updateOutfit({ secondaryColor: c.hex, accentColor: c.hex })} className={`w-5 h-5 rounded-sm border ${(activeOutfit.secondaryColor || activeOutfit.accentColor) === c.hex ? 'border-white scale-125 ring-1 ring-yellow-400' : 'border-gray-600'}`} style={{ backgroundColor: c.hex }} title={c.name} />
                                     ))}
                                 </div>
                             </div>
@@ -922,7 +1049,10 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
                             scale={1.2}
                             showHat={true}
                             view={view}
-                            noBounce={true}
+                            noBounce={previewPose !== 'PLAYING'}
+                            isPlaying={previewPose === 'PLAYING'}
+                            isMarching={previewPose === 'PLAYING'}
+                            pose={previewPose}
                             bandIdentity={bandIdentity}
                             logoGrid={logoGrid}
                             logoText={logoText}
@@ -931,10 +1061,13 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
                 </div>
 
                 {/* Fixed Footer Bar - ALWAYS VISIBLE */}
-                <div className="h-20 bg-black/80 backdrop-blur-md border-t border-white/20 flex items-center justify-between px-8 z-50 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] relative">
-                     <div className="flex gap-4">
-                        <Button onClick={() => setView('FRONT')} className={`text-xs px-4 py-2 ${view === 'FRONT' ? 'bg-blue-600 border-white' : 'bg-gray-700 border-gray-500'}`} >FRONT</Button>
-                        <Button onClick={() => setView('BACK')} className={`text-xs px-4 py-2 ${view === 'BACK' ? 'bg-blue-600 border-white' : 'bg-gray-700 border-gray-500'}`} >BACK</Button>
+                <div className="min-h-20 py-2 bg-black/80 backdrop-blur-md border-t border-white/20 flex flex-wrap items-center justify-between gap-2 px-6 z-50 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] relative">
+                     <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex gap-2">
+                            <Button onClick={() => setView('FRONT')} className={`text-xs px-4 py-2 ${view === 'FRONT' ? 'bg-blue-600 border-white' : 'bg-gray-700 border-gray-500'}`} >FRONT</Button>
+                            <Button onClick={() => setView('BACK')} className={`text-xs px-4 py-2 ${view === 'BACK' ? 'bg-blue-600 border-white' : 'bg-gray-700 border-gray-500'}`} >BACK</Button>
+                        </div>
+                        <PoseSelector pose={previewPose} onChange={setPreviewPose} />
                      </div>
                      <div className="flex gap-4">
                         <Button onClick={onBack} variant="secondary" className="px-6 py-3 text-xs font-bold border-2 border-gray-400">DISCARD</Button>

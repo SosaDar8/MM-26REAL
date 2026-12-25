@@ -12,8 +12,71 @@ interface CommunityHubProps {
     setPhase: (phase: GamePhase) => void;
 }
 
+const FEATURED_COMMUNITY_BANDS = [
+    {
+        id: 'comm_band_1',
+        bandName: 'Sonic Legion All-Stars',
+        directorName: 'Director Vance',
+        reputation: 9800,
+        fans: 154000,
+        style: 'SHOW',
+        bandData: JSON.stringify({
+            identity: { schoolName: 'Sonic University', primaryColor: '#ef4444', secondaryColor: '#fbbf24' },
+            members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
+        })
+    },
+    {
+        id: 'comm_band_2',
+        bandName: 'Human Jukebox Legacy',
+        directorName: 'Maestro Beats',
+        reputation: 9500,
+        fans: 132000,
+        style: 'SHOW',
+        bandData: JSON.stringify({
+            identity: { schoolName: 'Southern Heritage', primaryColor: '#eab308', secondaryColor: '#000000' },
+            members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
+        })
+    },
+    {
+        id: 'comm_band_3',
+        bandName: 'Marching 100 Alumni',
+        directorName: 'Dr. Highstep',
+        reputation: 9200,
+        fans: 118000,
+        style: 'SHOW',
+        bandData: JSON.stringify({
+            identity: { schoolName: 'Florida A&M Alumni', primaryColor: '#f97316', secondaryColor: '#22c55e' },
+            members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
+        })
+    },
+    {
+        id: 'comm_band_4',
+        bandName: 'Aristocrat Sound Machine',
+        directorName: 'Prof. Cadence',
+        reputation: 8900,
+        fans: 95000,
+        style: 'MILITARY',
+        bandData: JSON.stringify({
+            identity: { schoolName: 'Tennessee State Sound', primaryColor: '#3b82f6', secondaryColor: '#ffffff' },
+            members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
+        })
+    },
+    {
+        id: 'comm_band_5',
+        bandName: 'Spartan Thunder Corps',
+        directorName: 'Chief Rhythm',
+        reputation: 8700,
+        fans: 88000,
+        style: 'SHOW',
+        bandData: JSON.stringify({
+            identity: { schoolName: 'Norfolk Spartan Legion', primaryColor: '#15803d', secondaryColor: '#f59e0b' },
+            members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
+        })
+    }
+];
+
 export const CommunityHub: React.FC<CommunityHubProps> = ({ gameState, setGameState, setPhase }) => {
-    const [bands, setBands] = useState<any[]>([]);
+    const [bands, setBands] = useState<any[]>(FEATURED_COMMUNITY_BANDS);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selectedBand, setSelectedBand] = useState<any | null>(null);
@@ -37,10 +100,15 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({ gameState, setGameSt
             querySnapshot.forEach((doc) => {
                 loadedBands.push({ id: doc.id, ...doc.data() });
             });
-            setBands(loadedBands);
+            if (loadedBands.length > 0) {
+                setBands(loadedBands);
+            } else {
+                setBands(FEATURED_COMMUNITY_BANDS);
+            }
         } catch (err: any) {
             console.error("Error fetching bands:", err);
-            setError("Failed to load community bands. " + err.message);
+            // Fall back to featured community bands
+            setBands(FEATURED_COMMUNITY_BANDS);
         }
         setLoading(false);
     };
@@ -94,7 +162,23 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({ gameState, setGameSt
     };
 
     if (selectedBand) {
-        const parsedData = JSON.parse(selectedBand.bandData);
+        let parsedData: any = null;
+        try {
+            parsedData = JSON.parse(selectedBand.bandData);
+        } catch {
+            parsedData = null;
+        }
+        if (!parsedData) {
+            return (
+                <div className="w-full h-full bg-slate-900 p-8 flex flex-col items-center justify-center text-white">
+                    <div className="bg-slate-800 border-2 border-red-500 p-6 rounded-xl max-w-md text-center">
+                        <h2 className="text-xl font-bold text-red-400 mb-2">Corrupted Band Profile</h2>
+                        <p className="text-sm text-gray-300 mb-4">Unable to read saved data for this uploaded band.</p>
+                        <Button onClick={() => setSelectedBand(null)} variant="secondary">Back to Hub</Button>
+                    </div>
+                </div>
+            );
+        }
         return (
             <div className="w-full h-full bg-slate-900 p-8 flex flex-col items-center text-white overflow-y-auto">
                 <div className="max-w-4xl w-full">

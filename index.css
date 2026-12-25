@@ -1,3 +1,23 @@
+@import "tailwindcss";
+
+:root {
+    --ui-bg: #0a0a0c;
+    --ui-panel: #111827;
+    --ui-subtle: #030712;
+    --ui-border: #facc15;
+    --ui-accent: #06b6d4;
+    --ui-accent-text: #09090b;
+    --ui-secondary: #fbbf24;
+    --ui-text: #f8fafc;
+    --ui-muted: #94a3b8;
+    --ui-glow: rgba(234, 179, 8, 0.45);
+    --ui-btn-radius: 0px;
+    --ui-panel-radius: 0px;
+    --ui-border-width: 2px;
+    --ui-font-stack: 'VT323', ui-monospace, SFMono-Regular, monospace;
+    --ui-panel-shadow: 4px 4px 0 0 #000000;
+    --ui-btn-shadow: 4px 4px 0 0 #000000;
+}
 
 @keyframes party-shake {
     0% { transform: translate(0, 0) rotate(0deg); }
@@ -12,7 +32,7 @@
     filter: hue-rotate(90deg) saturate(2);
 }
 
-/* Texture Packs */
+/* Legacy Secret Texture Packs */
 .skin-synthwave { background: #0f172a !important; color: #f472b6 !important; }
 .skin-synthwave button, .skin-synthwave .bg-gray-800 { background: #1e1b4b !important; color: #f472b6 !important; border-color: #f472b6 !important; }
 
@@ -25,7 +45,200 @@
 .skin-terminal { background: #000 !important; color: #0f0 !important; font-family: monospace !important; }
 .skin-terminal button, .skin-terminal .bg-gray-800 { background: #000 !important; color: #0f0 !important; border-color: #0f0 !important; }
 
+/* ============================================================
+   GLOBAL GAME UI THEME ENGINE (.themed-game-shell)
+   Applies across Classic, Auto-School, Boutique & Custom Themes
+   ============================================================ */
+
+.themed-game-shell {
+    background-color: var(--ui-bg) !important;
+    color: var(--ui-text);
+    font-family: var(--ui-font-stack);
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.themed-game-shell[data-font-vibe="SLEEK"],
+.themed-game-shell[data-font-vibe="VARSITY"],
+.themed-game-shell[data-font-vibe="EDITORIAL"] {
+    font-family: var(--ui-font-stack);
+}
+
+.themed-game-shell[data-font-vibe="SLEEK"] .font-mono,
+.themed-game-shell[data-font-vibe="VARSITY"] .font-mono {
+    font-family: var(--ui-font-stack) !important;
+}
+
+.themed-game-shell[data-font-vibe="EDITORIAL"] .font-pixel,
+.themed-game-shell[data-font-vibe="EDITORIAL"] h1,
+.themed-game-shell[data-font-vibe="EDITORIAL"] h2 {
+    font-family: 'Playfair Display', Georgia, serif !important;
+}
+
+.themed-game-shell[data-font-vibe="VARSITY"] .font-pixel,
+.themed-game-shell[data-font-vibe="VARSITY"] h1,
+.themed-game-shell[data-font-vibe="VARSITY"] h2 {
+    font-family: 'Oswald', sans-serif !important;
+    letter-spacing: 0.04em;
+}
+
+/* Primary Game Button Component Styling */
+.themed-game-btn {
+    border-radius: var(--ui-btn-radius) !important;
+    box-shadow: var(--ui-btn-shadow);
+    border-width: var(--ui-border-width);
+    font-family: var(--ui-font-stack);
+    transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.2s ease, border-radius 0.25s ease;
+}
+
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]) .themed-game-btn[data-variant="primary"] {
+    background-color: var(--ui-accent) !important;
+    color: var(--ui-accent-text) !important;
+    border-color: var(--ui-border) !important;
+}
+
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]) .themed-game-btn[data-variant="secondary"] {
+    background-color: var(--ui-panel) !important;
+    color: var(--ui-text) !important;
+    border-color: var(--ui-border) !important;
+}
+
+/* Rounded Pill / Soft / Varsity button shape propagation across interactive game buttons */
+.themed-game-shell:not([data-btn-shape="PIXEL"]) button:not([data-no-theme="true"]):not(.rounded-full) {
+    border-radius: var(--ui-btn-radius) !important;
+}
+
+.themed-game-shell[data-btn-shape="PILL"] .rounded-none {
+    border-radius: var(--ui-panel-radius) !important;
+}
+
+/* Button Finish Styles */
+.themed-game-shell[data-btn-style="SOLID"] .themed-game-btn,
+.themed-game-shell[data-btn-style="SOLID"] button:not([data-no-theme="true"]) {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.themed-game-shell[data-btn-style="GRADIENT"] .themed-game-btn[data-variant="primary"] {
+    background-image: linear-gradient(135deg, var(--ui-accent), var(--ui-secondary)) !important;
+    color: var(--ui-accent-text) !important;
+    border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+.themed-game-shell[data-btn-style="GLASS"] .themed-game-btn {
+    backdrop-filter: blur(8px);
+    box-shadow: 0 0 18px var(--ui-glow);
+}
+
+.themed-game-shell[data-btn-style="OUTLINE"] .themed-game-btn[data-variant="primary"],
+.themed-game-shell[data-btn-style="OUTLINE"] .themed-game-btn[data-variant="secondary"] {
+    background-color: transparent !important;
+    color: var(--ui-accent) !important;
+    border-color: var(--ui-accent) !important;
+    box-shadow: inset 0 0 0 1px var(--ui-accent), 0 0 14px var(--ui-glow);
+}
+.themed-game-shell[data-btn-style="OUTLINE"] .themed-game-btn:hover {
+    background-color: var(--ui-accent) !important;
+    color: var(--ui-accent-text) !important;
+}
+
+/* Non-Default Dark & Custom Panel Transformations */
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .bg-slate-950,
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .bg-gray-900,
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .bg-\[\#111\],
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .bg-slate-900 {
+    background-color: var(--ui-panel) !important;
+    border-radius: var(--ui-panel-radius);
+}
+
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .bg-\[\#000\],
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .bg-black\/90 {
+    background-color: var(--ui-subtle) !important;
+    border-radius: var(--ui-panel-radius);
+}
+
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]) .border-yellow-500,
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]) .border-yellow-400,
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]) .border-amber-400,
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]) .border-white {
+    border-color: var(--ui-border) !important;
+}
+
+/* Obsidian Pill Theme Specific Sleek Touch */
+.themed-game-shell[data-ui-theme="theme_obsidian_pill"] .shadow-\[6px_6px_0_0_\#000\],
+.themed-game-shell[data-ui-theme="theme_obsidian_pill"] .shadow-\[4px_4px_0_0_\#000\],
+.themed-game-shell[data-ui-theme="theme_obsidian_pill"] .shadow-\[4px_4px_0_0_\#000000\],
+.themed-game-shell[data-ui-theme="theme_obsidian_pill"] .shadow-\[2px_2px_0_0_\#000\] {
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    border-radius: 20px !important;
+}
+
+/* Light Broadsheet Theme Readability Mapping */
+.themed-game-shell[data-light-theme="true"] :not(.preserve-stage-dark) > .bg-slate-950:not(.preserve-stage-dark),
+.themed-game-shell[data-light-theme="true"] .bg-slate-950:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .bg-slate-900:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .bg-gray-900:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .bg-\[\#111\]:not(.preserve-stage-dark):not(.preserve-stage-dark *) {
+    background-color: var(--ui-panel) !important;
+    color: var(--ui-text) !important;
+    border-radius: var(--ui-panel-radius);
+}
+.themed-game-shell[data-light-theme="true"] .bg-\[\#000\]:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .bg-black:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .bg-slate-800:not(.preserve-stage-dark):not(.preserve-stage-dark *) {
+    background-color: var(--ui-subtle) !important;
+    color: var(--ui-text) !important;
+}
+.themed-game-shell[data-light-theme="true"] .text-white:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .text-gray-200:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .text-gray-300:not(.preserve-stage-dark):not(.preserve-stage-dark *) {
+    color: var(--ui-text) !important;
+}
+.themed-game-shell[data-light-theme="true"] .text-gray-400:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .text-gray-500:not(.preserve-stage-dark):not(.preserve-stage-dark *) {
+    color: var(--ui-muted) !important;
+}
+.themed-game-shell[data-light-theme="true"] .text-yellow-400:not(.preserve-stage-dark):not(.preserve-stage-dark *),
+.themed-game-shell[data-light-theme="true"] .text-amber-400:not(.preserve-stage-dark):not(.preserve-stage-dark *) {
+    color: var(--ui-accent) !important;
+    text-shadow: none !important;
+}
+
+/* Subtle Accent Headlines in Boutique / School Themes */
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .text-yellow-400,
+.themed-game-shell:not([data-ui-theme="theme_classic_arcade"]):not([data-light-theme="true"]) .text-amber-400 {
+    color: var(--ui-secondary) !important;
+    text-shadow: 0 0 12px var(--ui-glow) !important;
+}
+
+/* Keep Classic GTA DE sparkle only on Classic Arcade theme */
+.themed-game-shell[data-ui-theme="theme_classic_arcade"] .text-yellow-400,
+.themed-game-shell[data-ui-theme="theme_classic_arcade"] .text-yellow-500 {
+    font-weight: 900;
+    text-shadow: 0 0 12px rgba(255, 200, 0, 0.65), 0 0 4px rgba(255, 255, 0, 0.4);
+}
+
+.themed-game-shell button,
+.themed-game-shell .btn {
+    transition: transform 0.16s ease, box-shadow 0.2s ease, border-radius 0.2s ease, background-color 0.2s ease;
+}
+
 /* Crazy Features */
+.retro-active::after {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+    z-index: 9999;
+    background-size: 100% 2px, 3px 100%;
+    pointer-events: none;
+    opacity: 0.3;
+}
+.retro-active {
+    filter: contrast(1.1) brightness(0.9) sepia(0.2);
+}
 .big-head .member-avatar { transform: scale(1.5) !important; }
 .disco { animation: disco 1s infinite alternate !important; }
 .slow-mo { animation-duration: 3s !important; }
@@ -35,3 +248,230 @@
     0% { filter: hue-rotate(0deg); }
     100% { filter: hue-rotate(360deg); }
 }
+
+/* ============================================================
+   BAND PERFORMANCE ANIMATIONS (Drumline, Horns, Dancers)
+   ============================================================ */
+
+@keyframes play-bounce-groove {
+    0%, 100% { transform: translateY(0px) scaleY(1); }
+    50% { transform: translateY(-4px) scaleY(1.015); }
+}
+.animate-bounce-subtle {
+    animation: play-bounce-groove 0.52s ease-in-out infinite;
+}
+
+@keyframes march-leg-left-kf {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    25% { transform: translateY(-8px) rotate(-10deg); }
+    50% { transform: translateY(0px) rotate(4deg); }
+    75% { transform: translateY(-2px) rotate(0deg); }
+}
+@keyframes march-leg-right-kf {
+    0%, 100% { transform: translateY(0px) rotate(4deg); }
+    25% { transform: translateY(-2px) rotate(0deg); }
+    50% { transform: translateY(0px) rotate(0deg); }
+    75% { transform: translateY(-8px) rotate(10deg); }
+}
+.is-playing.is-marching .march-leg-left {
+    transform-origin: top center;
+    animation: march-leg-left-kf 0.52s ease-in-out infinite;
+}
+.is-playing.is-marching .march-leg-right {
+    transform-origin: top center;
+    animation: march-leg-right-kf 0.52s ease-in-out infinite;
+}
+
+/* Dancers (Majorettes) choreographed high-kick & hip-step legs */
+@keyframes dance-leg-left-kf {
+    0%, 100% { transform: translateY(0px) rotate(-4deg); }
+    25% { transform: translateY(-10px) rotate(-22deg); }
+    50% { transform: translateY(-2px) rotate(6deg); }
+    75% { transform: translateY(-5px) rotate(-10deg); }
+}
+@keyframes dance-leg-right-kf {
+    0%, 100% { transform: translateY(-2px) rotate(6deg); }
+    25% { transform: translateY(-4px) rotate(10deg); }
+    50% { transform: translateY(0px) rotate(4deg); }
+    75% { transform: translateY(-10px) rotate(22deg); }
+}
+.is-playing .dance-leg-left {
+    transform-origin: top center;
+    animation: dance-leg-left-kf 0.65s ease-in-out infinite;
+}
+.is-playing .dance-leg-right {
+    transform-origin: top center;
+    animation: dance-leg-right-kf 0.65s ease-in-out infinite;
+}
+
+/* Dancer body sway + shoulder pop */
+@keyframes dance-body-kf {
+    0%, 100% { transform: translateY(0px) rotate(-5deg) scale(1); }
+    25% { transform: translateY(-6px) rotate(6deg) scale(1.03); }
+    50% { transform: translateY(-1px) rotate(4deg) scale(1); }
+    75% { transform: translateY(-7px) rotate(-7deg) scale(1.03); }
+}
+.animate-dance-body {
+    animation: dance-body-kf 0.65s ease-in-out infinite;
+}
+
+/* Dancer arm choreography */
+@keyframes dance-arm-left-kf {
+    0%, 100% { transform: rotate(28deg) translateY(-2px); }
+    33% { transform: rotate(125deg) translateY(-4px); }
+    66% { transform: rotate(70deg) translateY(0px); }
+}
+@keyframes dance-arm-right-kf {
+    0%, 100% { transform: rotate(-120deg) translateY(-4px); }
+    33% { transform: rotate(-30deg) translateY(-2px); }
+    66% { transform: rotate(-85deg) translateY(0px); }
+}
+.animate-dance-arm-left {
+    transform-origin: top center;
+    animation: dance-arm-left-kf 0.65s ease-in-out infinite;
+}
+.animate-dance-arm-right {
+    transform-origin: top center;
+    animation: dance-arm-right-kf 0.65s ease-in-out infinite;
+}
+
+/* Drumline stick & tenor mallet motion (crisp alternating stroke + rebound) */
+@keyframes drum-stick-left-kf {
+    0%, 100% { transform: rotate(-44deg) translateY(-7px); }
+    40% { transform: rotate(12deg) translateY(5px); }
+    65% { transform: rotate(-22deg) translateY(-2px); }
+}
+@keyframes drum-stick-right-kf {
+    0%, 100% { transform: rotate(-12deg) translateY(5px); }
+    40% { transform: rotate(44deg) translateY(-7px); }
+    65% { transform: rotate(22deg) translateY(-2px); }
+}
+.animate-drum-stick-left {
+    transform-origin: bottom center;
+    animation: drum-stick-left-kf 0.3s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+}
+.animate-drum-stick-right {
+    transform-origin: bottom center;
+    animation: drum-stick-right-kf 0.3s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+}
+
+/* Bass & Chest Tenor padded mallets sweeping wide and striking cleanly */
+@keyframes bass-mallet-left-kf {
+    0%, 100% { transform: rotate(-52deg) translate(-5px, -3px); }
+    45% { transform: rotate(14deg) translate(4px, 3px); }
+    72% { transform: rotate(-30deg) translate(-2px, -1px); }
+}
+@keyframes bass-mallet-right-kf {
+    0%, 100% { transform: rotate(-18deg) translate(-2px, 0px); }
+    45% { transform: rotate(64deg) translate(4px, 4px); }
+    72% { transform: rotate(22deg) translate(1px, 2px); }
+}
+.animate-bass-mallet-left {
+    transform-origin: bottom center;
+    animation: bass-mallet-left-kf 0.38s ease-in-out infinite;
+}
+.animate-bass-mallet-right {
+    transform-origin: bottom center;
+    animation: bass-mallet-right-kf 0.38s ease-in-out infinite;
+}
+
+/* Drummer arms pumping with sticks */
+@keyframes arm-drum-left-kf {
+    0%, 100% { transform: rotate(14deg) translateY(-1px); }
+    50% { transform: rotate(24deg) translateY(2px); }
+}
+@keyframes arm-drum-right-kf {
+    0%, 100% { transform: rotate(-14deg) translateY(-1px); }
+    50% { transform: rotate(-24deg) translateY(2px); }
+}
+.animate-arm-drum-left {
+    transform-origin: top right;
+    animation: arm-drum-left-kf 0.26s ease-in-out infinite;
+}
+.animate-arm-drum-right {
+    transform-origin: top left;
+    animation: arm-drum-right-kf 0.26s ease-in-out infinite;
+}
+
+/* Horn swingers (brass & woodwinds sweeping left/right + up-flare) */
+@keyframes horn-swing-kf {
+    0%, 100% { transform: rotate(-9deg) translateY(0px); }
+    25% { transform: rotate(0deg) translateY(-4px); }
+    50% { transform: rotate(9deg) translateY(0px); }
+    75% { transform: rotate(0deg) translateY(-3px); }
+}
+@keyframes horn-swing-crank-kf {
+    0%, 100% { transform: rotate(-16deg) translateY(-4px) scale(1.05); }
+    50% { transform: rotate(16deg) translateY(-8px) scale(1.08); }
+}
+.animate-horn-swing {
+    transform-origin: bottom center;
+    animation: horn-swing-kf 0.72s ease-in-out infinite;
+}
+.animate-horn-swing-crank {
+    transform-origin: bottom center;
+    animation: horn-swing-crank-kf 0.38s ease-in-out infinite;
+}
+
+@keyframes tuba-sway-kf {
+    0%, 100% { transform: rotate(-11deg) translateX(-3px); }
+    50% { transform: rotate(11deg) translateX(3px); }
+}
+.animate-tuba-sway {
+    transform-origin: center center;
+    animation: tuba-sway-kf 0.8s ease-in-out infinite;
+}
+
+@keyframes trombone-slide-kf {
+    0%, 100% { transform: translateX(0px); }
+    50% { transform: translateX(18px); }
+}
+.animate-trombone-slide {
+    animation: trombone-slide-kf 0.55s ease-in-out infinite;
+}
+
+@keyframes cymbal-crash-left-kf {
+    0%, 100% { transform: rotate(14deg) translateX(-5px); }
+    45%, 55% { transform: rotate(2deg) translateX(8px); }
+}
+@keyframes cymbal-crash-right-kf {
+    0%, 100% { transform: rotate(-14deg) translateX(5px); }
+    45%, 55% { transform: rotate(-2deg) translateX(-8px); }
+}
+.animate-cymbal-left {
+    animation: cymbal-crash-left-kf 0.52s ease-in-out infinite;
+}
+.animate-cymbal-right {
+    animation: cymbal-crash-right-kf 0.52s ease-in-out infinite;
+}
+
+@keyframes mace-salute-kf {
+    0%, 100% { transform: rotate(-12deg) translateY(-2px); }
+    50% { transform: rotate(12deg) translateY(-8px); }
+}
+.animate-mace-salute {
+    transform-origin: center 65%;
+    animation: mace-salute-kf 0.8s ease-in-out infinite;
+}
+
+@keyframes baton-twirl-kf {
+    0% { transform: translate(-50%, 0) rotate(0deg); }
+    100% { transform: translate(-50%, 0) rotate(360deg); }
+}
+.animate-baton-twirl {
+    animation: baton-twirl-kf 0.55s linear infinite;
+}
+
+@keyframes sway {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(3deg); }
+}
+@keyframes wave {
+    0%, 100% { transform: skewY(-4deg) scaleX(1); }
+    50% { transform: skewY(5deg) scaleX(0.92); }
+}
+
+.animation-delay-300 {
+    animation-delay: 0.26s;
+}
+

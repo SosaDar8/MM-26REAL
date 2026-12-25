@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Button } from './Button';
 import { RhythmGame } from './RhythmGame';
 import { GameState, EventType, InstrumentType, BandMember, WeatherCondition, MusicTrack, BandIdentity } from '../types';
@@ -8,10 +8,13 @@ import { BandMemberVisual } from './BandMemberVisual';
 import { DEFAULT_UNIFORMS, getSchoolSongs, getRandomAppearance, generateOpponentIdentity, RIVAL_CHANTS, GRID_SIZE, SCHOOL_PREFIXES, SCHOOL_NOUNS } from '../constants';
 import { StandBattle } from './StandBattle';
 import { HackerMenu } from './HackerMenu';
+import { PerformanceGradeOverview } from './PerformanceGradeOverview';
+import { evaluatePerformance } from '../services/gradeEvaluator';
+import { stadiumClassicArt } from '../services/artAssets';
 
 interface GameDayProps {
     gameState: GameState;
-    onEndGame: (win: boolean, eventId: string, scores?: { us: number, them: number }) => void;
+    onEndGame: (win: boolean, eventId: string, scores?: { us: number, them: number }, replayData?: any) => void;
     setGameState: React.Dispatch<React.SetStateAction<GameState>>;
 }
 
@@ -23,6 +26,7 @@ interface PlayerEntity {
     team: 'HOME' | 'AWAY';
     x: number;
     y: number;
+    baseY?: number;
     possession: boolean;
 }
 
@@ -32,8 +36,6 @@ const QUARTER_LENGTH_SECONDS = 900; // 15 mins
 
 export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameState }) => {
     const currentEvent = gameState.schedule.find(e => e.id === gameState.activeEventId) || gameState.schedule[0];
-    console.log("gameState:", gameState);
-    console.log("currentEvent type:", currentEvent.type);
     const isFootball = currentEvent.type === EventType.FOOTBALL_GAME || currentEvent.type === EventType.HOMECOMING;
     const isBasketball = currentEvent.type === EventType.BASKETBALL_GAME;
     const isGame = isFootball || isBasketball;
@@ -51,14 +53,40 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         return gameState.members;
     }, [gameState.members, isBasketball]);
 
+    const staticFallbackAppearance = useMemo(() => getRandomAppearance(), []);
+    const opponentWatchMembers50 = useMemo(() => (
+        Array.from({ length: 20 }, (_, i) => ({
+            id: i,
+            name: `Member ${i}`,
+            instrument: [InstrumentType.TRUMPET, InstrumentType.TROMBONE, InstrumentType.SNARE, InstrumentType.BASS, InstrumentType.CYMBAL, InstrumentType.TUBA, InstrumentType.MELLOPHONE, InstrumentType.BARITONE, InstrumentType.TENOR_QUADS, InstrumentType.TENOR_CHEST, InstrumentType.TENOR_WAIST, InstrumentType.MAJORETTE][i % 12],
+            skill: 50,
+            energy: 100,
+            morale: 100,
+            appearance: getRandomAppearance()
+        }))
+    ), []);
+    const opponentWatchMembers75 = useMemo(() => (
+        Array.from({ length: 20 }, (_, i) => ({
+            id: i,
+            name: `Member ${i}`,
+            instrument: [InstrumentType.TRUMPET, InstrumentType.TROMBONE, InstrumentType.SNARE, InstrumentType.BASS, InstrumentType.CYMBAL, InstrumentType.TUBA, InstrumentType.MELLOPHONE, InstrumentType.BARITONE, InstrumentType.TENOR_QUADS, InstrumentType.TENOR_CHEST, InstrumentType.TENOR_WAIST, InstrumentType.MAJORETTE][i % 12],
+            skill: 75,
+            energy: 100,
+            morale: 100,
+            appearance: getRandomAppearance()
+        }))
+    ), []);
+
     // Simulation State
     const [phase, setPhase] = useState<GamePhase>(isConcert ? 'CONCERT_WALK' : 'MARCH_IN');
     const [quarter, setQuarter] = useState<Quarter>(1);
     const [gameSeconds, setGameSeconds] = useState(QUARTER_LENGTH_SECONDS);
     const [homeScore, setHomeScore] = useState(0);
     const [awayScore, setAwayScore] = useState(0);
+    const [playedTracks, setPlayedTracks] = useState<MusicTrack[]>([]);
     const [simSpeed, setSimSpeed] = useState<1 | 2>(1);
     const [showBetting, setShowBetting] = useState(false);
+    const [bettingError, setBettingError] = useState<string | null>(null);
     
     // Football Stats & Entities
     const [down, setDown] = useState(1);
@@ -75,6 +103,27 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
     const [weather, setWeather] = useState<WeatherCondition>('CLEAR');
 
     const [playDescription, setPlayDescription] = useState("Kickoff to start the game.");
+
+    // Announcer Booth State (Chuck & Coach Reed)
+    const [announcerSpeaker, setAnnouncerSpeaker] = useState<'CHUCK' | 'COACH_REED'>('CHUCK');
+    const [announcerCommentary, setAnnouncerCommentary] = useState<string>("WELCOME TO GAME DAY! Band is hyped and the stands are rocking!");
+    const [isAnnouncerSpeaking, setIsAnnouncerSpeaking] = useState<boolean>(true);
+    const [announcerMouthOpen, setAnnouncerMouthOpen] = useState<boolean>(false);
+    const [announcerStyle, setAnnouncerStyle] = useState<'TV' | 'PA' | 'RADIO'>('TV');
+
+    // Cheerleader Routine State
+    const [cheerRoutineIndex, setCheerRoutineIndex] = useState<number>(0);
+    const [cheerSpeechBubble, setCheerSpeechBubble] = useState<string | null>("DEFENSE! 📣");
+
+    // Dynamic Football Play Action State
+    const [activePlayAction, setActivePlayAction] = useState<{
+        type: 'RUN' | 'PASS' | 'SACK' | 'TOUCHDOWN' | 'INTERCEPTION' | 'FG' | 'PUNT' | 'IDLE';
+        yards: number;
+        isHome: boolean;
+        ballFlightProgress?: number;
+    }>({ type: 'IDLE', yards: 0, isHome: true });
+    const [touchdownCelebration, setTouchdownCelebration] = useState<boolean>(false);
+    const [tackleImpact, setTackleImpact] = useState<{ active: boolean; x: number; y: number; text: string } | null>(null);
 
     // Battle / Band State
     const [standBattleState, setStandBattleState] = useState<'NONE' | 'CHALLENGE_PENDING' | 'BATTLE_SETUP' | 'BATTLE_RESULTS' | 'WATCHING_OTHER_BANDS' | 'WATCHING_FINAL_BATTLE'>('NONE');
@@ -97,6 +146,20 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
     // Chant Popup State
     const [activeChant, setActiveChant] = useState<string | null>(null);
     const [showHackerMenu, setShowHackerMenu] = useState(false);
+    const [isCalloutModalOpen, setIsCalloutModalOpen] = useState(false);
+    const [recentCalloutNotice, setRecentCalloutNotice] = useState<string | null>(null);
+
+    // Career Mode Director Call Logic (Student waits for school director to call songs)
+    const isCareerMode = gameState.mode === 'CAREER';
+    const schoolDirectorName = isCareerMode 
+        ? (gameState.director?.name || gameState.identity?.directorName || 'Dr. Kedric Taylor') 
+        : (gameState.director?.name || 'Band Director');
+    const [activeForcedTrack, setActiveForcedTrack] = useState<MusicTrack | null>(null);
+    const [careerDirectorTune, setCareerDirectorTune] = useState<{
+        track: MusicTrack;
+        cueMessage: string;
+        isReady: boolean;
+    } | null>(null);
 
     const opponentData = useMemo(() => {
         if (gameState.rivalIdentity && currentEvent.id.startsWith('COMMUNITY_BATTLE')) {
@@ -119,6 +182,46 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         }
         return generateOpponentIdentity(currentEvent.opponent || 'RIVAL');
     }, [currentEvent.opponent, currentEvent.id, gameState.rivalIdentity]);
+    // Static lineup for Opponent Marching Band sitting in Visitor Stands across the field
+    const opponentStandMembers = useMemo(() => [
+        { id: 'opp-dm', instrument: InstrumentType.MACE, isDM: true },
+        { id: 'opp-tuba-1', instrument: InstrumentType.TUBA },
+        { id: 'opp-tuba-2', instrument: InstrumentType.TUBA },
+        { id: 'opp-bone-1', instrument: InstrumentType.TROMBONE },
+        { id: 'opp-bone-2', instrument: InstrumentType.TROMBONE },
+        { id: 'opp-tpt-1', instrument: InstrumentType.TRUMPET },
+        { id: 'opp-tpt-2', instrument: InstrumentType.TRUMPET },
+        { id: 'opp-snare-1', instrument: InstrumentType.SNARE },
+        { id: 'opp-quads-1', instrument: InstrumentType.TENOR_QUADS },
+        { id: 'opp-chest-1', instrument: InstrumentType.TENOR_CHEST },
+        { id: 'opp-bass-1', instrument: InstrumentType.BASS },
+        { id: 'opp-maj-1', instrument: InstrumentType.MAJORETTE },
+        { id: 'opp-maj-2', instrument: InstrumentType.MAJORETTE },
+    ].map((m, idx) => ({
+        ...m,
+        appearance: getRandomAppearance(),
+    })), [opponentData.identity.schoolName]);
+
+    // Static lineup for Our Own Marching Band sitting in Home Stands
+    const homeStandMembers = useMemo(() => [
+        { id: 'home-dm', instrument: InstrumentType.MACE, isDM: true },
+        { id: 'home-tuba-1', instrument: InstrumentType.TUBA },
+        { id: 'home-tuba-2', instrument: InstrumentType.TUBA },
+        { id: 'home-bone-1', instrument: InstrumentType.TROMBONE },
+        { id: 'home-bone-2', instrument: InstrumentType.TROMBONE },
+        { id: 'home-tpt-1', instrument: InstrumentType.TRUMPET },
+        { id: 'home-tpt-2', instrument: InstrumentType.TRUMPET },
+        { id: 'home-snare-1', instrument: InstrumentType.SNARE },
+        { id: 'home-quads-1', instrument: InstrumentType.TENOR_QUADS },
+        { id: 'home-chest-1', instrument: InstrumentType.TENOR_CHEST },
+        { id: 'home-bass-1', instrument: InstrumentType.BASS },
+        { id: 'home-maj-1', instrument: InstrumentType.MAJORETTE },
+        { id: 'home-maj-2', instrument: InstrumentType.MAJORETTE },
+    ].map((m, idx) => ({
+        ...m,
+        appearance: getRandomAppearance(),
+    })), [gameState.bandName]);
+
 
     // Check for valid field show (Drill)
     const hasFieldShow = useMemo(() => {
@@ -159,14 +262,15 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
 
     const handlePlaceBet = (amount: number, type: 'FUNDS' | 'FANS') => {
         if (type === 'FUNDS' && gameState.funds < amount) {
-            alert("Insufficient Funds!");
+            setBettingError("Insufficient Funds for this wager!");
             return;
         }
         if (type === 'FANS' && gameState.fans < amount) {
-            alert("Insufficient Fans!");
+            setBettingError("Insufficient Fans for this wager!");
             return;
         }
 
+        setBettingError(null);
         setGameState(prev => ({
             ...prev,
             funds: type === 'FUNDS' ? prev.funds - amount : prev.funds,
@@ -206,36 +310,58 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         };
     }, []);
 
-    // Halftime Animation Loop
+    // Announcer Mouth & Speech Animation Loop
     useEffect(() => {
-        let interval: any;
-        if (phase === 'HALFTIME_SHOW' && !isWatchingOpponent && hasFieldShow) {
-            interval = setInterval(() => {
-                setDrillFrameIndex(prev => {
-                    const next = prev + 1;
-                    if (next >= activeDrill.frames.length) {
-                        return 0; // Loop or stay at end
-                    }
-                    return next;
-                });
-            }, 3000); // Switch frames every 3s
+        if (!isAnnouncerSpeaking) {
+            setAnnouncerMouthOpen(false);
+            return;
         }
+        const interval = setInterval(() => {
+            setAnnouncerMouthOpen(prev => !prev);
+        }, 180);
+        const timeout = setTimeout(() => {
+            setIsAnnouncerSpeaking(false);
+            setAnnouncerMouthOpen(false);
+        }, 4000);
+        return () => {
+            clearInterval(interval);
+            clearTimeout(timeout);
+        };
+    }, [isAnnouncerSpeaking, announcerCommentary]);
+
+    // Cheerleader Routine & Speech Bubble Cycling
+    useEffect(() => {
+        if (!isGame || phase !== 'GAME_ACTIVE') return;
+        const cheers = [
+            "DEFENSE! HOLD THAT LINE! 🛡️",
+            "GO BIG BLUE! L-E-T-S G-O! 📣",
+            "S-C-O-R-E! SCORE TEAM SCORE! 🎉",
+            "WHO ROCKS THE HOUSE?! 👏",
+            "TOUCHDOWN! MOVE THE CHAINS! ⚡",
+            "STAND UP AND MAKE SOME NOISE! 📢"
+        ];
+        const interval = setInterval(() => {
+            setCheerRoutineIndex(prev => (prev + 1) % 5);
+            setCheerSpeechBubble(cheers[Math.floor(Math.random() * cheers.length)]);
+        }, 3200);
         return () => clearInterval(interval);
-    }, [phase, isWatchingOpponent, hasFieldShow, activeDrill]);
+    }, [isGame, phase]);
 
     const initPlayers = () => {
         const p: PlayerEntity[] = [];
         const numPlayers = isBasketball ? 5 : 11;
-        const spacing = isBasketball ? 16 : 8;
-        const startY = isBasketball ? 20 : 10;
+        const spacing = isBasketball ? 12 : 5;
+        const startY = isBasketball ? 25 : 24;
         
         // Home Team
         for(let i=0; i<numPlayers; i++) {
-            p.push({ id: i, team: 'HOME', x: 20, y: startY + i*spacing, possession: false });
+            const y = startY + i * spacing;
+            p.push({ id: i, team: 'HOME', x: 46, y, baseY: y, possession: i === 0 && possession === 'HOME' });
         }
         // Away Team
         for(let i=0; i<numPlayers; i++) {
-            p.push({ id: i+20, team: 'AWAY', x: 25, y: startY + i*spacing, possession: false });
+            const y = startY + i * spacing;
+            p.push({ id: i+20, team: 'AWAY', x: 54, y, baseY: y, possession: i === 0 && possession === 'AWAY' });
         }
         setPlayers(p);
     };
@@ -267,28 +393,26 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         return () => clearInterval(interval);
     }, [phase, isPlayingTune, standBattleState, gameSeconds, quarter, possession, down, ballOn, yardsToGo, simSpeed, isBasketball]);
 
-    // Update Player Visuals when ball moves
+    // Update Player Visuals when ball moves (fixed base coordinates prevent drifting)
     useEffect(() => {
         if (!isGame) return;
         setPlayers(prev => prev.map(p => {
-            // Position players relative to line of scrimmage (ballOn)
-            const lineX = ballOn;
+            const lineX = Math.max(14, Math.min(86, ballOn));
             const isOffense = p.team === possession;
-            
-            const offsetY = (Math.random() - 0.5) * 5; 
-            const offsetX = (Math.random() * 5);
+            const baseY = p.baseY ?? p.y;
+            const offsetY = (Math.random() - 0.5) * 3; 
+            const offsetX = (Math.random() * 3.5);
 
             let targetX = lineX;
             if (possession === 'HOME') {
-                if (isOffense) targetX = lineX - 2 - offsetX;
-                else targetX = lineX + 2 + offsetX;
+                targetX = isOffense ? lineX - 2.5 - offsetX : lineX + 2.5 + offsetX;
             } else {
-                if (isOffense) targetX = lineX + 2 + offsetX;
-                else targetX = lineX - 2 - offsetX;
+                targetX = isOffense ? lineX + 2.5 + offsetX : lineX - 2.5 - offsetX;
             }
 
-            targetX = Math.max(5, Math.min(95, targetX));
-            return { ...p, x: targetX, y: p.y + offsetY };
+            targetX = Math.max(12, Math.min(88, targetX));
+            const targetY = Math.max(22, Math.min(78, baseY + offsetY));
+            return { ...p, x: targetX, y: targetY };
         }));
     }, [ballOn, possession, isGame]);
 
@@ -337,6 +461,63 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         let turnover = false;
         let scorePoints = 0;
 
+        const triggerAnnouncer = (type: string, yards: number, isScore: boolean, isTurnover: boolean, isHome: boolean) => {
+            const speaker = Math.random() > 0.4 ? 'CHUCK' : 'COACH_REED';
+            setAnnouncerSpeaker(speaker);
+            setIsAnnouncerSpeaking(true);
+            try { soundManager.playClick(); } catch(e) {}
+
+            const homeTeamName = gameState.identity.schoolName;
+            const awayTeamName = opponentData.identity.schoolName;
+            const teamName = isHome ? homeTeamName : awayTeamName;
+
+            let line = "";
+            if (isScore) {
+                line = speaker === 'CHUCK' 
+                    ? `TOUCHDOWN ${teamName.toUpperCase()}!! UNBELIEVABLE MOVES IN OPEN TURF! THE STADIUM IS ERUPTING!`
+                    : `WHAT EXECUTION! Perfect blocking scheme clears the way straight into the painted endzone!`;
+                setTouchdownCelebration(true);
+                setTimeout(() => setTouchdownCelebration(false), 4500);
+            } else if (isTurnover) {
+                line = speaker === 'CHUCK'
+                    ? `TURNOVER! BALL POPPED LOOSE OR PICKED OFF! GOING THE OTHER WAY!`
+                    : `Ball security is everything in this rivalry, and the defense capitalized!`;
+                setTackleImpact({ active: true, x: ballOn, y: 50, text: 'TURNOVER! ⚡' });
+                setTimeout(() => setTackleImpact(null), 2500);
+            } else if (type === 'SACK') {
+                line = speaker === 'CHUCK'
+                    ? `BOOOOOM! SACKED IN THE BACKFIELD! He got leveled before he could set his feet!`
+                    : `Defensive coordinator dialed up the all-out blitz and got home clean!`;
+                setTackleImpact({ active: true, x: ballOn, y: 50, text: 'SACK! 💥' });
+                setTimeout(() => setTackleImpact(null), 2000);
+            } else if (type === 'PASS' && yards > 20) {
+                line = speaker === 'CHUCK'
+                    ? `LAUNCHES DEEP DOWN THE SIDELINE... HAULED IN! WHAT A RECEPTION!`
+                    : `Pinpoint spiral right in the breadbasket. Big first down pickup!`;
+            } else if (type === 'RUN' && yards > 10) {
+                line = speaker === 'CHUCK'
+                    ? `BREAKS A TACKLE! Sprints through the secondary for a huge chunk of yardage!`
+                    : `Look at the vision and cutback ability. He turned nothing into a big gain!`;
+            } else if (type === 'INCOMPLETE') {
+                line = speaker === 'CHUCK'
+                    ? `Fires across the middle... hits the turf incomplete! 3rd down coming up.`
+                    : `Tight coverage by the secondary. Blanket defense on that route.`;
+            } else if (type === 'FG') {
+                line = speaker === 'CHUCK'
+                    ? `Snap is clean, kick is up in the air... IT IS GOOD! Right through the uprights!`
+                    : `Clean ball rotation from the kicker. Three points on the board.`;
+            } else {
+                const calls = [
+                    `Heavy contact at the line of scrimmage, picking up ${Math.max(1, yards)} hard-fought yards.`,
+                    `Quick toss to the perimeter, defense swarms fast to make the tackle.`,
+                    `Quarterback reads the zone coverage and checks down for positive yardage.`,
+                    `Handoff up the middle, running back lowers his shoulder right into the pile.`
+                ];
+                line = calls[Math.floor(Math.random() * calls.length)];
+            }
+            setAnnouncerCommentary(line);
+        };
+
         if (playType === 'PUNT') {
             const puntDist = 35 + Math.floor(Math.random() * 15);
             setBallOn(100 - (ballOn + puntDist));
@@ -344,6 +525,8 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
             setDown(1);
             setYardsToGo(10);
             resultText = `4th Down. ${isHomeOffense ? 'Home' : 'Away'} punts ${puntDist} yards.`;
+            setActivePlayAction({ type: 'PUNT', yards: puntDist, isHome: isHomeOffense });
+            triggerAnnouncer('PUNT', puntDist, false, false, isHomeOffense);
             addLog(resultText);
             setPlayDescription(resultText);
             return;
@@ -357,13 +540,16 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                 scorePoints = 3;
                 resultText = `KICK IS GOOD! ${isHomeOffense ? 'Home' : 'Away'} FG!`;
                 soundManager.playSuccess();
+                triggerAnnouncer('FG', 35, true, false, isHomeOffense);
             } else {
                 resultText = `Kick is wide left! No good.`;
                 soundManager.playError();
+                triggerAnnouncer('INCOMPLETE', 0, false, false, isHomeOffense);
             }
             if (scorePoints > 0) {
                 if (isHomeOffense) setHomeScore(s => s + 3); else setAwayScore(s => s + 3);
             }
+            setActivePlayAction({ type: 'FG', yards: 3, isHome: isHomeOffense });
             resetAfterScore(isHomeOffense);
             addLog(resultText);
             setPlayDescription(resultText);
@@ -380,27 +566,36 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
             addLog(resultText);
             setPlayDescription(resultText);
             soundManager.playWhistle();
+            setAnnouncerSpeaker('COACH_REED');
+            setAnnouncerCommentary(`Yellow flag on the field! That mental mistake backs them up 5 yards.`);
+            setIsAnnouncerSpeaking(true);
             return;
         }
 
+        let isSack = false;
         if (playType === 'RUN') {
             yardsGained = Math.floor((Math.random() * 8) - 2); 
-            if (successRoll > 70) yardsGained += Math.floor(Math.random() * 15); // Easier breakaway
+            if (successRoll > 70) yardsGained += Math.floor(Math.random() * 15); // Breakaway
             resultText = `Handoff up the middle for ${yardsGained} yards.`;
+            setActivePlayAction({ type: 'RUN', yards: yardsGained, isHome: isHomeOffense });
         } else {
-            if (successRoll < 35) { // Harder to fail
+            if (successRoll < 35) {
                 if (Math.random() > 0.7) {
                     yardsGained = -Math.floor(Math.random() * 8);
                     resultText = "SACKED in the backfield!";
+                    isSack = true;
+                    setActivePlayAction({ type: 'SACK', yards: yardsGained, isHome: isHomeOffense });
                 } else {
                     yardsGained = 0;
                     resultText = "Pass incomplete.";
                     setGameSeconds(t => t - 5);
+                    setActivePlayAction({ type: 'PASS', yards: 0, isHome: isHomeOffense });
                 }
             } else {
                 yardsGained = Math.floor(Math.random() * 15) + 5;
-                if (successRoll > 85) yardsGained += 40; // Easier big play
+                if (successRoll > 85) yardsGained += 40; // Big play
                 resultText = `Pass complete! Gain of ${yardsGained}.`;
+                setActivePlayAction({ type: 'PASS', yards: yardsGained, isHome: isHomeOffense });
             }
         }
 
@@ -419,6 +614,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
             setBallOn(100 - ballOn);
             setDown(1);
             setYardsToGo(10);
+            triggerAnnouncer('TURNOVER', 0, false, true, isHomeOffense);
             addLog(resultText);
             setPlayDescription(resultText);
             return;
@@ -437,6 +633,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                 soundManager.startOpponentBand('loud', 'good', 'song');
                 setTimeout(() => soundManager.stopOpponentBand(), 10000);
             }
+            triggerAnnouncer('TOUCHDOWN', yardsGained, true, false, isHomeOffense);
             resetAfterScore(isHomeOffense);
         } else {
             setBallOn(newLocation);
@@ -448,6 +645,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                 setDown(d => d + 1);
                 setYardsToGo(y => y - yardsGained);
             }
+            triggerAnnouncer(isSack ? 'SACK' : playType, yardsGained, false, false, isHomeOffense);
         }
 
         addLog(`Q${quarter} ${formatTime(newTime)}: ${resultText}`);
@@ -604,25 +802,123 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         setMomentum(m => Math.max(0, m - 5));
     };
 
-    const handlePlayerCallout = () => {
-        if (battleCooldown.current) {
-            addLog("Band needs to catch their breath! (Cooldown)");
-            return;
+    const triggerDirectorCall = useCallback((customReason?: string) => {
+        if (!isCareerMode) return;
+        const pool = gameState.musicLibrary.filter(t => t.category === 'HYPE' || t.category === 'CADENCE' || t.category === 'CALLOUT' || t.category === 'SHOW');
+        const track = pool[Math.floor(Math.random() * pool.length)] || gameState.musicLibrary[0];
+        if (!track) return;
+
+        soundManager.playWhistle();
+        const msg = `${schoolDirectorName} blows the whistle: "BAND! ATTENTION! WE ARE RUNNING: '${track.title.toUpperCase()}'! HORNS UP!"`;
+        setCareerDirectorTune({
+            track,
+            cueMessage: msg,
+            isReady: true
+        });
+        addLog(`📢 DIRECTOR CALL: ${msg}`);
+    }, [isCareerMode, gameState.musicLibrary, schoolDirectorName]);
+
+    // Periodically trigger Director calls in Career Mode during football game
+    useEffect(() => {
+        if (isCareerMode && isGame && phase === 'GAME_ACTIVE' && !careerDirectorTune && !isPlayingTune) {
+            const timer = setTimeout(() => {
+                triggerDirectorCall("Next possession series!");
+            }, 8000);
+            return () => clearTimeout(timer);
         }
-        const isFifth = quarter >= 3;
-        setBattleType(isFifth ? 'FIFTH_QUARTER' : 'ZERO_QUARTER');
-        setPhase('BATTLE_ACTIVE');
-        const typeName = isFifth ? "5th Quarter" : "Zero Quarter";
-        addLog(`⚔️ You issued a ${typeName} Challenge to ${opponentData.identity.schoolName}!`);
-        soundManager.playAirhorn();
-        battleCooldown.current = true;
-        setTimeout(() => { battleCooldown.current = false; }, 90000); 
+    }, [isCareerMode, isGame, phase, careerDirectorTune, isPlayingTune, triggerDirectorCall]);
+
+    const CALLOUT_OPTIONS: {
+        id: 'trumpet' | 'tuba' | 'full' | 'drumline' | 'snare';
+        title: string;
+        icon: string;
+        typeBadge: string;
+        badgeColor: string;
+        description: string;
+        hypeBonus: number;
+    }[] = [
+        {
+            id: 'trumpet',
+            title: 'Trumpet Solo Callout',
+            icon: '🎺',
+            typeBadge: 'SOLO INSTRUMENT',
+            badgeColor: 'bg-amber-500 text-black',
+            description: 'Screaming lead soprano shrieks into the upper register with blistering swagger and vibrato.',
+            hypeBonus: 15
+        },
+        {
+            id: 'tuba',
+            title: 'Tuba / Sousa Callout',
+            icon: '📯',
+            typeBadge: 'SOLO / SECTION',
+            badgeColor: 'bg-yellow-500 text-black',
+            description: 'Thunderous sousaphone break that rattles the stadium turf and commands total respect.',
+            hypeBonus: 18
+        },
+        {
+            id: 'full',
+            title: 'Full Band Callout',
+            icon: '🎷',
+            typeBadge: 'FULL BAND',
+            badgeColor: 'bg-red-500 text-white',
+            description: 'Massive stacked brass power chords and full battery unison explosion that silences rivals.',
+            hypeBonus: 20
+        },
+        {
+            id: 'drumline',
+            title: 'Full Drumline Callout',
+            icon: '🥁',
+            typeBadge: 'FULL DRUMLINE',
+            badgeColor: 'bg-purple-500 text-white',
+            description: 'Snares, quints, and 5-bass splits cooking complex syncopated grooves and rimshot crunches.',
+            hypeBonus: 16
+        },
+        {
+            id: 'snare',
+            title: 'Snare Solo Callout',
+            icon: '🥢',
+            typeBadge: 'SOLO INSTRUMENT',
+            badgeColor: 'bg-blue-500 text-white',
+            description: 'Center snare unloads blazing double-stroke rolls, stick clicks, and syncopated rimshots.',
+            hypeBonus: 14
+        }
+    ];
+
+    const handlePlayerCallout = () => {
+        setIsCalloutModalOpen(true);
     };
 
-    const startShow = () => {
+    const executeCallout = (callout: typeof CALLOUT_OPTIONS[0], launchChallenge: boolean = false) => {
+        soundManager.playCallout(callout.id);
+        setMomentum(m => Math.min(100, m + callout.hypeBonus));
+        const notice = `${callout.icon} ${callout.title.toUpperCase()}! ${callout.description.slice(0, 50)}... (+${callout.hypeBonus} MOMENTUM)`;
+        setRecentCalloutNotice(notice);
+        addLog(`🔥 CALLOUT: ${callout.title} executed! The stadium erupts!`);
+        setTimeout(() => setRecentCalloutNotice(null), 4500);
+
+        if (launchChallenge) {
+            if (battleCooldown.current) {
+                addLog("Band already challenged recently! Stand battle on cooldown.");
+            } else {
+                const isFifth = quarter >= 3;
+                setBattleType(isFifth ? 'FIFTH_QUARTER' : 'ZERO_QUARTER');
+                setPhase('BATTLE_ACTIVE');
+                const typeName = isFifth ? "5th Quarter" : "Zero Quarter";
+                addLog(`⚔️ You issued a ${typeName} Challenge to ${opponentData.identity.schoolName} with ${callout.title}!`);
+                battleCooldown.current = true;
+                setTimeout(() => { battleCooldown.current = false; }, 90000); 
+            }
+        }
+        setIsCalloutModalOpen(false);
+    };
+
+    const startShow = (forced?: MusicTrack) => {
         console.log("startShow called. isGame:", isGame, "isBattle:", isBattle, "currentEvent:", currentEvent);
         if (isGame) {
             if (phase === 'HALFTIME_SHOW') {
+                if (isCareerMode) {
+                    addLog(`📢 ${schoolDirectorName}: "BAND! TAKE THE FIELD FOR THE HALFTIME FIELD SHOW!"`);
+                }
                 if (!hasFieldShow) {
                     addLog("No Field Show ready. Watching opponent perform...");
                     setIsWatchingOpponent(true);
@@ -635,6 +931,24 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                 setTuneType('FIELD_SHOW');
                 setIsPlayingTune(true);
             } else {
+                if (isCareerMode) {
+                    // Career mode: player cannot pick songs! Must play the director's called song!
+                    if (forced) {
+                        setActiveForcedTrack(forced);
+                        setCareerDirectorTune(null);
+                        setTuneType('STAND');
+                        setIsPlayingTune(true);
+                    } else if (careerDirectorTune?.isReady) {
+                        setActiveForcedTrack(careerDirectorTune.track);
+                        setCareerDirectorTune(null);
+                        setTuneType('STAND');
+                        setIsPlayingTune(true);
+                    } else {
+                        addLog(`Wait for ${schoolDirectorName}'s count-off whistle! The band director calls when we play.`);
+                        triggerDirectorCall("Calling the next stand tune on Director's cue!");
+                    }
+                    return;
+                }
                 setTuneType('STAND');
                 setIsPlayingTune(true);
             }
@@ -657,33 +971,11 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         setMomentum(m => Math.min(100, m + 30));
         setHomeScore(s => s + 3);
         
-        // Add Stand Battle Video to MeTube
-        setGameState(prev => ({
-            ...prev,
-            uploadedVideos: [{
-                id: `battle-${Date.now()}`,
-                title: `EPIC STAND BATTLE vs ${opponentData.identity.schoolName} (WE WON!)`,
-                views: Math.floor(Math.random() * 50000) + 10000,
-                comments: Math.floor(Math.random() * 500) + 100,
-                likes: Math.floor(Math.random() * 5000) + 1000,
-                duration: "3:45",
-                thumbnailId: Math.floor(Math.random() * 5),
-                uploadedAt: Date.now(),
-                uniform: prev.uniforms.find(u => u.id === prev.currentUniformId) || prev.uniforms[0]
-            }, ...(prev.uploadedVideos || [])]
-        }));
-
         if(isBattle) {
-            if (window.confirm("You won! Do you want to stay and watch the final band battle?")) {
-                setStandBattleState('WATCHING_FINAL_BATTLE');
-                const finalBand = generateOpponentIdentity(SCHOOL_PREFIXES[Math.floor(Math.random() * SCHOOL_PREFIXES.length)] + " " + SCHOOL_NOUNS[Math.floor(Math.random() * SCHOOL_NOUNS.length)]);
-                setBandsToWatch([finalBand.identity]);
-                setCurrentBandIndex(0);
-            } else {
-                setPhase('RESULTS');
-                setGameResult('WIN');
-                setHomeScore(100); setAwayScore(0);
-            }
+            setStandBattleState('WATCHING_FINAL_BATTLE');
+            const finalBand = generateOpponentIdentity(SCHOOL_PREFIXES[Math.floor(Math.random() * SCHOOL_PREFIXES.length)] + " " + SCHOOL_NOUNS[Math.floor(Math.random() * SCHOOL_NOUNS.length)]);
+            setBandsToWatch([finalBand.identity]);
+            setCurrentBandIndex(0);
         } else {
             setPhase('GAME_ACTIVE');
         }
@@ -694,59 +986,87 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         addLog(`💀 LOST THE BATTLE. ${opponentData.identity.schoolName} takes the glory.`);
         setMomentum(m => Math.max(0, m - 20));
         
-        // Add Stand Battle Video to MeTube
-        setGameState(prev => ({
-            ...prev,
-            uploadedVideos: [{
-                id: `battle-${Date.now()}`,
-                title: `Stand Battle vs ${opponentData.identity.schoolName} (Tough Loss)`,
-                views: Math.floor(Math.random() * 20000) + 5000,
-                comments: Math.floor(Math.random() * 200) + 50,
-                likes: Math.floor(Math.random() * 1000) + 200,
-                duration: "3:15",
-                thumbnailId: Math.floor(Math.random() * 5),
-                uploadedAt: Date.now(),
-                uniform: prev.uniforms.find(u => u.id === prev.currentUniformId) || prev.uniforms[0]
-            }, ...(prev.uploadedVideos || [])]
-        }));
-
         if(isBattle) {
-            if (window.confirm("You lost! Do you want to stay and watch the final band battle?")) {
-                setStandBattleState('WATCHING_FINAL_BATTLE');
-                const finalBand = generateOpponentIdentity(SCHOOL_PREFIXES[Math.floor(Math.random() * SCHOOL_PREFIXES.length)] + " " + SCHOOL_NOUNS[Math.floor(Math.random() * SCHOOL_NOUNS.length)]);
-                setBandsToWatch([finalBand.identity]);
-                setCurrentBandIndex(0);
-            } else {
-                setPhase('RESULTS');
-                setGameResult('LOSS');
-                setHomeScore(0); setAwayScore(100);
-            }
+            setStandBattleState('WATCHING_FINAL_BATTLE');
+            const finalBand = generateOpponentIdentity(SCHOOL_PREFIXES[Math.floor(Math.random() * SCHOOL_PREFIXES.length)] + " " + SCHOOL_NOUNS[Math.floor(Math.random() * SCHOOL_NOUNS.length)]);
+            setBandsToWatch([finalBand.identity]);
+            setCurrentBandIndex(0);
         } else {
             setPhase('GAME_ACTIVE');
         }
         soundManager.playError();
     };
 
-    const handleRhythmComplete = (score: number) => {
+    const handleRhythmComplete = (score: number, crowdEnergy?: number, accuracy?: number, track?: MusicTrack) => {
+        if (track) {
+            setPlayedTracks(prev => [...prev, track]);
+        }
         if (phase === 'MARCH_IN') {
             setIsPlayingTune(false);
             soundManager.stopSequence();
             addLog("March-In Complete. Taking positions.");
+            setGameState(prev => ({
+                ...prev,
+                uploadedVideos: [{
+                    id: `vid-marchin-${Date.now()}`,
+                    title: `GAME DAY: March In Cadence`,
+                    views: Math.floor(Math.random() * 5000),
+                    comments: Math.floor(Math.random() * 100),
+                    likes: Math.floor(Math.random() * 1000),
+                    duration: track?.duration || "1:30",
+                    thumbnailId: Math.floor(Math.random() * 6) + 1,
+                    uploadedAt: Date.now(),
+                    track: track // save track for playback in VideoApp
+                }, ...prev.uploadedVideos]
+            }));
             setPhase('GAME_ACTIVE');
             return;
         } else if (phase === 'MARCH_OUT') {
             setIsPlayingTune(false);
             soundManager.stopSequence();
             addLog("March-Out Complete. Band dismissed.");
+            setGameState(prev => ({
+                ...prev,
+                uploadedVideos: [{
+                    id: `vid-marchout-${Date.now()}`,
+                    title: `GAME DAY: March Out Cadence`,
+                    views: Math.floor(Math.random() * 5000),
+                    comments: Math.floor(Math.random() * 100),
+                    likes: Math.floor(Math.random() * 1000),
+                    duration: track?.duration || "1:30",
+                    thumbnailId: Math.floor(Math.random() * 6) + 1,
+                    uploadedAt: Date.now(),
+                    track: track // save track for playback in VideoApp
+                }, ...prev.uploadedVideos]
+            }));
             setPhase('RESULTS');
             return;
         }
 
         setIsPlayingTune(false);
         soundManager.stopSequence();
+        setActiveForcedTrack(null);
+        setCareerDirectorTune(null);
+        if (isCareerMode) {
+            addLog(`📢 ${schoolDirectorName}: "Great execution on that run! Horns down, stay locked in for the next down!"`);
+        }
         
-        // Gain a band clip for playing in rhythm game/field show
-        setGameState(prev => ({ ...prev, clips: (prev.clips || 0) + 1 }));
+        // Gain a band clip
+        setGameState(prev => ({ 
+            ...prev, 
+            clips: (prev.clips || 0) + 1,
+            uploadedVideos: (phase !== 'HALFTIME_SHOW') ? [{
+                id: `vid-stand-${Date.now()}`,
+                title: `${isGame ? 'Game Day' : 'Performance'} Clip: ${track ? track.title : 'Stand Tune'}`,
+                views: Math.floor(Math.random() * 2000),
+                comments: Math.floor(Math.random() * 50),
+                likes: Math.floor(Math.random() * 300),
+                duration: track?.duration || "0:45",
+                thumbnailId: Math.floor(Math.random() * 6) + 1,
+                uploadedAt: Date.now(),
+                track: track // save track for playback in VideoApp
+            }, ...prev.uploadedVideos] : prev.uploadedVideos
+        }));
         
         const pointsAdded = Math.floor(score / 500);
         if (isGame) {
@@ -823,49 +1143,140 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         );
     };
 
-    const GamePlayer = ({ id, color, team, possession, isBasketball, isAlternate }: { id: number, color: string, team: 'HOME' | 'AWAY', possession: boolean, isBasketball: boolean, isAlternate: boolean }) => {
+    const GamePlayer = ({ 
+        id, 
+        color, 
+        team, 
+        possession, 
+        isBasketball, 
+        isAlternate, 
+        isTouchdown 
+    }: { 
+        id: number; 
+        color: string; 
+        team: 'HOME' | 'AWAY'; 
+        possession: boolean; 
+        isBasketball: boolean; 
+        isAlternate: boolean;
+        isTouchdown?: boolean;
+    }) => {
         const primaryColor = isAlternate ? '#ffffff' : color;
         const secondaryColor = isAlternate ? color : '#ffffff';
         const number = (id % 99) + 1;
+        const isQB = id % 11 === 0;
+        const isLineman = (id % 11) >= 4 && (id % 11) <= 7;
         
         return (
             <div 
-                className={`relative flex flex-col items-center transition-all duration-[${3000/simSpeed}ms] ${possession ? 'z-40 scale-110' : 'z-20'}`}
-                style={{ animation: possession ? (isBasketball ? `dribble ${1/simSpeed}s infinite` : `run ${0.5/simSpeed}s infinite`) : `bounce ${1/simSpeed}s infinite ${id * 0.1}s` }}
+                className={`relative flex flex-col items-center transition-all duration-[${2500/simSpeed}ms] ${possession ? 'z-40 scale-110' : 'z-20'} ${isTouchdown && possession ? 'animate-bounce' : ''}`}
+                style={{ 
+                    animation: isTouchdown && possession 
+                        ? 'bounce 0.4s infinite' 
+                        : possession 
+                            ? (isBasketball ? `dribble ${1/simSpeed}s infinite` : `run ${0.4/simSpeed}s infinite`) 
+                            : `bounce ${1.2/simSpeed}s infinite ${(id % 5) * 0.15}s` 
+                }}
             >
-                {/* Helmet / Head */}
-                <div className="w-4 h-4 rounded-full border-2 border-black z-20 flex items-center justify-center overflow-hidden" style={{ backgroundColor: primaryColor }}>
-                    {!isBasketball && <div className="w-full h-1 bg-black/50 mt-1"></div>} {/* Face mask */}
+                {/* Touchdown Celebration Glow & Arms Up Indicator */}
+                {isTouchdown && possession && (
+                    <div className="absolute -top-7 text-xs font-black text-yellow-300 bg-red-600 px-1 rounded animate-pulse shadow-md whitespace-nowrap z-50">
+                        TOUCHDOWN! 🙌
+                    </div>
+                )}
+
+                {/* HELMET (Detailed retro 16-bit gridiron dome) */}
+                <div 
+                    className={`relative rounded-t-lg border-2 border-black z-20 flex flex-col items-center justify-end overflow-hidden shadow-sm ${
+                        isBasketball ? 'w-4 h-4 rounded-full bg-[#dca586]' : (isLineman ? 'w-6 h-5' : 'w-5 h-4.5')
+                    }`} 
+                    style={{ backgroundColor: isBasketball ? '#dca586' : primaryColor }}
+                >
+                    {!isBasketball && (
+                        <>
+                            {/* Helmet Center Stripe */}
+                            <div className="absolute top-0 w-1 h-full bg-white opacity-80"></div>
+                            {/* Dome Top Highlight */}
+                            <div className="absolute top-0.5 left-1 w-1.5 h-1 bg-white/40 rounded-full"></div>
+                            {/* Face Mask Grill & Dark Tinted Visor */}
+                            <div className="w-full bg-black/85 flex flex-col items-center justify-center py-0.5 border-t border-white/40">
+                                <div className="w-4 h-0.5 bg-gray-200"></div>
+                                <div className="w-3.5 h-0.5 bg-gray-300 mt-0.5"></div>
+                            </div>
+                        </>
+                    )}
                 </div>
                 
-                {/* Torso */}
-                <div className={`w-5 h-6 -mt-1 border-x-2 border-black z-10 flex items-center justify-center ${isBasketball ? 'rounded-b-sm' : 'rounded-t-md'}`} style={{ backgroundColor: primaryColor }}>
-                    {/* Shoulder pads for football */}
-                    {!isBasketball && <div className="absolute -left-1.5 top-2 w-8 h-2 bg-black/30 rounded-full"></div>}
-                    <span className="text-[8px] font-black" style={{ color: secondaryColor }}>{number}</span>
+                {/* TORSO & SHOULDER PADS */}
+                <div 
+                    className={`relative z-10 flex flex-col items-center justify-center border-2 border-black shadow-inner ${
+                        isBasketball ? 'w-5 h-6 rounded-b-sm' : (isLineman ? 'w-8 h-7 rounded-t-lg' : 'w-6.5 h-6 rounded-t-md')
+                    }`} 
+                    style={{ backgroundColor: primaryColor }}
+                >
+                    {/* Heavy Shoulder Pads (Football) */}
+                    {!isBasketball && (
+                        <>
+                            <div className="absolute -left-2 top-0.5 w-3 h-3 bg-black/40 border border-black/30 rounded-full transform -rotate-12"></div>
+                            <div className="absolute -right-2 top-0.5 w-3 h-3 bg-black/40 border border-black/30 rounded-full transform rotate-12"></div>
+                            {/* Contrast Jersey Sleeve Trim */}
+                            <div className="absolute top-2 left-0 w-1 h-2" style={{ backgroundColor: secondaryColor }}></div>
+                            <div className="absolute top-2 right-0 w-1 h-2" style={{ backgroundColor: secondaryColor }}></div>
+                        </>
+                    )}
+                    {/* Jersey Number */}
+                    <span className="text-[8px] font-black tracking-tighter drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)] z-10" style={{ color: secondaryColor }}>
+                        {isQB ? '7' : number}
+                    </span>
                 </div>
                 
-                {/* Legs */}
+                {/* FOOTBALL PANTS / KNICKERS & KNEE PADS */}
                 <div className="flex gap-1 mt-0">
-                    <div className="w-2 h-4 border border-black/20" style={{ backgroundColor: secondaryColor }}></div>
-                    <div className="w-2 h-4 border border-black/20" style={{ backgroundColor: secondaryColor }}></div>
+                    <div className="w-2.5 h-3.5 border-x border-b border-black/50 flex flex-col justify-end" style={{ backgroundColor: '#ffffff' }}>
+                        {/* Knee Pad & Tall Team Sock */}
+                        <div className="w-full h-1.5 border-t border-black/30" style={{ backgroundColor: primaryColor }}></div>
+                        {/* Cleat Shoe */}
+                        <div className="w-full h-1 bg-black"></div>
+                    </div>
+                    <div className="w-2.5 h-3.5 border-x border-b border-black/50 flex flex-col justify-end" style={{ backgroundColor: '#ffffff' }}>
+                        <div className="w-full h-1.5 border-t border-black/30" style={{ backgroundColor: primaryColor }}></div>
+                        <div className="w-full h-1 bg-black"></div>
+                    </div>
                 </div>
 
-                {/* Arms */}
-                <div className={`absolute top-4 -left-2 w-2 h-5 rounded-full border border-black/20 origin-top ${possession ? 'rotate-[-45deg]' : 'rotate-[15deg]'}`} style={{ backgroundColor: secondaryColor }}></div>
-                <div className={`absolute top-4 -right-2 w-2 h-5 rounded-full border border-black/20 origin-top ${possession ? 'rotate-[45deg]' : 'rotate-[-15deg]'}`} style={{ backgroundColor: secondaryColor }}></div>
+                {/* ARMS (Running pump or celebrating arms) */}
+                <div 
+                    className={`absolute top-4 -left-2.5 w-2 h-5 rounded-full border border-black/30 origin-top transition-transform ${
+                        isTouchdown && possession 
+                            ? 'rotate-[-160deg] -top-1' 
+                            : possession 
+                                ? 'rotate-[-55deg]' 
+                                : 'rotate-[15deg]'
+                    }`} 
+                    style={{ backgroundColor: primaryColor }}
+                ></div>
+                <div 
+                    className={`absolute top-4 -right-2.5 w-2 h-5 rounded-full border border-black/30 origin-top transition-transform ${
+                        isTouchdown && possession 
+                            ? 'rotate-[160deg] -top-1' 
+                            : possession 
+                                ? 'rotate-[55deg]' 
+                                : 'rotate-[-15deg]'
+                    }`} 
+                    style={{ backgroundColor: primaryColor }}
+                ></div>
 
-                {/* Ball */}
+                {/* FOOTBALL / BASKETBALL */}
                 {possession && (
                     isBasketball ? (
                         <div className="absolute top-6 -right-4 w-4 h-4 bg-[#d97706] rounded-full border-2 border-black z-50 flex items-center justify-center overflow-hidden animate-[bounce_0.3s_infinite]">
-                            <div className="w-[1px] h-full bg-black/50"></div>
-                            <div className="absolute w-full h-[1px] bg-black/50"></div>
+                            <div className="w-[1px] h-full bg-black/60"></div>
+                            <div className="absolute w-full h-[1px] bg-black/60"></div>
                         </div>
                     ) : (
-                        <div className="absolute top-4 right-0 w-5 h-3 bg-[#8B4513] rounded-full border-2 border-black rotate-[-30deg] z-50 flex items-center justify-center">
-                            <div className="w-full h-[1px] bg-white/80"></div>
-                            <div className="absolute h-full w-[1px] bg-white/80"></div>
+                        <div className="absolute top-4.5 right-[-5px] w-5 h-3.5 bg-[#6d2809] rounded-full border-2 border-black rotate-[-25deg] z-50 flex items-center justify-center shadow-lg">
+                            {/* Grip Laces */}
+                            <div className="w-full h-[1.5px] bg-white/90"></div>
+                            <div className="absolute h-full w-[1.5px] bg-white/90"></div>
                         </div>
                     )
                 )}
@@ -873,35 +1284,131 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         );
     };
 
-    const Cheerleader = ({ color, skirtColor, isAlternate, id }: { color: string, skirtColor: string, isAlternate: boolean, id: number }) => {
+    const Cheerleader = ({ 
+        color, 
+        skirtColor, 
+        isAlternate, 
+        id, 
+        routineIndex = 0,
+        momentum = 50,
+        isHomeTeam = true
+    }: { 
+        color: string; 
+        skirtColor: string; 
+        isAlternate: boolean; 
+        id: number;
+        routineIndex?: number;
+        momentum?: number;
+        isHomeTeam?: boolean;
+    }) => {
         const primaryColor = isAlternate ? '#ffffff' : color;
         const secondaryColor = isAlternate ? color : skirtColor;
-        const cheerAnim = id % 3 === 0 ? 'cheer-jump' : id % 3 === 1 ? 'cheer-wave' : 'cheer-split';
+        
+        // Dynamic routine cycle per cheerleader
+        const routine = (id + routineIndex) % 5;
+        const isStuntFlyer = id === 3 && routine === 4;
+        const isMegaphone = routine === 2;
+        const isSignHolder = routine === 3;
+        const isKick = routine === 1;
+
+        // Letters for cheer signs
+        const signLetters = ["D", "E", "F", "E", "N", "S", "E"];
+        const currentLetter = signLetters[(id - 1) % signLetters.length];
 
         return (
-            <div className={`relative flex flex-col items-center`} style={{ animation: `${cheerAnim} ${1 + (id%3)*0.2}s infinite` }}>
-                {/* Pom Poms */}
-                <div className="absolute -top-2 -left-4 w-5 h-5 rounded-full border border-black/10 animate-[spin_1s_infinite]" style={{ backgroundColor: primaryColor, backgroundImage: `repeating-conic-gradient(from 0deg, transparent 0deg 15deg, ${secondaryColor} 15deg 30deg)` }}></div>
-                <div className="absolute -top-2 -right-4 w-5 h-5 rounded-full border border-black/10 animate-[spin_1s_infinite_reverse]" style={{ backgroundColor: primaryColor, backgroundImage: `repeating-conic-gradient(from 0deg, transparent 0deg 15deg, ${secondaryColor} 15deg 30deg)` }}></div>
+            <div className={`relative flex flex-col items-center transition-transform ${isStuntFlyer ? '-translate-y-5 scale-110 z-30' : ''}`}>
                 
-                {/* Head */}
-                <div className="w-4 h-4 bg-[#dca586] rounded-full mb-0.5 z-20 border border-black/20">
-                    {/* Hair */}
-                    <div className="absolute -top-1 -left-1 w-6 h-3 rounded-t-full z-10" style={{ backgroundColor: id % 2 === 0 ? '#4a3018' : '#e8c37d' }}></div>
+                {/* Dynamic Cheer Speech Bubble (Periodic Team Shout) */}
+                {id === 2 && cheerSpeechBubble && (
+                    <div className="absolute -top-7 bg-white text-black font-black text-[9px] px-2 py-0.5 rounded-full border-2 border-black shadow-[2px_2px_0_black] animate-bounce whitespace-nowrap z-40">
+                        {cheerSpeechBubble}
+                    </div>
+                )}
+
+                {/* SIGN ROUTINE: Cheerleader holds sign above head */}
+                {isSignHolder && (
+                    <div className="absolute -top-6 z-40 bg-white border-2 border-black px-1.5 py-0.5 rounded shadow-md flex items-center justify-center animate-pulse">
+                        <span className="text-[10px] font-black text-red-600 tracking-tighter">
+                            {possession === (isHomeTeam ? 'AWAY' : 'HOME') ? currentLetter : (id % 2 === 0 ? "GO!" : "WIN!")}
+                        </span>
+                    </div>
+                )}
+
+                {/* MEGAPHONE ROUTINE: Cheerleader holds megaphone */}
+                {isMegaphone && (
+                    <div className="absolute top-2 -left-3 z-30 transform -rotate-12 animate-pulse">
+                        <div 
+                            className="w-4 h-2.5 border border-black rounded-l-sm" 
+                            style={{ 
+                                backgroundColor: primaryColor, 
+                                clipPath: 'polygon(0 35%, 100% 0, 100% 100%, 0 65%)' 
+                            }}
+                        ></div>
+                        {/* Sound Wave Ripple */}
+                        <div className="absolute -left-2 top-0 w-2 h-2 rounded-full border border-yellow-300 animate-ping opacity-75"></div>
+                    </div>
+                )}
+
+                {/* POM POMS (Glittering Conic Ribbons) */}
+                {!isSignHolder && !isMegaphone && (
+                    <>
+                        <div 
+                            className={`absolute -left-4 w-5 h-5 rounded-full border border-black/20 animate-[spin_1.2s_infinite] shadow-sm ${
+                                isKick ? '-top-4' : '-top-2'
+                            }`} 
+                            style={{ 
+                                backgroundColor: primaryColor, 
+                                backgroundImage: `repeating-conic-gradient(from 0deg, transparent 0deg 20deg, ${secondaryColor} 20deg 40deg)` 
+                            }}
+                        ></div>
+                        <div 
+                            className={`absolute -right-4 w-5 h-5 rounded-full border border-black/20 animate-[spin_1.2s_infinite_reverse] shadow-sm ${
+                                isKick ? '-top-4' : '-top-2'
+                            }`} 
+                            style={{ 
+                                backgroundColor: primaryColor, 
+                                backgroundImage: `repeating-conic-gradient(from 0deg, transparent 0deg 20deg, ${secondaryColor} 20deg 40deg)` 
+                            }}
+                        ></div>
+                    </>
+                )}
+                
+                {/* HEAD & HAIR WITH CHEER BOW */}
+                <div className="w-4.5 h-4.5 bg-[#dca586] rounded-full mb-0.5 z-20 border border-black/30 relative shadow-sm">
+                    {/* Hair Bow */}
+                    <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-2 bg-yellow-400 rounded-sm border border-black/40 z-30"></div>
+                    {/* Hair Ponytail */}
+                    <div className="absolute -top-1 -left-1 w-6 h-3 rounded-t-full z-10" style={{ backgroundColor: id % 2 === 0 ? '#3b2111' : '#d4a373' }}></div>
                 </div>
                 
-                {/* Torso */}
-                <div className="w-4 h-5 z-10 flex flex-col items-center justify-center rounded-t-md border-x-2 border-black" style={{backgroundColor: primaryColor}}>
-                    <div className="text-[6px] font-black text-white">U</div>
+                {/* CHEER V-NECK TOP */}
+                <div 
+                    className="w-5 h-5 z-10 flex flex-col items-center justify-center rounded-t-md border-x-2 border-t-2 border-black relative" 
+                    style={{ backgroundColor: primaryColor }}
+                >
+                    <div className="text-[7px] font-black drop-shadow" style={{ color: secondaryColor }}>
+                        {isHomeTeam ? (gameState.identity.schoolName[0] || 'U') : 'V'}
+                    </div>
                 </div>
                 
-                {/* Skirt */}
-                <div className="w-6 h-4 border-x-2 border-b-2 border-black z-10 rounded-b-sm" style={{backgroundColor: secondaryColor, clipPath: 'polygon(10% 0, 90% 0, 100% 100%, 0 100%)'}}></div>
+                {/* PLEATED CHEER SKIRT */}
+                <div 
+                    className="w-6.5 h-4 border-x-2 border-b-2 border-black z-10 rounded-b-sm shadow-sm" 
+                    style={{ 
+                        backgroundColor: secondaryColor, 
+                        clipPath: 'polygon(10% 0, 90% 0, 100% 100%, 0 100%)',
+                        backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent 3px, rgba(0,0,0,0.15) 3px, rgba(0,0,0,0.15) 6px)` 
+                    }}
+                ></div>
                 
-                {/* Legs */}
-                <div className="flex gap-1">
-                    <div className="w-1.5 h-4 bg-[#dca586] border border-black/10"></div>
-                    <div className="w-1.5 h-4 bg-[#dca586] border border-black/10"></div>
+                {/* LEGS (Animate High Kick or Standard Jump) */}
+                <div className={`flex gap-1.5 ${isKick ? 'transform -rotate-12 translate-y-[-2px]' : ''}`}>
+                    <div className="w-1.5 h-4 bg-[#dca586] border border-black/20 flex flex-col justify-end">
+                        <div className="w-full h-1 bg-white border-t border-black/40"></div> {/* White Cheer Sock */}
+                    </div>
+                    <div className={`w-1.5 h-4 bg-[#dca586] border border-black/20 flex flex-col justify-end ${isKick ? 'transform -rotate-45 origin-top' : ''}`}>
+                        <div className="w-full h-1 bg-white border-t border-black/40"></div>
+                    </div>
                 </div>
             </div>
         );
@@ -926,8 +1433,9 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
     return (
         <div className={`h-full flex flex-col bg-black text-white font-mono relative ${isChampionship ? 'bg-gradient-to-b from-purple-900 to-black' : ''}`}>
             {isChampionship && (
-                <div className="absolute inset-0 pointer-events-none z-0">
-                    <div className="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-50 animate-pulse"></div>
+                <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+                    <img src={stadiumClassicArt} alt="National Championship Classic" className="w-full h-full object-cover opacity-20" style={{ imageRendering: 'pixelated' }} />
+                    <div className="absolute inset-0 opacity-40 animate-pulse" style={{ backgroundImage: 'radial-gradient(circle, rgba(250,204,21,0.45) 1px, transparent 1px)', backgroundSize: '32px 32px' }}></div>
                     <div className="absolute top-20 left-1/2 -translate-x-1/2 text-8xl font-black text-yellow-400 drop-shadow-[0_0_30px_rgba(255,215,0,0.8)] animate-bounce tracking-widest uppercase z-10 opacity-20 whitespace-nowrap">
                         NATIONAL CHAMPIONSHIP
                     </div>
@@ -943,6 +1451,20 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                          <div className="text-white text-6xl font-black text-center uppercase tracking-tighter italic drop-shadow-xl animate-pulse">
                              {activeChant}
                          </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Stadium Callout Notification Banner */}
+            {recentCalloutNotice && (
+                <div className="absolute top-16 left-1/2 -translate-x-1/2 z-[110] flex items-center justify-center pointer-events-none animate-bounce-in w-11/12 max-w-xl">
+                    <div className="bg-gradient-to-r from-red-950 via-black to-red-950 border-4 border-yellow-400 p-3 sm:p-4 rounded-xl shadow-[0_0_50px_rgba(234,179,8,0.8)] text-center w-full">
+                        <div className="inline-block bg-yellow-400 text-black text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full mb-1">
+                            📢 STADIUM CALLOUT FIRED!
+                        </div>
+                        <div className="text-white text-xs sm:text-base font-black tracking-wide drop-shadow">
+                            {recentCalloutNotice}
+                        </div>
                     </div>
                 </div>
             )}
@@ -973,7 +1495,12 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                             </button>
                         </div>
                         
-                        <Button onClick={() => setShowBetting(false)} variant="secondary" className="w-full">CANCEL</Button>
+                        {bettingError && (
+                            <div className="mb-4 bg-red-950 border border-red-500 text-red-200 text-xs font-bold py-2 px-3">
+                                {bettingError}
+                            </div>
+                        )}
+                        <Button onClick={() => { setBettingError(null); setShowBetting(false); }} variant="secondary" className="w-full">CANCEL</Button>
                     </div>
                 </div>
             )}
@@ -1066,17 +1593,23 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                             allowedCategories={['CADENCE']}
                             musicLibrary={gameState.musicLibrary}
                             instrumentDesigns={gameState.instrumentDesigns}
+                            gameState={gameState}
+                            director={gameState.director}
+                            isMarching={true}
+                            isMarchingOut={phase === 'MARCH_OUT'}
                          />
                      </div>
                  )}
 
                  {standBattleState === 'CHALLENGE_PENDING' && renderChallengeOverlay()}
 
-                 {standBattleState === 'WATCHING_OTHER_BANDS' && (
+                 {standBattleState === 'WATCHING_OTHER_BANDS' && bandsToWatch[currentBandIndex] && (
                      <div className="absolute inset-0 z-50 bg-black animate-fade-in">
                         <RhythmGame 
+                            key={`watch-band-${currentBandIndex}`}
                             difficulty={'medium'} 
                             skill={50}
+                            
                             onComplete={() => {
                                 if (currentBandIndex < bandsToWatch.length - 1) {
                                     setCurrentBandIndex(prev => prev + 1);
@@ -1086,15 +1619,16 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                                 }
                             }} 
                             uniform={{ id: 'temp', name: 'Temp', jacketColor: bandsToWatch[currentBandIndex]?.primaryColor || '#000', pantsColor: bandsToWatch[currentBandIndex]?.secondaryColor || '#fff', hatColor: bandsToWatch[currentBandIndex]?.primaryColor || '#000', plumeColor: bandsToWatch[currentBandIndex]?.secondaryColor || '#fff', accentColor: bandsToWatch[currentBandIndex]?.secondaryColor || '#fff', hatStyle: 'shako', jacketStyle: 'classic', pantsStyle: 'regular', isDrumMajor: false }} 
-                            members={Array.from({ length: 20 }, (_, i) => ({ id: i, name: `Member ${i}`, instrument: [InstrumentType.TRUMPET, InstrumentType.TROMBONE, InstrumentType.SNARE, InstrumentType.BASS, InstrumentType.CYMBAL, InstrumentType.TUBA, InstrumentType.MELLOPHONE, InstrumentType.BARITONE, InstrumentType.TENOR_QUADS][Math.floor(Math.random() * 9)], skill: 50, energy: 100, morale: 100, appearance: getRandomAppearance() }))} 
+                            members={opponentWatchMembers50} 
                             environment={'ARENA'}
-                            logoGrid={bandsToWatch[currentBandIndex]?.logo}
+                            logoGrid={bandsToWatch[currentBandIndex]?.schoolLogo}
                             logoText={bandsToWatch[currentBandIndex]?.schoolName}
                             inputMode={gameState.settings.inputMode}
                             tuneType={'STAND'}
                             allowedCategories={['HYPE', 'CADENCE', 'CALLOUT']}
                             musicLibrary={gameState.musicLibrary}
                             autoPlay={true}
+                            gameState={gameState}
                          />
                          <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 text-yellow-400 font-black uppercase text-xl z-[60] border-2 border-yellow-500 text-center">
                              WATCHING: {bandsToWatch[currentBandIndex]?.schoolName}
@@ -1112,7 +1646,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                      </div>
                  )}
 
-                 {standBattleState === 'WATCHING_FINAL_BATTLE' && (
+                 {standBattleState === 'WATCHING_FINAL_BATTLE' && bandsToWatch[0] && (
                      <div className="absolute inset-0 z-50 bg-black animate-fade-in">
                         <RhythmGame 
                             difficulty={'medium'} 
@@ -1123,7 +1657,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                                 setGameResult(homeScore > awayScore ? 'WIN' : 'LOSS');
                             }} 
                             uniform={{ id: 'temp', name: 'Temp', jacketColor: bandsToWatch[0]?.primaryColor || '#000', pantsColor: bandsToWatch[0]?.secondaryColor || '#fff', hatColor: bandsToWatch[0]?.primaryColor || '#000', plumeColor: bandsToWatch[0]?.secondaryColor || '#fff', accentColor: bandsToWatch[0]?.secondaryColor || '#fff', hatStyle: 'shako', jacketStyle: 'classic', pantsStyle: 'regular', isDrumMajor: false }} 
-                            members={Array.from({ length: 20 }, (_, i) => ({ id: i, name: `Member ${i}`, instrument: [InstrumentType.TRUMPET, InstrumentType.TROMBONE, InstrumentType.SNARE, InstrumentType.BASS, InstrumentType.CYMBAL, InstrumentType.TUBA, InstrumentType.MELLOPHONE, InstrumentType.BARITONE, InstrumentType.TENOR_QUADS][Math.floor(Math.random() * 9)], skill: 75, energy: 100, morale: 100, appearance: getRandomAppearance() }))} 
+                            members={opponentWatchMembers75} 
                             environment={'ARENA'}
                             logoGrid={bandsToWatch[0]?.logo}
                             logoText={bandsToWatch[0]?.schoolName}
@@ -1132,6 +1666,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                             allowedCategories={['HYPE', 'CADENCE', 'CALLOUT']}
                             musicLibrary={gameState.musicLibrary}
                             autoPlay={true}
+                            gameState={gameState}
                          />
                          <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 text-yellow-400 font-black uppercase text-xl z-[60] border-2 border-yellow-500 text-center">
                              FINAL BATTLE: {bandsToWatch[0]?.schoolName}
@@ -1164,6 +1699,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                             members={activeMembers}
                             gameState={gameState}
                             setGameState={setGameState}
+                            battleType={battleType}
                          />
                      </div>
                  )}
@@ -1175,7 +1711,7 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                         </div>
                         <div className="z-20 flex gap-12 justify-center items-center scale-150">
                             <BandMemberVisual instrument={InstrumentType.MACE} uniform={dmUniform} appearance={gameState.director.appearance} isPlaying={true} maceConfig={gameState.instrumentDesigns.mace} bandIdentity={gameState.identity} />
-                            <BandMemberVisual instrument={InstrumentType.SNARE} uniform={gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0]} appearance={getRandomAppearance()} isPlaying={true} instrumentConfig={gameState.instrumentDesigns.percussion} bandIdentity={gameState.identity} />
+                            <BandMemberVisual instrument={InstrumentType.SNARE} uniform={gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0]} appearance={staticFallbackAppearance} isPlaying={true} instrumentConfig={gameState.instrumentDesigns.percussion} bandIdentity={gameState.identity} />
                         </div>
                     </div>
                  ) : isConcert ? (
@@ -1195,157 +1731,648 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                         </div>
                     </div>
                  ) : (
-                     <div className="w-full h-full relative flex items-center justify-center perspective-[1000px]">
-                         <div className="absolute inset-0" 
-                              style={isBasketball ? {
-                                  backgroundColor: '#d9a05b',
-                                  backgroundImage: `linear-gradient(90deg, transparent 49.5%, white 49.5%, white 50.5%, transparent 50.5%), radial-gradient(circle at 50% 50%, transparent 10%, white 10%, white 11%, transparent 11%)`,
-                                  backgroundSize: '100% 100%, 100px 100px'
-                              } : { 
-                                  backgroundImage: `repeating-linear-gradient(90deg, transparent 0%, transparent 9%, rgba(255,255,255,0.3) 9.5%, rgba(255,255,255,0.3) 10%), repeating-linear-gradient(0deg, #2e7d32 0%, #2e7d32 50%, #388e3c 50%, #388e3c 100%)`, 
-                                  backgroundSize: '100% 100%, 100px 50px' 
-                              }}>
-                              
-                              {/* Touchdown zones / Court ends */}
-                              <div className={`absolute left-0 top-0 bottom-0 ${isBasketball ? 'w-[15%]' : 'w-[10%]'} flex items-center justify-center opacity-80`} style={{ backgroundColor: gameState.identity.primaryColor }}>
-                                  <span className="text-white font-black text-4xl -rotate-90 tracking-widest uppercase opacity-50">{gameState.identity.schoolName.split(' ').map(w => w[0]).join('').toUpperCase()}</span>
-                                  {isBasketball && (
-                                      <div className="absolute right-0 top-1/2 -translate-y-1/2 w-16 h-32 border-4 border-white border-l-0 rounded-r-full opacity-50"></div>
-                                  )}
-                              </div>
-                              <div className={`absolute right-0 top-0 bottom-0 ${isBasketball ? 'w-[15%]' : 'w-[10%]'} flex items-center justify-center opacity-80`} style={{ backgroundColor: opponentData.identity.primaryColor }}>
-                                  <span className="text-white font-black text-4xl rotate-90 tracking-widest uppercase opacity-50">{gameState.identity.mascot}</span>
-                                  {isBasketball && (
-                                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-16 h-32 border-4 border-white border-r-0 rounded-l-full opacity-50"></div>
-                                  )}
-                              </div>
+                     <div className="w-full h-full relative flex flex-col justify-between select-none overflow-hidden bg-[#102d15]">
+                          {/* ========================================================================= */}
+                          {/* 1. VISITOR STANDS ACROSS THE FIELD (THE OPPONENT MARCHING BAND)           */}
+                          {/* ========================================================================= */}
+                          {isGame && (
+                              <div className="w-full bg-gradient-to-b from-[#18181b] via-[#242427] to-[#18181b] border-b-2 border-yellow-500/60 px-2 py-1.5 flex items-center justify-between relative shadow-lg z-20 overflow-hidden flex-shrink-0">
+                                  {/* Bleacher Riser Tread Lines */}
+                                  <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent_0,transparent_16px,rgba(255,255,255,0.06)_16px,rgba(255,255,255,0.06)_18px)] pointer-events-none"></div>
 
-                              {/* Midfield Logo */}
-                              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full border-4 border-white flex items-center justify-center opacity-80 overflow-hidden" style={{ backgroundColor: currentEvent.isHome !== false ? gameState.identity.secondaryColor : opponentData.identity.secondaryColor }}>
-                                  <div className="grid gap-0 w-24 h-24" style={{ gridTemplateColumns: `repeat(${Math.sqrt((currentEvent.isHome !== false ? gameState.identity.schoolLogo : opponentData.identity.logo)?.length || 100)}, 1fr)` }}>
-                                      {(currentEvent.isHome !== false ? gameState.identity.schoolLogo : opponentData.identity.logo)?.map((c, i) => (
-                                          <div key={i} style={{ backgroundColor: c }}></div>
-                                      ))}
+                                  {/* Left: Visiting Student Section & Alumni Crowd */}
+                                  <div className="hidden sm:flex items-center gap-2 z-10 pl-2">
+                                      <div className="flex flex-col">
+                                          <span className="text-[8px] font-black text-gray-300 uppercase tracking-widest px-2 py-0.5 rounded bg-black/60 border border-gray-700">
+                                              VISITORS STANDS
+                                          </span>
+                                          <div className="flex gap-1 mt-1">
+                                              {[...Array(6)].map((_, i) => (
+                                                  <div key={i} className="flex flex-col items-center animate-bounce" style={{ animationDelay: `${i * 0.15}s` }}>
+                                                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: opponentData.identity.primaryColor }}></div>
+                                                      <div className="w-3 h-2 rounded-t-sm" style={{ backgroundColor: opponentData.identity.secondaryColor }}></div>
+                                                  </div>
+                                              ))}
+                                          </div>
+                                      </div>
+                                  </div>
+
+                                  {/* Center: OPPONENT MARCHING BAND (ACROSS FROM OUR BAND) */}
+                                  <div className="flex flex-col items-center flex-grow max-w-4xl z-10 mx-auto px-1">
+                                      {/* Opponent Band Header Banner */}
+                                      <div className="flex items-center gap-2 mb-1">
+                                          <div 
+                                              className="px-3 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black tracking-widest uppercase border flex items-center gap-1.5 shadow-md"
+                                              style={{ 
+                                                  backgroundColor: opponentData.identity.primaryColor,
+                                                  borderColor: opponentData.identity.secondaryColor,
+                                                  color: '#ffffff'
+                                              }}
+                                          >
+                                              <span className="animate-pulse">🚩</span>
+                                              <span>{opponentData.identity.schoolName.toUpperCase()} MARCHING BAND</span>
+                                              <span className="text-[8px] opacity-80 font-mono hidden md:inline">({opponentData.identity.mascot.toUpperCase()})</span>
+                                          </div>
+                                          
+                                          {/* Live Opponent Reaction Bubble */}
+                                          {(possession === 'AWAY' || awayScore > homeScore || standBattleState === 'CHALLENGE_PENDING') && (
+                                              <div className="flex items-center gap-1 bg-yellow-400 text-black font-black text-[8px] sm:text-[9px] px-2 py-0.5 rounded-full border border-black shadow animate-pulse">
+                                                  <span>🎺</span>
+                                                  <span>RIVAL HORNS UP!</span>
+                                              </div>
+                                          )}
+                                      </div>
+
+                                      {/* Opponent Band Members Lineup */}
+                                      <div className="flex items-end justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full py-0.5">
+                                          {opponentStandMembers.map((m, idx) => {
+                                              const isOpponentActive = (possession === 'AWAY' && isGame) || (phase === 'GAME_ACTIVE' && Math.sin(gameSeconds * 0.2 + idx) > 0);
+                                              return (
+                                                  <div 
+                                                      key={m.id} 
+                                                      className={`relative flex flex-col items-center transition-transform ${
+                                                          isOpponentActive ? 'animate-bounce' : ''
+                                                      }`}
+                                                      style={{ animationDuration: `${0.8 + (idx % 3) * 0.2}s` }}
+                                                  >
+                                                      {m.isDM && (
+                                                          <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-yellow-400 text-black text-[7px] font-black px-1 rounded uppercase tracking-tighter shadow">
+                                                              DM
+                                                          </div>
+                                                      )}
+                                                      <BandMemberVisual 
+                                                          instrument={m.instrument}
+                                                          uniform={m.isDM ? { ...opponentData.uniform, isDrumMajor: true } : opponentData.uniform}
+                                                          appearance={m.appearance}
+                                                          inStands={true}
+                                                          scale={0.40}
+                                                          isPlaying={isOpponentActive}
+                                                      />
+                                                  </div>
+                                              );
+                                          })}
+                                      </div>
+                                  </div>
+
+                                  {/* Right: Visiting School Mascot & Repertoire Tag */}
+                                  <div className="hidden lg:flex items-center gap-2 z-10 pr-2">
+                                      <div className="bg-black/70 border border-gray-700 rounded px-2 py-1 text-center">
+                                          <div className="text-[7px] font-mono text-gray-400 uppercase">AWAY REPERTOIRE</div>
+                                          <div className="text-[9px] font-black text-yellow-400 truncate max-w-[120px]">
+                                              {opponentData.identity.schoolName} Battle Hits
+                                          </div>
+                                      </div>
                                   </div>
                               </div>
-                         </div>
-                         
-                         {phase === 'GAME_ACTIVE' && !isPlayingTune && (
-                             <div className="absolute top-10 left-1/2 -translate-x-1/2 bg-black/80 text-yellow-400 font-pixel text-center px-6 py-2 border-2 border-yellow-600 shadow-lg z-20 max-w-xl animate-pulse">
-                                 {playDescription}
-                             </div>
-                         )}
+                          )}
 
-                         {isFootball && phase === 'GAME_ACTIVE' && (
-                             <div className="absolute h-full w-1 bg-blue-500 opacity-50 z-10" style={{ left: `${ballOn}%` }}></div>
-                         )}
-                         {isFootball && phase === 'GAME_ACTIVE' && (
-                             <div className="absolute h-full w-1 bg-yellow-500 opacity-50 z-10" style={{ left: `${ballOn + (possession==='HOME'?yardsToGo:-yardsToGo)}%` }}></div>
-                         )}
+                          {/* ========================================================================= */}
+                          {/* 2. THE UN-GLITCHED FOOTBALL FIELD & COURT (CENTER GRIDIRON)               */}
+                          {/* ========================================================================= */}
+                          <div className="relative flex-grow w-full overflow-hidden border-y-2 border-yellow-400/80 shadow-2xl min-h-[280px] sm:min-h-[320px] flex items-center justify-center">
+                              {/* STADIUM FIELD BACKGROUND */}
+                              <div 
+                                  className="absolute inset-0 overflow-hidden" 
+                                  style={isBasketball ? {
+                                      backgroundColor: '#d9a05b',
+                                      backgroundImage: 'linear-gradient(90deg, transparent 49.5%, white 49.5%, white 50.5%, transparent 50.5%), radial-gradient(circle at 50% 50%, transparent 10%, white 10%, white 11%, transparent 11%)',
+                                      backgroundSize: '100% 100%, 100px 100px'
+                                  } : { 
+                                      // 5-Yard Alternating Mowed Lawnmower Turf Stripes
+                                      backgroundImage: 'repeating-linear-gradient(90deg, #1b5e20 0%, #1b5e20 4.166%, #2e7d32 4.166%, #2e7d32 8.333%)', 
+                                      backgroundSize: '100% 100%' 
+                                  }}
+                              >
+                                  {/* STADIUM FLOODLIGHT BEAMS */}
+                                  {!isBasketball && (
+                                      <>
+                                          <div className="absolute top-0 left-12 w-80 h-full bg-gradient-to-b from-white/10 via-yellow-100/5 to-transparent pointer-events-none transform -skew-x-12 z-0"></div>
+                                          <div className="absolute top-0 right-12 w-80 h-full bg-gradient-to-b from-white/10 via-yellow-100/5 to-transparent pointer-events-none transform skew-x-12 z-0"></div>
+                                      </>
+                                  )}
 
-                         {isGame && phase === 'GAME_ACTIVE' && (
-                             <>
-                                 {[1,2,3,4,5].map(i => (
-                                     <div key={`cheer-top-${i}`} className="absolute top-4 z-20" style={{ left: `${20 + i * 15}%` }}>
-                                         <Cheerleader color={gameState.identity.primaryColor} skirtColor={gameState.identity.secondaryColor} isAlternate={false} id={i} />
-                                     </div>
-                                 ))}
-                                 {[1,2,3,4,5].map(i => (
-                                     <div key={`cheer-bot-${i}`} className="absolute bottom-4 z-20" style={{ left: `${25 + i * 15}%` }}>
-                                         <Cheerleader color={opponentData.identity.primaryColor} skirtColor={opponentData.identity.secondaryColor} isAlternate={true} id={i} />
-                                     </div>
-                                 ))}
-                             </>
-                         )}
+                                  {/* ================= PAINTED ENDZONES ================= */}
+                                  {/* Left Endzone (Home Team: 0% to 10%) */}
+                                  <div 
+                                      className={`absolute left-0 top-0 bottom-0 ${isBasketball ? 'w-[15%]' : 'w-[10%]'} flex items-center justify-center border-r-4 border-white shadow-2xl overflow-hidden z-10`} 
+                                      style={{ backgroundColor: gameState.identity.primaryColor }}
+                                  >
+                                      <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(255,255,255,0.15)_10px,rgba(255,255,255,0.15)_20px)]"></div>
+                                      
+                                      <div className="flex flex-col items-center justify-center -rotate-90 z-10 whitespace-nowrap">
+                                          <span className="text-white font-black text-xl sm:text-2xl tracking-widest uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+                                              {gameState.identity.schoolName.toUpperCase()}
+                                          </span>
+                                          <span className="text-yellow-300 font-pixel text-xs tracking-wider opacity-90 drop-shadow">
+                                              HOME
+                                          </span>
+                                      </div>
 
-                         {isGame && phase !== 'HALFTIME_SHOW' && phase !== 'BATTLE_ACTIVE' && standBattleState === 'NONE' && phase !== 'MARCH_IN' && phase !== 'MARCH_OUT' && players.map(p => (
-                             <div key={p.id} className="absolute transition-all ease-in-out" style={{ left: `${p.x}%`, top: `${p.y}%`, transitionDuration: `${2000/simSpeed}ms` }}>
-                                 <GamePlayer 
-                                    id={p.id}
-                                    color={p.team === 'HOME' ? gameState.identity.primaryColor : opponentData.identity.primaryColor} 
-                                    team={p.team} 
-                                    possession={p.possession} 
-                                    isBasketball={isBasketball}
-                                    isAlternate={p.team === 'AWAY'}
-                                 />
-                             </div>
-                         ))}
-                         
-                         {/* HALFTIME SHOW VISUALIZATION */}
-                         {phase === 'HALFTIME_SHOW' && !isWatchingOpponent && hasFieldShow && (
-                             <div className="absolute inset-0 z-30 pointer-events-none">
-                                <div className="absolute top-4 right-4 bg-black/80 p-2 text-white text-xs border border-white">
-                                    DRILL SET: {activeDrill.frames[drillFrameIndex]?.name || `Set ${drillFrameIndex + 1}`}
-                                </div>
-                                <div className="relative w-full h-full flex items-center justify-center">
-                                    <div className="relative" style={{ width: '500px', height: '500px' }}>
-                                        {activeDrill.frames[drillFrameIndex].points.map((p, i) => {
-                                            const member = activeMembers.find(m => m.id === p.memberId);
-                                            // Map 16x16 grid to percentage
-                                            const left = (p.x / (GRID_SIZE - 1)) * 100;
-                                            const top = (p.y / (GRID_SIZE - 1)) * 100;
-                                            
-                                            return (
-                                                <div 
-                                                    key={p.id}
-                                                    className="absolute transition-all duration-[3000ms] ease-in-out"
-                                                    style={{ 
-                                                        left: `${left}%`, 
-                                                        top: `${top}%`,
-                                                        transform: 'translate(-50%, -50%)'
-                                                    }}
-                                                >
-                                                    <BandMemberVisual 
-                                                        instrument={member ? member.instrument : InstrumentType.TRUMPET} 
-                                                        uniform={member?.instrument === InstrumentType.MACE ? dmUniform : member?.instrument === InstrumentType.MAJORETTE ? majoretteUniform : member?.instrument === InstrumentType.GUARD ? guardUniform : gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0]} 
-                                                        appearance={member ? member.appearance : getRandomAppearance()} 
-                                                        scale={0.5} 
-                                                        isPlaying={true}
-                                                        maceConfig={gameState.instrumentDesigns.mace}
-                                                        instrumentConfig={gameState.instrumentDesigns.brass} // Simplified
-                                                    />
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                             </div>
-                         )}
+                                      {/* Yellow Goalpost (Home / Left) */}
+                                      {!isBasketball && (
+                                          <div className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center z-20 pointer-events-none">
+                                              <div className="w-2.5 h-10 bg-yellow-400 border border-black shadow"></div>
+                                              <div className="relative flex flex-col justify-between h-36 -ml-1">
+                                                  <div className="w-1.5 h-16 bg-yellow-400 border border-black shadow">
+                                                      <div className="w-3 h-1 bg-red-600 animate-pulse"></div>
+                                                  </div>
+                                                  <div className="w-10 h-2 bg-yellow-400 border border-black shadow -ml-5"></div>
+                                                  <div className="w-1.5 h-16 bg-yellow-400 border border-black shadow">
+                                                      <div className="w-3 h-1 bg-red-600 animate-pulse"></div>
+                                                  </div>
+                                              </div>
+                                          </div>
+                                      )}
+                                  </div>
 
-                         {phase === 'HALFTIME_SHOW' && !isWatchingOpponent && !hasFieldShow && (
-                             <div className="absolute inset-0 flex items-center justify-center z-30">
-                                 <div className="grid gap-4 animate-pulse scale-75" style={{ gridTemplateColumns: `repeat(10, 1fr)` }}>
-                                     {activeMembers.slice(0, 50).map(m => (
-                                         <BandMemberVisual 
-                                            key={m.id} 
-                                            instrument={m.instrument} 
-                                            uniform={m.instrument === InstrumentType.MACE ? dmUniform : m.instrument === InstrumentType.MAJORETTE ? majoretteUniform : m.instrument === InstrumentType.GUARD ? guardUniform : gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0]} 
-                                            appearance={m.appearance} 
-                                            scale={1.2} 
-                                            maceConfig={gameState.instrumentDesigns.mace}
-                                         />
-                                     ))}
-                                 </div>
-                             </div>
-                         )}
-                         {isWatchingOpponent && (
-                             <div className="absolute inset-0 z-40 bg-black/50 flex flex-col items-center justify-center">
-                                 <h2 className="text-3xl text-white font-pixel mb-4 text-center">OPPONENT PERFORMING...</h2>
-                                 <div className="flex gap-4 animate-pulse">
-                                     {[1,2,3,4].map(i => (
-                                         <BandMemberVisual key={i} instrument={InstrumentType.TRUMPET} uniform={opponentData.uniform} appearance={getRandomAppearance()} scale={1.2} isPlaying={true} />
-                                     ))}
-                                 </div>
-                             </div>
-                         )}
+                                  {/* Right Endzone (Away Team: 90% to 100%) */}
+                                  <div 
+                                      className={`absolute right-0 top-0 bottom-0 ${isBasketball ? 'w-[15%]' : 'w-[10%]'} flex items-center justify-center border-l-4 border-white shadow-2xl overflow-hidden z-10`} 
+                                      style={{ backgroundColor: opponentData.identity.primaryColor }}
+                                  >
+                                      <div className="absolute inset-0 bg-[repeating-linear-gradient(-45deg,transparent,transparent_10px,rgba(255,255,255,0.15)_10px,rgba(255,255,255,0.15)_20px)]"></div>
+                                      <div className="flex flex-col items-center justify-center rotate-90 z-10 whitespace-nowrap">
+                                          <span className="text-white font-black text-xl sm:text-2xl tracking-widest uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+                                              {opponentData.identity.schoolName.toUpperCase()}
+                                          </span>
+                                          <span className="text-yellow-300 font-pixel text-xs tracking-wider opacity-90 drop-shadow">
+                                              {opponentData.identity.mascot.toUpperCase()}
+                                          </span>
+                                      </div>
 
-                         <div className="absolute top-0 left-0 w-full h-16 bg-[#222] flex flex-wrap justify-around p-1 overflow-hidden z-0 shadow-lg">
-                             {[...Array(80)].map((_, i) => (
-                                 <div key={i} className="w-1.5 h-2 bg-red-800 rounded-full mx-0.5 animate-pulse" style={{ animationDelay: `${Math.random()}s` }}></div>
-                             ))}
-                         </div>
+                                      {/* Yellow Goalpost (Away / Right) */}
+                                      {!isBasketball && (
+                                          <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center z-20 pointer-events-none rotate-180">
+                                              <div className="w-2.5 h-10 bg-yellow-400 border border-black shadow"></div>
+                                              <div className="relative flex flex-col justify-between h-36 -ml-1">
+                                                  <div className="w-1.5 h-16 bg-yellow-400 border border-black shadow">
+                                                      <div className="w-3 h-1 bg-red-600 animate-pulse"></div>
+                                                  </div>
+                                                  <div className="w-10 h-2 bg-yellow-400 border border-black shadow -ml-5"></div>
+                                                  <div className="w-1.5 h-16 bg-yellow-400 border border-black shadow">
+                                                      <div className="w-3 h-1 bg-red-600 animate-pulse"></div>
+                                                  </div>
+                                              </div>
+                                          </div>
+                                      )}
+                                  </div>
+
+                                  {/* ================= GRIDIRON YARD LINES & NUMBER MARKINGS ================= */}
+                                  {!isBasketball && (
+                                      <>
+                                          {/* Boundary Out-of-Bounds Lines */}
+                                          <div className="absolute top-0 left-[10%] right-[10%] h-1 bg-white opacity-95"></div>
+                                          <div className="absolute bottom-0 left-[10%] right-[10%] h-1 bg-white opacity-95"></div>
+
+                                          {/* 10-Yard Major Field Lines */}
+                                          {[
+                                              { pct: 10, isGoal: true },
+                                              { pct: 18, isGoal: false },
+                                              { pct: 26, isGoal: false },
+                                              { pct: 34, isGoal: false },
+                                              { pct: 42, isGoal: false },
+                                              { pct: 50, is50: true },
+                                              { pct: 58, isGoal: false },
+                                              { pct: 66, isGoal: false },
+                                              { pct: 74, isGoal: false },
+                                              { pct: 82, isGoal: false },
+                                              { pct: 90, isGoal: true },
+                                          ].map((line, idx) => (
+                                              <div 
+                                                  key={`major-yardline-${idx}`} 
+                                                  className={`absolute top-0 bottom-0 pointer-events-none ${
+                                                      line.is50 
+                                                          ? 'w-1.5 bg-white opacity-100 shadow-[0_0_10px_white]' 
+                                                          : line.isGoal 
+                                                              ? 'w-1 bg-white opacity-100' 
+                                                              : 'w-0.5 bg-white/70'
+                                                  }`}
+                                                  style={{ left: `${line.pct}%` }}
+                                              ></div>
+                                          ))}
+
+                                          {/* 5-Yard Intermediate Dashed Lines */}
+                                          {[14, 22, 30, 38, 46, 54, 62, 70, 78, 86].map((tickPct, idx) => (
+                                              <div 
+                                                  key={`intermediate-line-${idx}`}
+                                                  className="absolute top-0 bottom-0 w-0.5 bg-white/35 pointer-events-none"
+                                                  style={{ left: `${tickPct}%` }}
+                                              ></div>
+                                          ))}
+
+                                          {/* Painted Yard Numbers (10 to 50 with Directional Arrows) */}
+                                          {[
+                                              { pct: 18, num: '10', arrow: 'left' },
+                                              { pct: 26, num: '20', arrow: 'left' },
+                                              { pct: 34, num: '30', arrow: 'left' },
+                                              { pct: 42, num: '40', arrow: 'left' },
+                                              { pct: 50, num: '50', arrow: 'none' },
+                                              { pct: 58, num: '40', arrow: 'right' },
+                                              { pct: 66, num: '30', arrow: 'right' },
+                                              { pct: 74, num: '20', arrow: 'right' },
+                                              { pct: 82, num: '10', arrow: 'right' },
+                                          ].map((item, idx) => (
+                                              <div key={`yard-nums-${idx}`}>
+                                                  {/* Top sideline yard number */}
+                                                  <div 
+                                                      className="absolute top-6 pointer-events-none text-white/95 font-black text-xs sm:text-sm drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] tracking-tighter flex items-center gap-0.5 z-10"
+                                                      style={{ left: `${item.pct}%`, transform: 'translateX(-50%)' }}
+                                                  >
+                                                      {item.arrow === 'left' && <span className="text-[10px] text-white/80">◄</span>}
+                                                      <span>{item.num}</span>
+                                                      {item.arrow === 'right' && <span className="text-[10px] text-white/80">►</span>}
+                                                  </div>
+                                                  {/* Bottom sideline yard number (mirrored/flipped for opposite sideline perspective) */}
+                                                  <div 
+                                                      className="absolute bottom-6 pointer-events-none text-white/95 font-black text-xs sm:text-sm drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] tracking-tighter flex items-center gap-0.5 z-10 rotate-180"
+                                                      style={{ left: `${item.pct}%`, transform: 'translateX(-50%) rotate(180deg)' }}
+                                                  >
+                                                      {item.arrow === 'left' && <span className="text-[10px] text-white/80">◄</span>}
+                                                      <span>{item.num}</span>
+                                                      {item.arrow === 'right' && <span className="text-[10px] text-white/80">►</span>}
+                                                  </div>
+                                              </div>
+                                          ))}
+
+                                          {/* Center Hash Marks */}
+                                          <div className="absolute inset-x-[10%] top-[40%] h-0.5 bg-[repeating-linear-gradient(90deg,white_0,white_4px,transparent_4px,transparent_16px)] opacity-60 pointer-events-none"></div>
+                                          <div className="absolute inset-x-[10%] top-[60%] h-0.5 bg-[repeating-linear-gradient(90deg,white_0,white_4px,transparent_4px,transparent_16px)] opacity-60 pointer-events-none"></div>
+
+                                          {/* Sideline Benches & Equipment */}
+                                          <div className="absolute top-1 left-[14%] right-[14%] flex justify-between pointer-events-none z-10 opacity-80">
+                                              <div className="flex gap-2 items-center bg-gray-900/70 px-2.5 py-0.5 rounded border border-gray-700 text-[8px] text-gray-300 font-bold">
+                                                  <span>🧢 COACH REED</span>
+                                                  <span>📋 PLAYBOOK</span>
+                                                  <div className="w-2.5 h-2.5 bg-orange-500 rounded-full border border-black" title="Gatorade"></div>
+                                              </div>
+                                              <div className="flex gap-2 items-center bg-gray-900/70 px-2.5 py-0.5 rounded border border-gray-700 text-[8px] text-gray-300 font-bold">
+                                                  <div className="w-2.5 h-2.5 bg-orange-500 rounded-full border border-black" title="Gatorade"></div>
+                                                  <span>🔶 CHAIN CREW</span>
+                                                  <span>🧢 RIVAL COACH</span>
+                                              </div>
+                                          </div>
+                                      </>
+                                  )}
+
+                                  {/* Midfield Center Logo (50-Yard Line) */}
+                                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-4 border-white flex items-center justify-center opacity-85 shadow-2xl overflow-hidden z-10" style={{ backgroundColor: currentEvent.isHome !== false ? gameState.identity.secondaryColor : opponentData.identity.secondaryColor }}>
+                                      <div className="grid gap-0 w-20 h-20" style={{ gridTemplateColumns: `repeat(${Math.sqrt((currentEvent.isHome !== false ? gameState.identity.schoolLogo : opponentData.identity.logo)?.length || 100)}, 1fr)` }}>
+                                          {(currentEvent.isHome !== false ? gameState.identity.schoolLogo : opponentData.identity.logo)?.map((c, i) => (
+                                              <div key={i} style={{ backgroundColor: c }}></div>
+                                          ))}
+                                      </div>
+                                  </div>
+                              </div>
+
+                              {/* ================= ANNOUNCER BROADCAST BOOTH BANNER ================= */}
+                              {isFootball && phase === 'GAME_ACTIVE' && !isPlayingTune && (
+                                  <div className="absolute top-1.5 left-1/2 -translate-x-1/2 z-40 w-11/12 max-w-xl bg-black/95 border-2 border-yellow-400 rounded-lg p-2 shadow-[0_0_20px_rgba(234,179,8,0.4)] flex items-center gap-2.5 animate-fade-in pointer-events-none">
+                                      {/* Announcer Animated Portrait Avatar */}
+                                      <div className="relative flex-shrink-0 flex flex-col items-center">
+                                          <div className="w-10 h-10 bg-gradient-to-b from-blue-900 to-black rounded-lg border-2 border-yellow-400 overflow-hidden flex flex-col items-center justify-end shadow">
+                                              <div className="relative w-6 h-6 bg-[#dca586] rounded-full border border-black flex flex-col items-center justify-center -mb-1">
+                                                  <div className="absolute -top-1 w-7 h-2 bg-black rounded-full border border-gray-400"></div>
+                                                  <div className="flex gap-1.5 mb-0.5">
+                                                      <div className="w-1 h-1 bg-black rounded-full"></div>
+                                                      <div className="w-1 h-1 bg-black rounded-full"></div>
+                                                  </div>
+                                                  {/* Talking Animated Mouth */}
+                                                  <div 
+                                                      className={`transition-all ${
+                                                          announcerMouthOpen 
+                                                              ? 'w-2.5 h-2 bg-red-800 rounded-full border border-black animate-pulse' 
+                                                              : 'w-2 h-0.5 bg-black'
+                                                      }`}
+                                                  ></div>
+                                              </div>
+                                              <div className="w-full h-3.5 bg-blue-800 border-t border-black flex items-center justify-center">
+                                                  <div className="w-1.5 h-full bg-red-600"></div>
+                                              </div>
+                                          </div>
+                                          {/* Desk Broadcast Microphone */}
+                                          <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-gray-200 rounded-full border border-black flex items-center justify-center">
+                                              <div className={`w-1.5 h-1.5 rounded-full ${isAnnouncerSpeaking ? 'bg-red-500 animate-ping' : 'bg-gray-600'}`}></div>
+                                          </div>
+                                      </div>
+
+                                      {/* Announcer Commentary Details */}
+                                      <div className="flex-grow overflow-hidden">
+                                          <div className="flex items-center justify-between border-b border-yellow-400/30 pb-0.5 mb-0.5">
+                                              <div className="flex items-center gap-2">
+                                                  <span className="bg-red-600 text-white font-black text-[8px] px-1.5 py-0.2 rounded uppercase tracking-wider">
+                                                      🎙️ {announcerSpeaker === 'CHUCK' ? "CHUCK PATTERSON" : "COACH REED"}
+                                                  </span>
+                                                  <span className="text-[8px] text-yellow-400 font-bold uppercase tracking-widest hidden sm:inline">
+                                                      STADIUM BOOTH
+                                                  </span>
+                                              </div>
+                                              {/* Live Waveform Indicator */}
+                                              <div className="flex gap-0.5 items-end h-2.5">
+                                                  <div className={`w-0.5 bg-yellow-400 ${isAnnouncerSpeaking ? 'animate-[bounce_0.3s_infinite_0.1s]' : 'h-1'}`}></div>
+                                                  <div className={`w-0.5 bg-yellow-400 ${isAnnouncerSpeaking ? 'animate-[bounce_0.3s_infinite_0.2s]' : 'h-2'}`}></div>
+                                                  <div className={`w-0.5 bg-yellow-400 ${isAnnouncerSpeaking ? 'animate-[bounce_0.3s_infinite_0.3s]' : 'h-1.5'}`}></div>
+                                                  <div className={`w-0.5 bg-yellow-400 ${isAnnouncerSpeaking ? 'animate-[bounce_0.3s_infinite_0.4s]' : 'h-2'}`}></div>
+                                              </div>
+                                          </div>
+                                          <div className="text-white text-xs font-bold font-mono tracking-wide leading-tight drop-shadow truncate">
+                                              "{announcerCommentary}"
+                                          </div>
+                                      </div>
+                                  </div>
+                              )}
+
+                              {/* Line of Scrimmage (Blue) & First Down Line (Yellow) */}
+                              {isFootball && phase === 'GAME_ACTIVE' && (
+                                  <>
+                                      <div className="absolute h-full w-1.5 bg-blue-500 opacity-80 z-20 shadow-[0_0_10px_#3b82f6]" style={{ left: `${Math.max(10, Math.min(90, ballOn))}%` }}></div>
+                                      <div className="absolute h-full w-1.5 bg-yellow-400 opacity-90 z-20 shadow-[0_0_10px_#eab308]" style={{ left: `${Math.max(10, Math.min(90, ballOn + (possession==='HOME'?yardsToGo:-yardsToGo)))}%` }}></div>
+                                  </>
+                              )}
+
+                              {/* TACKLE IMPACT POPUP / SACK SHOCKWAVE */}
+                              {tackleImpact?.active && (
+                                  <div 
+                                      className="absolute z-50 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none animate-bounce"
+                                      style={{ left: `${tackleImpact.x}%`, top: `${tackleImpact.y}%` }}
+                                  >
+                                      <div className="bg-red-600 text-white font-black text-sm px-3 py-1 rounded-full border-2 border-yellow-300 shadow-[0_0_20px_rgba(239,68,68,0.9)]">
+                                          {tackleImpact.text}
+                                      </div>
+                                  </div>
+                              )}
+
+                              {/* TOUCHDOWN FULL STADIUM OVERLAY CELEBRATION */}
+                              {touchdownCelebration && (
+                                  <div className="absolute inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/40 backdrop-blur-[1px]">
+                                      <div className="text-center animate-bounce-in">
+                                          <div className="text-5xl sm:text-6xl font-black text-yellow-400 italic tracking-tighter drop-shadow-[0_0_30px_rgba(234,179,8,1)] animate-pulse">
+                                              TOUCHDOWN!
+                                          </div>
+                                          <div className="text-lg sm:text-xl text-white font-pixel uppercase tracking-widest mt-2 drop-shadow-md">
+                                              🙌 SIX POINTS ON THE BOARD 🙌
+                                          </div>
+                                      </div>
+                                  </div>
+                              )}
+
+                              {/* ================= CHEERLEADERS (Dynamic Routines, Kicks, Megaphones, Signs) ================= */}
+                              {isGame && phase === 'GAME_ACTIVE' && (
+                                  <>
+                                      {/* Top Sideline: Away Cheer Squad */}
+                                      {[1, 2, 3, 4, 5, 6].map(i => (
+                                          <div key={`cheer-top-${i}`} className="absolute top-2 z-30 pointer-events-none" style={{ left: `${16 + i * 11}%` }}>
+                                              <Cheerleader 
+                                                  color={opponentData.identity.primaryColor} 
+                                                  skirtColor={opponentData.identity.secondaryColor} 
+                                                  isAlternate={true} 
+                                                  id={i} 
+                                                  routineIndex={cheerRoutineIndex}
+                                                  momentum={100 - momentum}
+                                                  isHomeTeam={false}
+                                              />
+                                          </div>
+                                      ))}
+                                      {/* Bottom Sideline: Home Cheer Squad */}
+                                      {[1, 2, 3, 4, 5, 6].map(i => (
+                                          <div key={`cheer-bot-${i}`} className="absolute bottom-2 z-30 pointer-events-none" style={{ left: `${16 + i * 11}%` }}>
+                                              <Cheerleader 
+                                                  color={gameState.identity.primaryColor} 
+                                                  skirtColor={gameState.identity.secondaryColor} 
+                                                  isAlternate={false} 
+                                                  id={i} 
+                                                  routineIndex={cheerRoutineIndex}
+                                                  momentum={momentum}
+                                                  isHomeTeam={true}
+                                              />
+                                          </div>
+                                      ))}
+                                  </>
+                              )}
+
+                              {/* ================= FOOTBALL PLAYERS (Authentic 16-Bit Gridiron Sprites) ================= */}
+                              {isGame && phase !== 'HALFTIME_SHOW' && phase !== 'BATTLE_ACTIVE' && standBattleState === 'NONE' && phase !== 'MARCH_IN' && phase !== 'MARCH_OUT' && players.map(p => (
+                                  <div 
+                                      key={p.id} 
+                                      className="absolute transition-all ease-in-out pointer-events-none" 
+                                      style={{ 
+                                          left: `${p.x}%`, 
+                                          top: `${p.y}%`, 
+                                          transitionDuration: `${1800/simSpeed}ms`,
+                                          zIndex: p.possession ? 40 : 25 
+                                      }}
+                                  >
+                                      <GamePlayer 
+                                         id={p.id}
+                                         color={p.team === 'HOME' ? gameState.identity.primaryColor : opponentData.identity.primaryColor} 
+                                         team={p.team} 
+                                         possession={p.possession} 
+                                         isBasketball={isBasketball}
+                                         isAlternate={p.team === 'AWAY'}
+                                         isTouchdown={touchdownCelebration}
+                                      />
+                                  </div>
+                              ))}
+
+                              {/* HALFTIME SHOW VISUALIZATION */}
+                              {phase === 'HALFTIME_SHOW' && !isWatchingOpponent && hasFieldShow && (
+                                  <div className="absolute inset-0 z-30 pointer-events-none">
+                                      <div className="absolute top-4 right-4 bg-black/80 p-2 text-white text-xs border border-white">
+                                          DRILL SET: {activeDrill.frames[drillFrameIndex]?.name || `Set ${drillFrameIndex + 1}`}
+                                      </div>
+                                      <div className="relative w-full h-full flex items-center justify-center">
+                                          <div className="relative" style={{ width: '500px', height: '500px' }}>
+                                              {activeDrill.frames[drillFrameIndex].points.map((p, i) => {
+                                                  const member = activeMembers.find(m => m.id === p.memberId);
+                                                  const left = (p.x / (GRID_SIZE - 1)) * 100;
+                                                  const top = (p.y / (GRID_SIZE - 1)) * 100;
+                                                  
+                                                  return (
+                                                      <div 
+                                                          key={p.id}
+                                                          className="absolute transition-all duration-[3000ms] ease-in-out"
+                                                          style={{ 
+                                                              left: `${left}%`, 
+                                                              top: `${top}%`,
+                                                              transform: 'translate(-50%, -50%)'
+                                                          }}
+                                                      >
+                                                          <BandMemberVisual 
+                                                              instrument={member ? member.instrument : InstrumentType.TRUMPET} 
+                                                              uniform={member?.instrument === InstrumentType.MACE ? dmUniform : member?.instrument === InstrumentType.MAJORETTE ? majoretteUniform : member?.instrument === InstrumentType.GUARD ? guardUniform : gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0]} 
+                                                              appearance={member ? member.appearance : staticFallbackAppearance} 
+                                                              scale={0.5} 
+                                                              isPlaying={true}
+                                                              maceConfig={gameState.instrumentDesigns.mace}
+                                                              instrumentConfig={gameState.instrumentDesigns.brass}
+                                                          />
+                                                      </div>
+                                                  );
+                                              })}
+                                          </div>
+                                      </div>
+                                  </div>
+                              )}
+
+                              {phase === 'HALFTIME_SHOW' && !isWatchingOpponent && !hasFieldShow && (
+                                  <div className="absolute inset-0 flex items-center justify-center z-30">
+                                      <div className="grid gap-4 animate-pulse scale-75" style={{ gridTemplateColumns: `repeat(10, 1fr)` }}>
+                                          {activeMembers.slice(0, 50).map(m => (
+                                              <BandMemberVisual 
+                                                 key={m.id} 
+                                                 instrument={m.instrument} 
+                                                 uniform={m.instrument === InstrumentType.MACE ? dmUniform : m.instrument === InstrumentType.MAJORETTE ? majoretteUniform : m.instrument === InstrumentType.GUARD ? guardUniform : gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0]} 
+                                                 appearance={m.appearance} 
+                                                 scale={1.2} 
+                                                 maceConfig={gameState.instrumentDesigns.mace}
+                                              />
+                                          ))}
+                                      </div>
+                                  </div>
+                              )}
+
+                              {isWatchingOpponent && (
+                                  <div className="absolute inset-0 z-40 bg-black flex flex-col">
+                                      <RhythmGame 
+                                          difficulty="medium"
+                                          onComplete={() => {}} 
+                                          uniform={opponentData.uniform}
+                                          tuneType="SHOW"
+                                          environment="STADIUM"
+                                          logoText={opponentData.identity.schoolName}
+                                          gameState={gameState}
+                                          musicLibrary={gameState?.musicLibrary}
+                                          director={undefined} 
+                                          isMarching={true}
+                                          members={opponentWatchMembers75}
+                                          autoPlay={true}
+                                      />
+                                      <div className="absolute top-10 left-0 right-0 flex flex-col items-center pointer-events-none z-50">
+                                          <h2 className="text-3xl text-white font-pixel mb-4 text-center bg-black/50 px-4 py-2 rounded">OPPONENT PERFORMING...</h2>
+                                      </div>
+                                      <div className="absolute inset-0 z-[60]"></div>
+                                  </div>
+                              )}
+
+                              {isCareerMode && isGame && phase === 'GAME_ACTIVE' && careerDirectorTune?.isReady && (
+                                  <div className="absolute top-12 left-1/2 -translate-x-1/2 z-40 bg-gradient-to-r from-yellow-500 via-amber-400 to-yellow-500 text-black px-6 py-2 rounded-full border-2 border-white shadow-[0_0_25px_rgba(234,179,8,0.8)] font-black text-xs sm:text-sm animate-bounce flex items-center gap-2 pointer-events-none">
+                                      <span>📢</span>
+                                      <span>DIRECTOR'S COMMAND: {schoolDirectorName.toUpperCase()} SIGNALS "{careerDirectorTune.track.title.toUpperCase()}"!</span>
+                                  </div>
+                              )}
+                          </div>
+
+                          {/* ========================================================================= */}
+                          {/* 3. HOME STANDS IN FRONT (OUR OWN MARCHING BAND)                           */}
+                          {/* ========================================================================= */}
+                          {isGame && (
+                              <div className="w-full bg-gradient-to-t from-[#18181b] via-[#242427] to-[#18181b] border-t-2 border-yellow-500/60 px-2 py-1.5 flex items-center justify-between relative shadow-lg z-20 overflow-hidden flex-shrink-0">
+                                  {/* Bleacher Riser Tread Lines */}
+                                  <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent_0,transparent_16px,rgba(255,255,255,0.06)_16px,rgba(255,255,255,0.06)_18px)] pointer-events-none"></div>
+
+                                  {/* Left: Home Student & Alumni Fan Crowd */}
+                                  <div className="hidden sm:flex items-center gap-2 z-10 pl-2">
+                                      <div className="flex flex-col">
+                                          <div 
+                                              className="px-2.5 py-0.5 rounded-full text-[8px] font-black tracking-widest uppercase border shadow flex items-center gap-1"
+                                              style={{ 
+                                                  backgroundColor: gameState.identity.primaryColor,
+                                                  borderColor: gameState.identity.secondaryColor,
+                                                  color: '#ffffff'
+                                              }}
+                                          >
+                                              <span>🎺</span>
+                                              <span>HOME BLEACHERS</span>
+                                          </div>
+                                          <div className="flex gap-1 mt-1">
+                                              {[...Array(6)].map((_, i) => (
+                                                  <div key={i} className="flex flex-col items-center animate-bounce" style={{ animationDelay: `${i * 0.12}s` }}>
+                                                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: gameState.identity.primaryColor }}></div>
+                                                      <div className="w-3 h-2 rounded-t-sm" style={{ backgroundColor: gameState.identity.secondaryColor }}></div>
+                                                  </div>
+                                              ))}
+                                          </div>
+                                      </div>
+                                  </div>
+
+                                  {/* Center: OUR MARCHING BAND IN THE STANDS */}
+                                  <div className="flex flex-col items-center flex-grow max-w-4xl z-10 mx-auto px-1">
+                                      {/* Our Band Header Tag */}
+                                      <div className="flex items-center gap-2 mb-1">
+                                          <div 
+                                              className="px-3 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black tracking-widest uppercase border flex items-center gap-1.5 shadow-md"
+                                              style={{ 
+                                                  backgroundColor: gameState.identity.primaryColor,
+                                                  borderColor: gameState.identity.secondaryColor,
+                                                  color: '#ffffff'
+                                              }}
+                                          >
+                                              <span className="text-yellow-300">★</span>
+                                              <span>{gameState.bandName || 'OUR MARCHING BAND'}</span>
+                                              <span className="text-[8px] opacity-90 font-mono hidden md:inline">({gameState.identity.mascot.toUpperCase()})</span>
+                                          </div>
+                                          
+                                          {/* Stand Tune / Hype Status */}
+                                          {(possession === 'HOME' || momentum > 55 || isPlayingTune) && (
+                                              <div className="flex items-center gap-1 bg-gradient-to-r from-red-600 to-amber-500 text-white font-black text-[8px] sm:text-[9px] px-2.5 py-0.5 rounded-full border border-yellow-300 shadow animate-pulse">
+                                                  <span>🎵</span>
+                                                  <span>{isPlayingTune ? "BLASTING TUNE!" : "HORNS UP & JAMMING!"}</span>
+                                              </div>
+                                          )}
+                                      </div>
+
+                                      {/* Our Band Members Lineup */}
+                                      <div className="flex items-end justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full py-0.5">
+                                          {homeStandMembers.map((m, idx) => {
+                                              const isHomeActive = isPlayingTune || (possession === 'HOME' && isGame) || (phase === 'GAME_ACTIVE' && Math.cos(gameSeconds * 0.2 + idx) > 0);
+                                              const memberUniform = m.isDM ? dmUniform : m.instrument === InstrumentType.MAJORETTE ? majoretteUniform : (gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0]);
+                                              return (
+                                                  <div 
+                                                      key={m.id} 
+                                                      className={`relative flex flex-col items-center transition-transform ${
+                                                          isHomeActive ? 'animate-bounce' : ''
+                                                      }`}
+                                                      style={{ animationDuration: `${0.75 + (idx % 3) * 0.2}s` }}
+                                                  >
+                                                      {m.isDM && (
+                                                          <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-yellow-400 text-black text-[7px] font-black px-1 rounded uppercase tracking-tighter shadow">
+                                                              DM
+                                                          </div>
+                                                      )}
+                                                      <BandMemberVisual 
+                                                          instrument={m.instrument}
+                                                          uniform={memberUniform}
+                                                          appearance={m.isDM ? gameState.director.appearance : m.appearance}
+                                                          inStands={true}
+                                                          scale={0.40}
+                                                          isPlaying={isHomeActive}
+                                                          maceConfig={m.isDM ? gameState.instrumentDesigns.mace : undefined}
+                                                          instrumentConfig={[InstrumentType.SNARE, InstrumentType.TENOR_QUADS, InstrumentType.TENOR_CHEST, InstrumentType.TENOR_WAIST, InstrumentType.BASS, InstrumentType.CYMBAL].includes(m.instrument) ? gameState.instrumentDesigns.percussion : gameState.instrumentDesigns.brass}
+                                                      />
+                                                  </div>
+                                              );
+                                          })}
+                                      </div>
+                                  </div>
+
+                                  {/* Right: Quick Action Button to Play Stand Tune */}
+                                  <div className="hidden sm:flex items-center gap-2 z-10 pr-2">
+                                      <button 
+                                          onClick={() => {
+                                              if (!isPlayingTune && phase === 'GAME_ACTIVE') {
+                                                  startShow();
+                                              }
+                                          }}
+                                          disabled={isPlayingTune || phase !== 'GAME_ACTIVE'}
+                                          className="bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black text-[9px] sm:text-[10px] font-black px-2.5 py-1 rounded-lg border border-white shadow flex items-center gap-1 cursor-pointer transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
+                                      >
+                                          <span>🎺</span>
+                                          <span>CALL TUNE</span>
+                                      </button>
+                                  </div>
+                              </div>
+                          )}
                      </div>
-                 )}
+                  )}
 
                  {isPlayingTune && phase !== 'BATTLE_ACTIVE' && phase !== 'MARCH_IN' && phase !== 'MARCH_OUT' && (
                      <div className="absolute inset-0 z-50 bg-black animate-fade-in">
@@ -1368,20 +2395,56 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                             allowedCategories={tuneType === 'FIELD_SHOW' ? ['SHOW'] : ['HYPE', 'CADENCE', 'CALLOUT']}
                             musicLibrary={gameState.musicLibrary}
                             instrumentDesigns={gameState.instrumentDesigns}
+                            gameState={gameState}
+                            director={gameState.director}
+                            isMarching={tuneType === 'FIELD_SHOW' || isParade}
+                            forceTrack={activeForcedTrack || undefined}
                          />
                      </div>
                  )}
 
-                 {phase === 'RESULTS' && !isPlayingTune && (
-                    <div className="absolute inset-0 z-[60] bg-black/90 flex flex-col items-center justify-center p-10 text-center animate-bounce-in">
-                         <h1 className="text-7xl font-pixel text-yellow-400 mb-6 drop-shadow-lg tracking-tighter">GAME OVER</h1>
-                         <div className="text-3xl text-white mb-2 uppercase">FINAL SCORE: {homeScore} - {awayScore}</div>
-                         <div className="text-xl mb-8 mt-2 text-gray-300">
-                             {isGame ? (homeScore > awayScore ? "VICTORY!" : "DEFEAT") : "PERFORMANCE COMPLETE"}
-                         </div>
-                         <Button onClick={() => onEndGame(homeScore > awayScore, currentEvent.id, { us: homeScore, them: awayScore })} className="mt-8 bg-green-600 border-green-400">LEAVE FIELD</Button>
-                    </div>
-                 )}
+                 {phase === 'RESULTS' && !isPlayingTune && (() => {
+                     const isWin = isGame ? (homeScore > awayScore) : true;
+                     const evalData = evaluatePerformance({
+                         score: homeScore,
+                         opponentScore: awayScore,
+                         opponentName: opponentData.identity.schoolName,
+                         crowdEnergy: isWin ? Math.min(100, Math.floor(55 + momentum * 0.45)) : Math.max(25, Math.floor(momentum * 0.5)),
+                         accuracy: isWin ? 0.88 : 0.65,
+                         totalNotes: (playedTracks.length || 1) * 60,
+                         hitNotes: isWin ? Math.floor((playedTracks.length || 1) * 52) : Math.floor((playedTracks.length || 1) * 38),
+                         maxCombo: isWin ? 32 : 12,
+                         crankHits: isWin ? 10 : 2,
+                         directorName: gameState?.director?.name || 'DR. MARCUS PAYNE',
+                         directorTitle: schoolDirectorName ? 'DIRECTOR OF BANDS' : 'HEAD BAND DIRECTOR',
+                         trackTitle: playedTracks.length > 0 ? playedTracks.map(t => t.title).join(' / ') : (isGame ? 'HALFTIME FIELD SHOW' : 'GAME DAY PERFORMANCE'),
+                         performanceType: isBattle ? 'STAND BATTLE' : (isConcert ? 'CONCERT FESTIVAL' : (isParade ? 'PARADE SHOWCASE' : 'GAME DAY CLASSIC'))
+                     });
+
+                     return (
+                         <PerformanceGradeOverview
+                             data={evalData}
+                             onContinue={() => onEndGame(
+                                homeScore > awayScore, 
+                                currentEvent.id, 
+                                { us: homeScore, them: awayScore },
+                                {
+                                    type: isGame ? 'HALFTIME' : (isBattle ? 'BATTLE' : 'RHYTHM'),
+                                    eventId: currentEvent.id,
+                                    trackIds: playedTracks.length > 0 ? playedTracks.map(t => t.id) : (playedTracks[0] ? [playedTracks[0].id] : []),
+                                    trackId: playedTracks[0]?.id,
+                                    scores: { us: homeScore, them: awayScore },
+                                    totalDurationSeconds: playedTracks.length > 0 ? playedTracks.reduce((tot, t) => tot + (t.duration ? (parseInt(t.duration.split(':')[0]) * 60 + parseInt(t.duration.split(':')[1] || '0')) : 120), 0) : (playedTracks[0] ? (playedTracks[0].duration ? (parseInt(playedTracks[0].duration.split(':')[0]) * 60 + parseInt(playedTracks[0].duration.split(':')[1] || '0')) : 240) : (isBattle ? 300 : 600))
+                                }
+                             )}
+                             performanceType={isBattle ? 'STAND BATTLE' : (isConcert ? 'CONCERT' : (isParade ? 'PARADE' : 'GAME DAY'))}
+                             schoolColors={{
+                                 primary: gameState.identity.primaryColor,
+                                 secondary: gameState.identity.secondaryColor
+                             }}
+                         />
+                     );
+                 })()}
             </div>
 
             {/* INTERACTION BAR */}
@@ -1397,12 +2460,37 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                      )}
                      
                      <Button 
-                        onClick={() => { console.log("Button clicked"); startShow(); }} 
+                        onClick={() => { 
+                            if (isCareerMode && isGame && phase === 'GAME_ACTIVE') {
+                                if (careerDirectorTune?.isReady) {
+                                    startShow(careerDirectorTune.track);
+                                } else {
+                                    addLog(`Looking up at the podium ladder... waiting for ${schoolDirectorName}'s whistle.`);
+                                    triggerDirectorCall("Checking podium ladder for the next tune!");
+                                }
+                                return;
+                            }
+                            startShow(); 
+                        }} 
                         disabled={isPlayingTune || battlePhase === 'OPPONENT' || isWatchingOpponent || phase === 'BATTLE_ACTIVE'} 
-                        className={`h-full flex-grow text-sm border-2 ${isGame && phase !== 'HALFTIME_SHOW' ? 'bg-blue-900 border-blue-500 hover:bg-blue-800' : 'bg-red-700 border-red-500 hover:bg-red-600'}`}
+                        className={`h-full flex-grow text-xs sm:text-sm border-2 ${
+                            isCareerMode && isGame && phase === 'GAME_ACTIVE' && careerDirectorTune?.isReady
+                                ? 'bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black border-white animate-pulse font-black shadow-[0_0_15px_rgba(234,179,8,0.7)]'
+                                : isGame && phase !== 'HALFTIME_SHOW' 
+                                    ? 'bg-blue-900 border-blue-500 hover:bg-blue-800' 
+                                    : 'bg-red-700 border-red-500 hover:bg-red-600'
+                        }`}
                      >
                          {isBattle ? "START BATTLE" 
-                          : isGame ? (phase === 'HALFTIME_SHOW' ? (isWatchingOpponent ? "WATCHING..." : "PERFORM FIELD SHOW") : "PLAY STAND TUNE") 
+                          : isGame ? (
+                              phase === 'HALFTIME_SHOW' 
+                                  ? (isWatchingOpponent ? "WATCHING..." : (isCareerMode ? `🚩 ${schoolDirectorName.toUpperCase()}: FIELD SHOW` : "PERFORM FIELD SHOW")) 
+                                  : (isCareerMode 
+                                      ? (careerDirectorTune?.isReady 
+                                          ? `🎺 PLAY "${careerDirectorTune.track.title.toUpperCase()}" (DIRECTOR'S CUE)` 
+                                          : `⏳ AWAITING ${schoolDirectorName.toUpperCase()}'S CUE...`) 
+                                      : "PLAY STAND TUNE")
+                            ) 
                           : "PERFORM SHOW"}
                      </Button>
                      {isGame && (
@@ -1425,6 +2513,93 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
                      </button>
                  )}
             </div>
+
+            {/* CALLOUT ARSENAL MODAL */}
+            {isCalloutModalOpen && (
+                <div className="absolute inset-0 z-[200] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+                    <div className="bg-gray-950 border-4 border-red-600 max-w-2xl w-full rounded-2xl shadow-[0_0_60px_rgba(220,38,38,0.5)] overflow-hidden flex flex-col max-h-[640px]">
+                        <div className="bg-gradient-to-r from-red-950 via-red-900 to-black p-4 border-b-2 border-red-700 flex justify-between items-center">
+                            <div>
+                                <div className="inline-block bg-yellow-400 text-black px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider mb-1">
+                                    BAND WEAPONS & SECTION CHOPS
+                                </div>
+                                <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider flex items-center gap-2">
+                                    <span>📢</span> CHOOSE YOUR CALLOUT WEAPON
+                                </h2>
+                            </div>
+                            <button 
+                                onClick={() => setIsCalloutModalOpen(false)}
+                                className="text-gray-400 hover:text-white bg-black/50 hover:bg-black w-8 h-8 rounded-full border border-gray-700 flex items-center justify-center font-bold text-lg cursor-pointer"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div className="p-4 sm:p-6 overflow-y-auto space-y-3 flex-grow">
+                            <p className="text-xs text-gray-400 mb-2 font-mono">
+                                Unleash a section feature to boost stadium momentum or issue a challenge to {opponentData.identity.schoolName}:
+                            </p>
+
+                            {CALLOUT_OPTIONS.map((callout) => (
+                                <div 
+                                    key={callout.id}
+                                    className="bg-gray-900/90 border-2 border-gray-700 hover:border-red-500 rounded-xl p-3 sm:p-4 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 group"
+                                >
+                                    <div className="flex items-start gap-3 flex-1">
+                                        <div className="text-3xl p-2 bg-black rounded-lg border border-gray-800 group-hover:scale-110 transition-transform">
+                                            {callout.icon}
+                                        </div>
+                                        <div>
+                                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                                <span className="font-black text-white text-sm sm:text-base uppercase tracking-wide">
+                                                    {callout.title}
+                                                </span>
+                                                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${callout.badgeColor}`}>
+                                                    {callout.typeBadge}
+                                                </span>
+                                                <span className="text-[10px] font-mono text-green-400 font-bold">
+                                                    +{callout.hypeBonus} MOMENTUM
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-gray-400 leading-snug">
+                                                {callout.description}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => executeCallout(callout, false)}
+                                            className="flex-1 sm:flex-none px-3 py-2 bg-yellow-500 hover:bg-yellow-400 text-black font-black text-xs uppercase tracking-wider rounded-lg shadow cursor-pointer transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                                        >
+                                            <span>🔊</span> BLAST
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => executeCallout(callout, true)}
+                                            className="flex-1 sm:flex-none px-3 py-2 bg-red-700 hover:bg-red-600 text-white font-black text-xs uppercase tracking-wider rounded-lg border border-red-500 shadow cursor-pointer transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                                            title="Blast callout and issue Stand Battle challenge"
+                                        >
+                                            <span>⚔️</span> CHALLENGE
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="bg-black/90 p-3 px-6 border-t border-gray-800 flex justify-between items-center text-[11px] text-gray-500 font-mono">
+                            <span>Tip: Callouts tilt stadium crowd energy in your favor.</span>
+                            <button
+                                onClick={() => setIsCalloutModalOpen(false)}
+                                className="text-gray-400 hover:text-white uppercase font-bold"
+                            >
+                                CLOSE
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {showHackerMenu && (
                 <HackerMenu gameState={gameState} setGameState={setGameState} onClose={() => setShowHackerMenu(false)} />

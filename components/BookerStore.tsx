@@ -16,8 +16,14 @@ export const BookerStore: React.FC<BookerStoreProps> = ({ gameState, onPurchase,
     const [filter, setFilter] = useState<'ALL' | 'CLOTHING' | 'ACCESSORY' | 'DECOR' | 'GEAR'>('ALL');
     const [confirmItem, setConfirmItem] = useState<ShopItem | null>(null);
     const [justPurchasedItem, setJustPurchasedItem] = useState<ShopItem | null>(null);
+    const [storeNotice, setStoreNotice] = useState<string | null>(null);
 
     const currentDay = new Date().getDay(); // 0 = Sunday, etc.
+
+    const isCareerMode = gameState.mode === 'CAREER';
+    const career = gameState.career;
+    const currentFunds = isCareerMode ? (career?.wallet || 0) : gameState.funds;
+    const unlockedList = isCareerMode ? (career?.unlockedItems || []) : gameState.unlockedItems;
 
     const allItems = [...SHOP_ITEMS, ...(gameState.customShopItems || [])];
 
@@ -27,20 +33,29 @@ export const BookerStore: React.FC<BookerStoreProps> = ({ gameState, onPurchase,
         
         // Day Availability Filter
         if (item.availableDays && !item.availableDays.includes(currentDay)) return false;
+
+        // In Career Mode, exclude Director-only items (suits, director polos, utility vests, director megaphones)
+        if (isCareerMode) {
+            if (item.clothingId === 'top_suit' || item.clothingId === 'top_polo' || item.clothingId === 'top_vest' || item.clothingId === 'bot_slacks' || item.id === 'item_megaphon') {
+                return false;
+            }
+        }
         
         return true;
     });
     
-    const ownedItems = allItems.filter(item => gameState.unlockedItems.includes(item.id));
+    const ownedItems = allItems.filter(item => unlockedList.includes(item.id));
 
     const handleBuyClick = (item: ShopItem) => {
-        if (gameState.unlockedItems.includes(item.id)) return;
-        if (gameState.funds < item.price) {
-            alert("Insufficient Funds!");
+        if (unlockedList.includes(item.id)) return;
+        if (currentFunds < item.price) {
+            setStoreNotice(isCareerMode ? "Insufficient Student Wallet Funds!" : "Insufficient Band Funds!");
+            setTimeout(() => setStoreNotice(null), 3500);
             return;
         }
-        if (item.reqReputation && gameState.fans < item.reqReputation) {
-            alert(`Locked! Need ${item.reqReputation} Fans.`);
+        if (!isCareerMode && item.reqReputation && gameState.fans < item.reqReputation) {
+            setStoreNotice(`Locked! Need ${item.reqReputation} Fans.`);
+            setTimeout(() => setStoreNotice(null), 3500);
             return;
         }
         setConfirmItem(item);
@@ -102,20 +117,40 @@ export const BookerStore: React.FC<BookerStoreProps> = ({ gameState, onPurchase,
             {/* Header */}
             <div className="bg-[#1e293b] p-6 text-white flex justify-between items-center border-b-8 border-yellow-500 shadow-md">
                 <div className="flex items-center gap-4">
-                    <div className="text-4xl">📚</div>
+                    <div className="text-4xl">{isCareerMode ? '🎓' : '📚'}</div>
                     <div>
-                        <h1 className="text-3xl font-black font-serif uppercase tracking-widest text-yellow-400">The Booker Store</h1>
-                        <p className="text-sm text-gray-300 font-mono">Official Campus Merchandise</p>
+                        <h1 className="text-3xl font-black font-serif uppercase tracking-widest text-yellow-400">
+                            {isCareerMode ? 'Campus Bookstore & Pro Shop' : 'The Booker Store'}
+                        </h1>
+                        <p className="text-sm text-gray-300 font-mono">
+                            {isCareerMode ? 'Student Rehearsal Gear, Apparel & Snacks' : 'Official Campus Band Merchandise'}
+                        </p>
                     </div>
                 </div>
-                <div className="text-right">
-                    <div className="bg-green-700 px-4 py-1 rounded text-green-100 text-sm font-bold border border-green-500 inline-block mb-1">
-                        FUNDS: ${gameState.funds}
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={() => window.dispatchEvent(new CustomEvent('mf-open-theme-studio', { detail: { tab: 'BOUTIQUE' } }))}
+                        className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white px-4 py-2 rounded font-bold text-xs uppercase border border-fuchsia-300 shadow cursor-pointer transition-all"
+                    >
+                        🎨 Buy UI Themes &amp; Customizer
+                    </button>
+                    <div className="text-right">
+                        <div className="bg-green-700 px-4 py-1 rounded text-green-100 text-sm font-bold border border-green-500 inline-block mb-1">
+                            {isCareerMode ? `STUDENT WALLET: $${currentFunds}` : `BAND FUNDS: $${currentFunds}`}
+                        </div>
+                        <br />
+                        <Button onClick={onBack} variant="secondary" className="text-xs py-2">
+                            {isCareerMode ? 'BACK TO DORM' : 'EXIT STORE'}
+                        </Button>
                     </div>
-                    <br />
-                    <Button onClick={onBack} variant="secondary" className="text-xs py-2">EXIT STORE</Button>
                 </div>
             </div>
+
+            {storeNotice && (
+                <div className="bg-red-600 text-white text-xs font-bold text-center py-2 px-4 border-b border-red-400">
+                    ⚠️ {storeNotice}
+                </div>
+            )}
 
             {/* Tabs */}
             <div className="flex bg-gray-200 border-b border-gray-300">
@@ -129,7 +164,7 @@ export const BookerStore: React.FC<BookerStoreProps> = ({ gameState, onPurchase,
                     onClick={() => setActiveTab('INVENTORY')}
                     className={`flex-1 py-3 font-bold text-sm uppercase ${activeTab === 'INVENTORY' ? 'bg-white border-b-4 border-blue-600 text-blue-600' : 'text-gray-500 hover:bg-gray-100'}`}
                 >
-                    My Inventory ({gameState.unlockedItems.length})
+                    My Inventory ({unlockedList.length})
                 </button>
             </div>
 
@@ -167,6 +202,32 @@ export const BookerStore: React.FC<BookerStoreProps> = ({ gameState, onPurchase,
 
                 {/* Items Grid */}
                 <div className="flex-grow p-8 overflow-y-auto bg-white">
+                    {activeTab === 'BROWSE' && (
+                        <div className="mb-6 bg-slate-900 text-white rounded-xl p-5 border-2 border-fuchsia-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg">
+                            <div>
+                                <div className="text-[11px] font-black uppercase tracking-widest text-fuchsia-300">NEW STORE DEPARTMENT</div>
+                                <h2 className="text-xl font-black text-white">Game UI Theme Boutique &amp; Custom Studio</h2>
+                                <p className="text-xs text-slate-300 mt-1">
+                                    Transform every button, corner radius, typography &amp; color palette — get Obsidian Pill (Black &amp; Rounded), free Auto-School Signature, or craft your own custom UI!
+                                </p>
+                            </div>
+                            <div className="flex gap-2 shrink-0">
+                                <button
+                                    onClick={() => window.dispatchEvent(new CustomEvent('mf-open-theme-studio', { detail: { tab: 'BOUTIQUE' } }))}
+                                    className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black text-xs px-4 py-2.5 rounded-lg uppercase cursor-pointer"
+                                >
+                                    🛍️ Browse Themes
+                                </button>
+                                <button
+                                    onClick={() => window.dispatchEvent(new CustomEvent('mf-open-theme-studio', { detail: { tab: 'CUSTOM' } }))}
+                                    className="bg-amber-400 hover:bg-amber-300 text-black font-black text-xs px-4 py-2.5 rounded-lg uppercase cursor-pointer"
+                                >
+                                    🎛️ Custom Studio
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
                     {activeTab === 'INVENTORY' && ownedItems.length === 0 && (
                         <div className="text-center text-gray-400 mt-20">
                             <div className="text-6xl mb-4">📦</div>
@@ -176,9 +237,9 @@ export const BookerStore: React.FC<BookerStoreProps> = ({ gameState, onPurchase,
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                         {(activeTab === 'BROWSE' ? filteredItems : ownedItems).map(item => {
-                            const isOwned = gameState.unlockedItems.includes(item.id);
-                            const isLocked = item.reqReputation && gameState.fans < item.reqReputation;
-                            const canAfford = gameState.funds >= item.price;
+                            const isOwned = unlockedList.includes(item.id);
+                            const isLocked = !isCareerMode && Boolean(item.reqReputation && gameState.fans < item.reqReputation);
+                            const canAfford = currentFunds >= item.price;
 
                             return (
                                 <div 

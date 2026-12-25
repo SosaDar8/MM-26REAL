@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GameState, RoomDecoration } from '../types';
 import { Button } from './Button';
+import { blackExcellenceMuralArt, stadiumClassicArt, drumlineCloseupArt, brassMajoretteArt, campusQuadArt } from '../services/artAssets';
 
 interface BandRoomEditorProps {
     gameState: GameState;
@@ -52,7 +53,7 @@ export const BandRoomEditor: React.FC<BandRoomEditorProps> = ({ gameState, setGa
 
     return (
         <div className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 font-sans animate-fade-in">
-            <div className="bg-gray-900 border-4 border-yellow-500 text-white p-6 rounded-xl w-full max-w-5xl h-[80vh] flex flex-col shadow-2xl relative">
+            <div className="bg-gray-900 border-4 border-yellow-500 text-white p-6 rounded-xl w-full max-w-5xl h-full max-h-[640px] flex flex-col shadow-2xl relative">
                 <div className="flex justify-between items-center mb-4 border-b border-gray-700 pb-2">
                     <h2 className="text-3xl font-black text-yellow-400 uppercase tracking-widest">Band Room Editor</h2>
                     <button onClick={onClose} className="text-gray-400 hover:text-white text-3xl font-bold">&times;</button>
@@ -128,9 +129,10 @@ export const BandRoomEditor: React.FC<BandRoomEditorProps> = ({ gameState, setGa
                                     <div className="relative">
                                         {/* Visuals for decorations */}
                                         {decor.type === 'POSTER' && (
-                                            <div className="w-16 h-24 bg-blue-900 border-2 border-white shadow-lg flex items-center justify-center text-[8px] text-white text-center p-1 transform hover:scale-110 transition-transform">
-                                                <div className="w-full h-full border border-white/20 flex items-center justify-center bg-gradient-to-br from-blue-800 to-blue-950">
-                                                    BAND<br/>PRIDE
+                                            <div className="w-24 h-32 bg-black border-2 border-amber-400 shadow-lg relative overflow-hidden transform hover:scale-110 transition-transform rounded-sm">
+                                                <img src={brassMajoretteArt} alt="Band Pride Art Poster" className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
+                                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-1 text-[8px] font-black text-amber-300 text-center uppercase">
+                                                    HBCU PRIDE
                                                 </div>
                                             </div>
                                         )}
@@ -175,15 +177,16 @@ export const BandRoomEditor: React.FC<BandRoomEditorProps> = ({ gameState, setGa
                                         )}
                                         {decor.type === 'OLD_PICTURES' && (
                                             <div className="flex gap-2">
-                                                <div className="w-16 h-12 bg-gray-300 border-4 border-white shadow-md transform -rotate-6 grayscale"></div>
-                                                <div className="w-12 h-16 bg-gray-400 border-4 border-white shadow-md transform rotate-3 sepia"></div>
-                                                <div className="w-16 h-12 bg-gray-300 border-4 border-white shadow-md transform -rotate-2 grayscale"></div>
+                                                <img src={campusQuadArt} alt="Campus Heritage Print" className="w-20 h-14 object-cover border-4 border-white shadow-md transform -rotate-6" style={{ imageRendering: 'pixelated' }} />
+                                                <img src={blackExcellenceMuralArt} alt="Black Excellence Print" className="w-16 h-20 object-cover border-4 border-amber-300 shadow-md transform rotate-3" style={{ imageRendering: 'pixelated' }} />
+                                                <img src={drumlineCloseupArt} alt="Drumline Heritage Print" className="w-20 h-14 object-cover border-4 border-white shadow-md transform -rotate-2" style={{ imageRendering: 'pixelated' }} />
                                             </div>
                                         )}
                                         {decor.type === 'BANNER' && (
-                                            <div className="w-64 h-20 bg-blue-800 border-4 border-yellow-500 shadow-xl flex flex-col items-center justify-center text-white">
-                                                <div className="text-xl font-black uppercase tracking-widest">{gameState.bandName}</div>
-                                                <div className="text-xs font-bold text-yellow-400 uppercase">{gameState.identity.location || gameState.identity.schoolName}</div>
+                                            <div className="w-72 h-22 bg-blue-950 border-4 border-yellow-500 shadow-xl relative overflow-hidden flex flex-col items-center justify-center text-white p-2">
+                                                <img src={stadiumClassicArt} alt="Classic Banner Backdrop" className="absolute inset-0 w-full h-full object-cover opacity-35" style={{ imageRendering: 'pixelated' }} />
+                                                <div className="relative z-10 text-xl font-black uppercase tracking-widest drop-shadow">{gameState.bandName}</div>
+                                                <div className="relative z-10 text-xs font-bold text-yellow-400 uppercase drop-shadow">{gameState.identity.location || gameState.identity.schoolName}</div>
                                             </div>
                                         )}
 

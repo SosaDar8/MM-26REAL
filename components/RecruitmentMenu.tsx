@@ -15,6 +15,7 @@ interface RecruitmentMenuProps {
 export const RecruitmentMenu: React.FC<RecruitmentMenuProps> = ({ gameState, onRecruit, onRunStrategy, onBack }) => {
     const [selectedRecruit, setSelectedRecruit] = useState<BandMember | null>(null);
     const [viewingSchools, setViewingSchools] = useState(false);
+    const [fundsNotice, setFundsNotice] = useState<string | null>(null);
 
     const handleVisitSchool = (schoolName: string) => {
         // Run strategy but simulate visiting a specific school visually
@@ -46,6 +47,12 @@ export const RecruitmentMenu: React.FC<RecruitmentMenuProps> = ({ gameState, onR
                     <Button onClick={onBack} variant="secondary">EXIT</Button>
                 </div>
             </header>
+            {fundsNotice && (
+                <div className="mb-4 bg-red-950/90 border-2 border-red-400 text-red-100 px-4 py-2 text-xs font-bold relative z-10 flex justify-between items-center">
+                    <span>{fundsNotice}</span>
+                    <button onClick={() => setFundsNotice(null)} className="cursor-pointer font-black">✕</button>
+                </div>
+            )}
 
             {/* School Selection Modal */}
             {viewingSchools && (
@@ -180,8 +187,12 @@ export const RecruitmentMenu: React.FC<RecruitmentMenuProps> = ({ gameState, onR
                                         <div className="text-green-500 font-pixel text-xs font-bold">${recruit.salary}</div>
                                         <button 
                                             onClick={() => {
-                                                if (gameState.funds < recruit.salary) alert("Insufficient Funds!");
-                                                else setSelectedRecruit(recruit);
+                                                if (gameState.funds < recruit.salary) {
+                                                    setFundsNotice(`Insufficient Funds! Need $${recruit.salary} to audition ${recruit.name}.`);
+                                                } else {
+                                                    setFundsNotice(null);
+                                                    setSelectedRecruit(recruit);
+                                                }
                                             }}
                                             className={`px-6 py-1 text-[10px] font-black italic tracking-tighter skew-x-[-10deg] border-2 transition-all ${gameState.funds >= recruit.salary ? 'bg-red-600 border-red-400 hover:bg-red-500' : 'bg-gray-800 border-gray-700 text-gray-500 cursor-not-allowed'}`}
                                         >

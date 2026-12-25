@@ -1,13 +1,15 @@
 
 import React, { useState } from 'react';
-import { GameState, InstrumentDesign, LogoPlacement, Uniform, MaceDesign, InstrumentType } from '../types';
+import { GameState, InstrumentDesign, LogoPlacement, Uniform, MaceDesign, InstrumentType, DrumTuningSettings, BandPose } from '../types';
 import { Button } from './Button';
-import { COLORS, DEFAULT_MACE_DESIGN } from '../constants';
+import { COLORS, DEFAULT_MACE_DESIGN, DEFAULT_DRUM_TUNING } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
+import { DrumTuningLab } from './DrumTuningLab';
+import { PoseSelector } from './PoseSelector';
 
 interface InstrumentDesignerProps {
     gameState: GameState;
-    onSave: (designs: GameState['instrumentDesigns'], uniformUpdates: Partial<Uniform>) => void;
+    onSave: (designs: GameState['instrumentDesigns'], uniformUpdates: Partial<Uniform>, drumTuning?: DrumTuningSettings) => void;
     onBack: () => void;
 }
 
@@ -16,6 +18,11 @@ export const InstrumentDesigner: React.FC<InstrumentDesignerProps> = ({ gameStat
     const [brassDesign, setBrassDesign] = useState<InstrumentDesign>(gameState.instrumentDesigns.brass);
     const [percDesign, setPercDesign] = useState<InstrumentDesign>(gameState.instrumentDesigns.percussion);
     const [maceDesign, setMaceDesign] = useState<MaceDesign>(gameState.instrumentDesigns.mace || DEFAULT_MACE_DESIGN);
+    const [drumTuning, setDrumTuning] = useState<DrumTuningSettings>(gameState.drumTuning || DEFAULT_DRUM_TUNING);
+    const [showDrumTuningModal, setShowDrumTuningModal] = useState<boolean>(false);
+    const [percPreview, setPercPreview] = useState<InstrumentType>(InstrumentType.SNARE);
+    const [previewInStands, setPreviewInStands] = useState<boolean>(true);
+    const [previewPose, setPreviewPose] = useState<BandPose>('NONE');
     
     const activeUniform = gameState.uniforms.find(u => u.id === gameState.currentUniformId) || gameState.uniforms[0];
     const [logoPlacement, setLogoPlacement] = useState<LogoPlacement>(activeUniform.logoPlacement || {
@@ -33,7 +40,7 @@ export const InstrumentDesigner: React.FC<InstrumentDesignerProps> = ({ gameStat
             mace: maceDesign
         }, {
             logoPlacement
-        });
+        }, drumTuning);
     };
 
     const finishes = ['MATTE', 'SHINY', 'CHROME', 'GOLD', 'WORN'] as const;
@@ -82,10 +89,50 @@ export const InstrumentDesigner: React.FC<InstrumentDesignerProps> = ({ gameStat
         } else if (activeTab === 'PERCUSSION' || activeTab === 'CYMBALS') {
             return (
                 <div className="space-y-6 animate-fade-in">
-                    <h3 className="text-blue-400 font-bold border-b border-gray-600 pb-2 uppercase tracking-widest text-sm">DRUM & CYMBAL BUILDER</h3>
+                    <div className="flex justify-between items-center border-b border-gray-600 pb-2">
+                        <h3 className="text-blue-400 font-bold uppercase tracking-widest text-sm">DRUM & CYMBAL BUILDER</h3>
+                        <button 
+                            onClick={() => setShowDrumTuningModal(true)}
+                            className="bg-amber-500 hover:bg-amber-400 text-black text-[10px] font-black px-2 py-1 rounded flex items-center gap-1 shadow animate-pulse"
+                        >
+                            🥁 TUNE DRUM SOUNDS
+                        </button>
+                    </div>
+
+                    <div className="bg-amber-950/40 border border-amber-500/60 p-3 rounded flex items-center justify-between">
+                        <div>
+                            <div className="text-amber-300 font-bold text-xs">BATTERY SOUND TUNING</div>
+                            <div className="text-[10px] text-slate-300">Tune Kevlar vs Mylar gut, single chest tenors, drop bass</div>
+                        </div>
+                        <Button 
+                            onClick={() => setShowDrumTuningModal(true)}
+                            variant="primary"
+                            className="text-[10px] py-1 px-2 bg-amber-500 text-black font-black"
+                        >
+                            TUNE LAB
+                        </Button>
+                    </div>
+
                     {renderColorPicker("Shell/Plate Color", percDesign.primaryColor, (c) => setPercDesign({ ...percDesign, primaryColor: c }))}
                     {renderColorPicker("Rim / Hardware Color", percDesign.secondaryColor, (c) => setPercDesign({ ...percDesign, secondaryColor: c }))}
                     {activeTab !== 'CYMBALS' && renderColorPicker("Drum Heads", percDesign.detailColor || '#fff', (c) => setPercDesign({ ...percDesign, detailColor: c }))}
+                    {activeTab === 'PERCUSSION' && (
+                        <>
+                            <div className="border-t border-gray-700 pt-4 space-y-2">
+                                <div className="text-xs text-blue-300 font-bold uppercase tracking-widest mb-2">Drum Sling Colors</div>
+                                {renderColorPicker("Snare Sling Color", percDesign.snareSlingColor || percDesign.secondaryColor || '#f8fafc', (c) => { setPercPreview(InstrumentType.SNARE); setPercDesign({ ...percDesign, snareSlingColor: c }); })}
+                                {renderColorPicker("Bass Drum Sling Color", percDesign.bassSlingColor || percDesign.secondaryColor || '#f8fafc', (c) => { setPercPreview(InstrumentType.BASS); setPercDesign({ ...percDesign, bassSlingColor: c }); })}
+                                {renderColorPicker("Chest Tenor Sling Color", percDesign.chestTenorSlingColor || percDesign.secondaryColor || '#f8fafc', (c) => { setPercPreview(InstrumentType.TENOR_CHEST); setPercDesign({ ...percDesign, chestTenorSlingColor: c }); })}
+                                {renderColorPicker("Leg Tenor Sling Color", percDesign.legTenorSlingColor || percDesign.secondaryColor || '#f8fafc', (c) => { setPercPreview(InstrumentType.TENOR_WAIST); setPercDesign({ ...percDesign, legTenorSlingColor: c }); })}
+                            </div>
+                            <div className="border-t border-gray-700 pt-4 space-y-2">
+                                <div className="text-xs text-amber-300 font-bold uppercase tracking-widest mb-1">Stick & Mallet Tape</div>
+                                <p className="text-[10px] text-gray-400 mb-2">Applies to Snare, Quads, Chest Tenor, Leg Tenor, and Bass sticks/mallets.</p>
+                                {renderColorPicker("Stick Tape Color", percDesign.stickTapeColor || '#ffffff', (c) => setPercDesign({ ...percDesign, stickTapeColor: c }))}
+                                {renderColorPicker("Stick Tape Stripe Color", percDesign.stickTapeSecondaryColor || percDesign.secondaryColor || '#ef4444', (c) => setPercDesign({ ...percDesign, stickTapeSecondaryColor: c }))}
+                            </div>
+                        </>
+                    )}
                     {renderFinishSelector(percDesign.finish || 'SHINY', (f) => setPercDesign({ ...percDesign, finish: f }))}
                 </div>
             );
@@ -151,20 +198,70 @@ export const InstrumentDesigner: React.FC<InstrumentDesignerProps> = ({ gameStat
 
             <div className="w-2/3 bg-gray-800 relative flex items-center justify-center overflow-hidden">
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-gray-700 via-gray-900 to-black opacity-80"></div>
+                {activeTab === 'PERCUSSION' && (
+                    <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1.5 bg-black/80 p-1.5 border border-gray-600 rounded">
+                        {[
+                            { type: InstrumentType.SNARE, label: 'Snare' },
+                            { type: InstrumentType.BASS, label: 'Bass Drum' },
+                            { type: InstrumentType.TENOR_CHEST, label: 'Chest Tenor' },
+                            { type: InstrumentType.TENOR_WAIST, label: 'Leg Tenor' },
+                            { type: InstrumentType.TENOR_QUADS, label: 'Quads' },
+                        ].map(item => (
+                            <button
+                                key={item.type}
+                                type="button"
+                                onClick={() => setPercPreview(item.type)}
+                                className={`px-2.5 py-1 text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                                    percPreview === item.type
+                                        ? 'bg-blue-600 text-white border border-white'
+                                        : 'text-gray-400 hover:text-white'
+                                }`}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                        {(percPreview === InstrumentType.BASS || percPreview === InstrumentType.TENOR_CHEST) && (
+                            <button
+                                type="button"
+                                onClick={() => setPreviewInStands(prev => !prev)}
+                                className="px-2.5 py-1 text-[10px] font-bold uppercase cursor-pointer bg-amber-500/20 text-amber-300 border border-amber-400/60 hover:bg-amber-500/30"
+                                title="Toggle between In Stands (Chest Tenor & Bass face each other) and Field Side stance"
+                            >
+                                {previewInStands ? 'Stands Facing' : 'Field Side'}
+                            </button>
+                        )}
+                    </div>
+                )}
                 <div className="relative z-10 transform scale-[2]">
                     <BandMemberVisual 
-                        instrument={activeTab === 'BRASS' ? InstrumentType.TRUMPET : activeTab === 'MACE' ? InstrumentType.MACE : activeTab === 'CYMBALS' ? InstrumentType.CYMBAL : InstrumentType.SNARE}
+                        instrument={activeTab === 'BRASS' ? InstrumentType.TRUMPET : activeTab === 'MACE' ? InstrumentType.MACE : activeTab === 'CYMBALS' ? InstrumentType.CYMBAL : percPreview}
                         uniform={{ ...activeUniform, logoPlacement: activeTab === 'DECALS' ? logoPlacement : activeUniform.logoPlacement }}
                         appearance={{ skinColor: '#8d5524', hairColor: '#000', hairStyle: 1, bodyType: 'average', accessoryId: 0 }}
                         instrumentConfig={activeTab === 'BRASS' ? brassDesign : percDesign}
                         maceConfig={maceDesign}
                         logoGrid={gameState.identity.bandLogo}
                         logoText={gameState.identity.bandLogoText}
+                        inStands={previewInStands}
                         scale={1.5}
-                        isPlaying={true}
+                        isPlaying={previewPose === 'PLAYING'}
+                        isMarching={previewPose === 'PLAYING'}
+                        pose={previewPose}
                     />
                 </div>
+                <PoseSelector
+                    pose={previewPose}
+                    onChange={setPreviewPose}
+                    className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20"
+                />
             </div>
+
+            {showDrumTuningModal && (
+                <DrumTuningLab 
+                    currentTuning={drumTuning}
+                    onSave={(newTuning) => setDrumTuning(newTuning)}
+                    onClose={() => setShowDrumTuningModal(false)}
+                />
+            )}
         </div>
     );
 };

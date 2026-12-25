@@ -1,9 +1,10 @@
 
 import React, { useState, useEffect } from 'react';
-import { Uniform, LogoPlacement, InstrumentType, CustomAsset } from '../types';
+import { Uniform, LogoPlacement, InstrumentType, CustomAsset, BandPose } from '../types';
 import { Button } from './Button';
 import { COLORS } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
+import { PoseSelector } from './PoseSelector';
 
 interface UniformEditorProps {
     uniforms: Uniform[];
@@ -64,6 +65,7 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
 
     const [view, setView] = useState<'FRONT' | 'BACK'>('FRONT');
     const [showError, setShowError] = useState(false);
+    const [previewPose, setPreviewPose] = useState<BandPose>('NONE');
     
     // Drag Logic
     const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -881,13 +883,19 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                         logoText={identity?.bandLogoText}
                         bandIdentity={identity}
                         view={view}
-                        noBounce={true}
+                        noBounce={previewPose !== 'PLAYING'}
+                        isPlaying={previewPose === 'PLAYING'}
+                        isMarching={previewPose === 'PLAYING'}
+                        pose={previewPose}
                     />
                 </div>
 
-                <div className="absolute bottom-32 flex gap-4 z-20">
-                    <Button onClick={() => setView('FRONT')} className={view === 'FRONT' ? 'bg-blue-600' : 'bg-gray-600'} >FRONT</Button>
-                    <Button onClick={() => setView('BACK')} className={view === 'BACK' ? 'bg-blue-600' : 'bg-gray-600'} >BACK</Button>
+                <div className="absolute bottom-32 flex flex-col items-center gap-2 z-20">
+                    <div className="flex gap-4">
+                        <Button onClick={() => setView('FRONT')} className={view === 'FRONT' ? 'bg-blue-600' : 'bg-gray-600'} >FRONT</Button>
+                        <Button onClick={() => setView('BACK')} className={view === 'BACK' ? 'bg-blue-600' : 'bg-gray-600'} >BACK</Button>
+                    </div>
+                    <PoseSelector pose={previewPose} onChange={setPreviewPose} />
                 </div>
                 
                 <div className="absolute top-8 right-8 flex gap-4 z-50 items-center">

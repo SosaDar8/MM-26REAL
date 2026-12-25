@@ -1,13 +1,97 @@
 
-import React, { useMemo } from 'react';
-import { motion } from 'motion/react';
-import { InstrumentType, Uniform, Appearance, InstrumentDesign, MaceDesign, CustomAsset, BandIdentity } from '../types';
+import React, { useMemo, useState, useEffect } from 'react';
+import { InstrumentType, Uniform, Appearance, InstrumentDesign, MaceDesign, CustomAsset, BandIdentity, BandPose } from '../types';
+import { sanitizeSvg } from '../services/svgSanitizer';
+
+export const DEFAULT_ARM_LENGTH = 64;
+export const DEFAULT_ARM_WIDTH = 17;
+
+export const getScaledArmMetrics = (
+    bodyType: string | undefined,
+    baseLength: number = DEFAULT_ARM_LENGTH,
+    baseWidth: number = DEFAULT_ARM_WIDTH
+): { armWidth: number; armHeight: number } => {
+    const type = (bodyType || 'athletic').toLowerCase();
+    const widthMult = type === 'slim' ? 0.82 : type === 'heavy' ? 1.18 : 1.0;
+    const lengthMult = type === 'slim' ? 0.96 : type === 'heavy' ? 1.03 : type === 'tall' ? 1.08 : 1.0;
+    return {
+        armWidth: Math.max(8, Math.round(baseWidth * widthMult)),
+        armHeight: Math.max(28, Math.round(baseLength * lengthMult)),
+    };
+};
+
+let globalArmMetricsCache: { length: number; width: number } | null = null;
+
+export const getGlobalArmMetrics = (): { length: number; width: number } => {
+    if (globalArmMetricsCache) return globalArmMetricsCache;
+    try {
+        const direct = localStorage.getItem('MF_ARM_METRICS');
+        if (direct) {
+            const parsed = JSON.parse(direct);
+            if (typeof parsed?.length === 'number' && typeof parsed?.width === 'number') {
+                globalArmMetricsCache = { length: parsed.length, width: parsed.width };
+                return globalArmMetricsCache;
+            }
+        }
+        const saved = localStorage.getItem('MF_GAME_STATE');
+        if (saved) {
+            const state = JSON.parse(saved);
+            const length = typeof state?.settings?.defaultArmLength === 'number' ? state.settings.defaultArmLength : DEFAULT_ARM_LENGTH;
+            const width = typeof state?.settings?.defaultArmWidth === 'number' ? state.settings.defaultArmWidth : DEFAULT_ARM_WIDTH;
+            globalArmMetricsCache = { length, width };
+            return globalArmMetricsCache;
+        }
+    } catch (e) {
+        // ignore storage errors
+    }
+    return { length: DEFAULT_ARM_LENGTH, width: DEFAULT_ARM_WIDTH };
+};
+
+export const setGlobalArmMetrics = (length?: number, width?: number) => {
+    const next = {
+        length: typeof length === 'number' && !Number.isNaN(length) ? length : DEFAULT_ARM_LENGTH,
+        width: typeof width === 'number' && !Number.isNaN(width) ? width : DEFAULT_ARM_WIDTH,
+    };
+    globalArmMetricsCache = next;
+    try {
+        localStorage.setItem('MF_ARM_METRICS', JSON.stringify(next));
+    } catch (e) {
+        // ignore storage errors
+    }
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('mf-arm-metrics-changed', { detail: next }));
+    }
+};
+
+let cachedCustomAssetsSnapshot: CustomAsset[] = [];
+let lastCustomAssetsReadAt = 0;
+const getCachedCustomAssets = (): CustomAsset[] => {
+    const now = Date.now();
+    if (now - lastCustomAssetsReadAt < 2500) {
+        return cachedCustomAssetsSnapshot;
+    }
+    lastCustomAssetsReadAt = now;
+    try {
+        const saved = localStorage.getItem('MF_GAME_STATE');
+        if (saved) {
+            const state = JSON.parse(saved);
+            cachedCustomAssetsSnapshot = Array.isArray(state?.customAssets) ? state.customAssets : [];
+        } else {
+            cachedCustomAssetsSnapshot = [];
+        }
+    } catch (e) {
+        cachedCustomAssetsSnapshot = [];
+    }
+    return cachedCustomAssetsSnapshot;
+};
 
 interface BandMemberVisualProps {
     instrument: InstrumentType;
     uniform: Uniform;
     appearance: Appearance;
     isPlaying?: boolean;
+    isMarching?: boolean;
+    pose?: BandPose | string;
     scale?: number;
     showInstrument?: boolean;
     showHat?: boolean;
@@ -16,17 +100,21 @@ interface BandMemberVisualProps {
     logoGrid?: string[];
     logoText?: string;
     view?: 'FRONT' | 'BACK'; 
+    facing?: 'FRONT' | 'LEFT' | 'RIGHT';
+    inStands?: boolean;
     noBounce?: boolean;
     isCranking?: boolean;
     customAssets?: CustomAsset[];
     bandIdentity?: BandIdentity;
 }
 
-export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({ 
+const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({ 
     instrument, 
-    uniform, 
-    appearance, 
+    uniform: propUniform, 
+    appearance: propAppearance, 
     isPlaying = false, 
+    isMarching = false,
+    pose = 'NONE',
     scale = 1,
     showInstrument = true,
     showHat = true,
@@ -35,19 +123,82 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
     logoGrid,
     logoText,
     view = 'FRONT',
+    facing,
+    inStands = false,
     noBounce = false,
     isCranking = false,
     customAssets: propCustomAssets,
     bandIdentity
 }) => {
+    const appearance = useMemo(() => {
+        const p = propAppearance || ({} as Partial<Appearance>);
+        return {
+            skinColor: p.skinColor || '#e0ac69',
+            hairColor: p.hairColor || '#2c1608',
+            hairStyle: p.hairStyle ?? 1,
+            bodyType: p.bodyType || 'athletic',
+            gender: p.gender || 'male',
+            eyeColor: p.eyeColor || '#2c1608',
+            height: p.height ?? 1.0,
+            accessoryId: p.accessoryId ?? 0,
+            eyeId: p.eyeId ?? 1,
+            eyebrowId: p.eyebrowId ?? 1,
+            mouthId: p.mouthId ?? 0,
+            facialHairId: p.facialHairId ?? 0,
+            glassesId: p.glassesId ?? 0,
+            hairTransform: p.hairTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 },
+            hatTransform: p.hatTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 },
+            accessoryTransform: p.accessoryTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 },
+            eyesTransform: p.eyesTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 },
+            browsTransform: p.browsTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 },
+            facialHairTransform: p.facialHairTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 },
+            glassesTransform: p.glassesTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 }
+        };
+    }, [propAppearance]);
+
+    const uniform = useMemo(() => propUniform || ({} as Uniform), [propUniform]);
+
+    const effectiveFacing: 'FRONT' | 'LEFT' | 'RIGHT' = facing
+        || ((instrument === InstrumentType.BASS || instrument === InstrumentType.TENOR_CHEST)
+            ? (inStands
+                ? (instrument === InstrumentType.TENOR_CHEST ? 'RIGHT' : 'LEFT')
+                : 'RIGHT')
+            : 'FRONT');
+    const isSideView = effectiveFacing === 'LEFT' || effectiveFacing === 'RIGHT';
+
+    const activePose: BandPose = (pose as BandPose) || 'NONE';
+    const effectiveIsPlaying = isPlaying || activePose === 'PLAYING';
+    const effectiveIsMarching = isMarching || activePose === 'PLAYING';
+
     const animDelay = useMemo(() => Math.random() * -2 + 's', []);
 
-    const torsoWidth = appearance.bodyType === 'slim' ? 32 : appearance.bodyType === 'heavy' ? 48 : 40;
+    const [armMetrics, setArmMetrics] = useState<{ length: number; width: number }>(() => getGlobalArmMetrics());
+    useEffect(() => {
+        const handleMetricsChange = (e: Event) => {
+            const detail = (e as CustomEvent<{ length: number; width: number }>)?.detail;
+            if (detail && typeof detail.length === 'number' && typeof detail.width === 'number') {
+                setArmMetrics(detail);
+            } else {
+                setArmMetrics(getGlobalArmMetrics());
+            }
+        };
+        window.addEventListener('mf-arm-metrics-changed', handleMetricsChange);
+        return () => window.removeEventListener('mf-arm-metrics-changed', handleMetricsChange);
+    }, []);
+
+    const bodyType = appearance.bodyType || 'athletic';
+    const torsoWidth = bodyType === 'slim' ? 32 : bodyType === 'heavy' ? 48 : 40;
+    const renderTorsoWidth = isSideView ? Math.round(torsoWidth * 0.72) : torsoWidth;
     const totalHeight = 160;
-    const legWidth = appearance.bodyType === 'slim' ? 12 : appearance.bodyType === 'heavy' ? 16 : 14;
+    const legWidth = bodyType === 'slim' ? 12 : bodyType === 'heavy' ? 16 : 14;
     const legHeight = 60;
-    const legSpacing = appearance.bodyType === 'slim' ? 2 : appearance.bodyType === 'heavy' ? 6 : 4;
-    const armSpacing = appearance.bodyType === 'slim' ? 12 : appearance.bodyType === 'heavy' ? 20 : 16;
+    const legSpacing = bodyType === 'slim' ? 2 : bodyType === 'heavy' ? 6 : 4;
+    const armSpacing = bodyType === 'slim' ? 12 : bodyType === 'heavy' ? 20 : 16;
+    const { armWidth, armHeight } = getScaledArmMetrics(bodyType, armMetrics.length, armMetrics.width);
+    const sideArmBackWidth = Math.max(8, Math.round(armWidth * 0.94));
+    const sideArmBackHeight = Math.max(24, Math.round(armHeight * 0.81));
+    const sideArmFrontWidth = Math.max(9, Math.round(armWidth * 1.05));
+    const sideArmFrontHeight = Math.max(26, Math.round(armHeight * 0.875));
 
     const hatStyle = uniform.hatStyle || 'shako';
     const jacketStyle = uniform.jacketStyle || 'classic';
@@ -61,9 +212,9 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
     const capeColor = uniform.capeColor || '#333';
     // Fix: Use plumeColor specifically for plumes, and accentColor for secondary details
     const plumeColor = uniform.plumeColor || '#f00'; 
-    const secondaryColor = uniform.accentColor || '#fff'; 
+    const secondaryColor = (uniform as any).secondaryColor || uniform.accentColor || '#fff'; 
     // Use secondaryColor for stripes/ties if not explicitly set
-    const tieColor = uniform.tieColor || secondaryColor;
+    const tieColor = uniform.tieColor || (uniform as any).secondaryColor || secondaryColor;
 
     const isShortSleeve = jacketStyle === 'polo' || jacketStyle === 'vest' || jacketStyle === 'tshirt';
     const isNoSleeve = jacketStyle === 'bodysuit_no_sleeves' || jacketStyle === 'tank_top';
@@ -75,15 +226,8 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
 
     const customAssets = useMemo(() => {
         if (propCustomAssets) return propCustomAssets;
-        try {
-            const saved = localStorage.getItem('MF_GAME_STATE');
-            if (saved) {
-                const state = JSON.parse(saved);
-                return state.customAssets || [];
-            }
-        } catch (e) {}
-        return [];
-    }, [propCustomAssets, appearance.hairStyle, uniform.hatStyle, uniform.jacketStyle, uniform.pantsStyle, appearance.accessoryId]);
+        return getCachedCustomAssets();
+    }, [propCustomAssets]);
 
     const getAcronym = (name: string) => {
         const words = name.split(' ').filter(w => w.length > 0);
@@ -106,15 +250,11 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
         const asset = customAssets.find((a: any) => a.id === id && a.type === type);
         if (!asset) return null;
 
-        let content = asset.svgContent;
-        // Force stretching for Jackets and Pants to fill the container
-        if (type === 'JACKET' || type === 'PANTS') {
-             if (!content.includes('preserveAspectRatio')) {
-                content = content.replace('<svg', '<svg preserveAspectRatio="none"');
-             }
-        }
+        const forceStretch = type === 'JACKET' || type === 'PANTS';
+        const safeSvg = sanitizeSvg(asset.svgContent, forceStretch);
+        if (!safeSvg) return null;
 
-        return <div dangerouslySetInnerHTML={{ __html: content }} className="w-full h-full flex items-center justify-center" />;
+        return <div dangerouslySetInnerHTML={{ __html: safeSvg }} className="w-full h-full flex items-center justify-center" />;
     };
 
     const renderFace = () => {
@@ -131,6 +271,53 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
         const browsTransform = appearance.browsTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 };
         const facialHairTransform = appearance.facialHairTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 };
         const glassesTransform = appearance.glassesTransform || { scaleX: 1, scaleY: 1, x: 0, y: 0 };
+
+        if (isSideView) {
+            return (
+                <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 45 }}>
+                    {/* Profile Nose */}
+                    <div
+                        className="absolute -right-[4px] top-[17px] w-[5px] h-[6px] border-r-2 border-b border-black/25 rounded-r-sm"
+                        style={{ backgroundColor: appearance.skinColor }}
+                    ></div>
+                    {/* Profile Ear */}
+                    <div
+                        className="absolute left-[10px] top-[17px] w-[5px] h-[7px] border border-black/25 rounded-sm bg-black/5"
+                        style={{ backgroundColor: appearance.skinColor }}
+                    ></div>
+                    {/* Side Eye */}
+                    <div
+                        className="absolute top-[14px] right-[5px] w-[5px] h-[5px] rounded-sm bg-black"
+                        style={{
+                            transform: `translate(${eyesTransform.x}px, ${eyesTransform.y}px) scale(${eyesTransform.scaleX}, ${eyesTransform.scaleY})`,
+                        }}
+                    ></div>
+                    {/* Side Brow */}
+                    {browId !== 0 && (
+                        <div
+                            className="absolute top-[10px] right-[4px] w-[7px] h-[2px]"
+                            style={{ backgroundColor: hairColor }}
+                        ></div>
+                    )}
+                    {/* Side Mouth */}
+                    <div className="absolute bottom-[8px] right-[2px] w-[7px] h-[2px] bg-black/80"></div>
+                    {/* Side Facial Hair */}
+                    {beardId > 0 && (
+                        <div
+                            className="absolute bottom-0 right-0 w-[18px] h-[11px] rounded-bl-lg opacity-90"
+                            style={{ backgroundColor: hairColor }}
+                        ></div>
+                    )}
+                    {/* Side Glasses / Shades */}
+                    {glassesId > 0 && (
+                        <div className="absolute top-[13px] right-0 flex items-center">
+                            <div className="w-[14px] h-[2px] bg-black"></div>
+                            <div className={`w-[10px] h-[7px] border-2 border-black ${glassesId === 4 ? 'bg-black' : 'bg-blue-200/40'}`}></div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
 
         return (
             <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 45 }}>
@@ -361,8 +548,10 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                         )}
                         <div className="absolute top-2 w-full h-2 border-y border-black/10" style={{ backgroundColor: secondaryColor }}></div>
                         {uniform.hatVariant === 1 && <div className="absolute bottom-2 w-full h-1 bg-white/20"></div>}
-                        {view === 'FRONT' && <div className="absolute bottom-1 left-1 right-1 h-1 bg-black/40 rounded-full"></div>}
-                        {view === 'FRONT' && <div className="absolute top-1 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full border border-black/20" style={{ backgroundColor: secondaryColor }}></div>}
+                        {view === 'FRONT' && !isSideView && <div className="absolute bottom-1 left-1 right-1 h-1 bg-black/40 rounded-full"></div>}
+                        {view === 'FRONT' && isSideView && <div className="absolute -bottom-0.5 -right-3 w-6 h-1.5 bg-black/85 rounded-r-full border border-black/40"></div>}
+                        {view === 'FRONT' && !isSideView && <div className="absolute top-1 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full border border-black/20" style={{ backgroundColor: secondaryColor }}></div>}
+                        {view === 'FRONT' && isSideView && <div className="absolute top-1 right-1 w-2.5 h-3 rounded-full border border-black/20" style={{ backgroundColor: secondaryColor }}></div>}
                     </div>
                 );
                 break;
@@ -374,7 +563,8 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                             <div className={`absolute -top-8 left-1/2 -translate-x-1/2 w-4 h-10 border border-black/20 ${uniform.hatVariant === 1 ? 'rounded-t-full' : 'rounded-t-xl'}`} style={{ backgroundColor: plumeColor }}></div>
                         )}
                         {uniform.hatVariant === 1 && <div className="absolute top-8 w-full h-2 bg-white/20"></div>}
-                        {view === 'FRONT' && <div className="absolute top-4 left-0 w-full h-8 border-b-4 border-l-4 border-r-4 border-transparent" style={{ borderColor: `transparent ${secondaryColor} ${secondaryColor} ${secondaryColor}` }}></div>}
+                        {view === 'FRONT' && !isSideView && <div className="absolute top-4 left-0 w-full h-8 border-b-4 border-l-4 border-r-4 border-transparent" style={{ borderColor: `transparent ${secondaryColor} ${secondaryColor} ${secondaryColor}` }}></div>}
+                        {view === 'FRONT' && isSideView && <div className="absolute -bottom-0.5 -right-3 w-6 h-1.5 bg-black/85 rounded-r-full border border-black/40"></div>}
                     </div>
                 );
                 break;
@@ -404,7 +594,7 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                                 {schoolAcronym}
                             </div>
                         </div>
-                        {view === 'FRONT' && <div className="w-10 h-2 bg-black/30 absolute bottom-0 -right-2 transform rotate-12"></div>}
+                        {view === 'FRONT' && <div className={`h-2 bg-black/80 absolute bottom-0 ${isSideView ? '-right-4 w-7 rounded-r-full' : 'w-10 -right-2 transform rotate-12'}`}></div>}
                         {view === 'BACK' && <div className="absolute bottom-1 w-full h-1 bg-black/20"></div>}
                     </div>
                 );
@@ -414,7 +604,7 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                 hatContent = (
                     <div className="relative">
                         <div className="w-12 h-6 rounded-t-lg border-2 border-black/40" style={{ backgroundColor: uniform.hatColor }}></div>
-                        {view === 'FRONT' && <div className="w-10 h-2 bg-black/30 absolute bottom-0 -right-2 transform rotate-12"></div>}
+                        {view === 'FRONT' && <div className={`h-2 bg-black/80 absolute bottom-0 ${isSideView ? '-right-4 w-7 rounded-r-full' : 'w-10 -right-2 transform rotate-12'}`}></div>}
                         {view === 'BACK' && <div className="absolute bottom-1 w-full h-1 bg-black/20"></div>}
                     </div>
                 );
@@ -824,26 +1014,26 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                         {jacketStyle === 'tuxedo' && (
                             <div className="absolute inset-0 flex flex-col items-center">
                                 <div className="w-1/2 h-full border-x border-black/20" style={{backgroundColor: secondaryColor}}>
-                                    <div className="w-full h-4 bg-black/80 flex justify-center items-center mt-2">
+                                    <div className="w-full h-4 flex justify-center items-center mt-2" style={{backgroundColor: tieColor}}>
                                         <div className="w-2 h-1" style={{backgroundColor: secondaryColor}}></div>
                                     </div>
-                                    <div className="w-1 h-1 bg-black rounded-full mx-auto mt-2"></div>
-                                    <div className="w-1 h-1 bg-black rounded-full mx-auto mt-2"></div>
+                                    <div className="w-1 h-1 rounded-full mx-auto mt-2" style={{backgroundColor: tieColor}}></div>
+                                    <div className="w-1 h-1 rounded-full mx-auto mt-2" style={{backgroundColor: tieColor}}></div>
                                 </div>
-                                <div className="absolute top-0 left-0 w-1/4 h-full bg-black/80 rounded-br-full"></div>
-                                <div className="absolute top-0 right-0 w-1/4 h-full bg-black/80 rounded-bl-full"></div>
+                                <div className="absolute top-0 left-0 w-1/4 h-full rounded-br-full" style={{backgroundColor: jacketColor}}></div>
+                                <div className="absolute top-0 right-0 w-1/4 h-full rounded-bl-full" style={{backgroundColor: jacketColor}}></div>
                             </div>
                         )}
                         {jacketStyle === 'blazer' && (
                             <div className="absolute inset-0 flex flex-col items-center">
-                                <div className="w-1/2 h-full bg-white border-x border-black/20">
+                                <div className="w-1/2 h-full border-x border-black/20" style={{ backgroundColor: secondaryColor }}>
                                     <div className="w-full h-full flex flex-col items-center pt-4 gap-2">
-                                        <div className="w-1 h-1 rounded-full bg-black/30"></div>
-                                        <div className="w-1 h-1 rounded-full bg-black/30"></div>
+                                        <div className="w-1 h-1 rounded-full" style={{ backgroundColor: tieColor }}></div>
+                                        <div className="w-1 h-1 rounded-full" style={{ backgroundColor: tieColor }}></div>
                                     </div>
                                 </div>
-                                <div className="absolute top-0 left-0 w-1/4 h-full bg-inherit rounded-br-lg border-r border-black/20"></div>
-                                <div className="absolute top-0 right-0 w-1/4 h-full bg-inherit rounded-bl-lg border-l border-black/20"></div>
+                                <div className="absolute top-0 left-0 w-1/4 h-full rounded-br-lg border-r border-black/20" style={{ backgroundColor: jacketColor }}></div>
+                                <div className="absolute top-0 right-0 w-1/4 h-full rounded-bl-lg border-l border-black/20" style={{ backgroundColor: jacketColor }}></div>
                             </div>
                         )}
                         {jacketStyle === 'sweater' && (
@@ -910,21 +1100,36 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
     };
 
     const renderInstrument = () => {
-        // ... (existing instrument logic)
         if (!showInstrument || instrument === InstrumentType.MACE || view === 'BACK') return null;
-        const config = instrumentConfig || { primaryColor: '#ccc', secondaryColor: '#999', finish: 'SHINY', type: 'BRASS' };
-        console.log("BandMemberVisual config:", config, "instrument:", instrument);
-        
+        const config: Partial<InstrumentDesign> & { primaryColor: string; secondaryColor: string; finish: string; type: string } = instrumentConfig || { primaryColor: '#d4af37', secondaryColor: '#e5e7eb', finish: 'SHINY', type: 'BRASS' };
+        const hornAnim = effectiveIsPlaying ? (isCranking ? 'animate-horn-swing-crank' : 'animate-horn-swing') : '';
+
         if (instrument === InstrumentType.PICCOLO || instrument === InstrumentType.FLUTE) {
             const isPiccolo = instrument === InstrumentType.PICCOLO;
-            return <div className={`relative ${isPlaying ? 'top-[-5px]' : 'top-4'} left-6 z-50`}><div className={`${isPiccolo ? 'w-10' : 'w-16'} h-1 border border-gray-400 rotate-[-5deg] shadow-sm relative`} style={getFinishStyle(config.finish, config.primaryColor)}><div className="absolute left-2 w-1 h-1 rounded-full bg-black/20"></div><div className="absolute left-4 w-1 h-1 rounded-full bg-black/20"></div><div className="absolute left-6 w-1 h-1 rounded-full bg-black/20"></div>{!isPiccolo && <div className="absolute left-8 w-1 h-1 rounded-full bg-black/20"></div>}</div></div>;
+            return (
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-5px]' : 'top-4'} left-6 z-50 ${hornAnim}`}>
+                    <div className={`${isPiccolo ? 'w-10' : 'w-16'} h-1.5 border border-gray-400 rotate-[-5deg] shadow-sm relative rounded-full`} style={getFinishStyle(config.finish, config.primaryColor)}>
+                        <div className="absolute left-2 w-1 h-1 rounded-full bg-black/30"></div>
+                        <div className="absolute left-4 w-1 h-1 rounded-full bg-black/30"></div>
+                        <div className="absolute left-6 w-1 h-1 rounded-full bg-black/30"></div>
+                        {!isPiccolo && <div className="absolute left-8 w-1 h-1 rounded-full bg-black/30"></div>}
+                    </div>
+                </div>
+            );
         }
         if (instrument === InstrumentType.CLARINET) {
-            return <div className={`relative ${isPlaying ? 'top-[-5px]' : 'top-4'} z-50 flex justify-center`}><div className="w-2 h-20 border border-[#333] relative flex flex-col items-center" style={getFinishStyle(config.finish, config.primaryColor)}><div className="absolute bottom-0 w-4 h-4 rounded-full clip-path-bell" style={getFinishStyle(config.finish, config.primaryColor)}></div>{[...Array(6)].map((_, i) => <div key={i} className="w-1 h-1 rounded-full my-1" style={{ backgroundColor: config.secondaryColor }}></div>)}</div></div>;
+            return (
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-5px]' : 'top-4'} z-50 flex justify-center ${hornAnim}`}>
+                    <div className="w-2 h-20 border border-[#333] relative flex flex-col items-center" style={getFinishStyle(config.finish, config.primaryColor)}>
+                        <div className="absolute bottom-0 w-4 h-4 rounded-full clip-path-bell" style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                        {[...Array(6)].map((_, i) => <div key={i} className="w-1 h-1 rounded-full my-1" style={{ backgroundColor: config.secondaryColor }}></div>)}
+                    </div>
+                </div>
+            );
         }
         if (instrument === InstrumentType.SAX) {
             return (
-                <div className={`relative ${isPlaying ? 'top-[-5px]' : 'top-3'} left-4 z-50`}>
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-5px]' : 'top-3'} left-4 z-50 ${hornAnim}`}>
                     <div className="w-6 h-12 border-4 border-l-0 rounded-r-full relative transform rotate-12" style={{ borderColor: config.primaryColor }}>
                          <div className="absolute -bottom-2 -left-2 w-6 h-6 rounded-full border-4 border-t-0 border-r-0 transform -rotate-45" style={{ borderColor: config.primaryColor }}></div>
                          <div className="absolute top-0 left-0 w-2 h-8 transform -rotate-12 origin-bottom" style={getFinishStyle(config.finish, config.primaryColor)}></div>
@@ -940,20 +1145,20 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
         }
         if (instrument === InstrumentType.TRUMPET) {
             return (
-                <div className={`relative ${isPlaying ? 'top-[-5px]' : 'top-3'} left-4 w-16 h-2 shadow-sm ${isPlaying ? 'translate-x-1' : ''}`} style={{ backgroundColor: config.primaryColor }}>
-                     <div className="absolute top-0 left-4 w-1 h-1 bg-white"></div>
-                     <div className="absolute right-[-4px] top-[-1px] w-3 h-4 clip-path-bell-forward" style={{ backgroundColor: config.primaryColor }}></div>
-                     <div className="absolute top-[-2px] left-6 flex gap-[2px]">
-                        <div className="w-[1px] h-[2px] bg-black/50"></div>
-                        <div className="w-[1px] h-[2px] bg-black/50"></div>
-                        <div className="w-[1px] h-[2px] bg-black/50"></div>
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-5px] translate-x-1' : 'top-3'} left-4 w-16 h-2.5 shadow-sm z-50 ${hornAnim}`} style={getFinishStyle(config.finish, config.primaryColor)}>
+                     <div className="absolute top-0 left-4 w-1 h-1 bg-white/80"></div>
+                     <div className="absolute right-[-5px] top-[-3px] w-4 h-5 clip-path-bell-forward" style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                     <div className="absolute top-[-3px] left-6 flex gap-[2px]">
+                        <div className="w-[2px] h-[3px] bg-white/80 border border-black/40"></div>
+                        <div className="w-[2px] h-[3px] bg-white/80 border border-black/40"></div>
+                        <div className="w-[2px] h-[3px] bg-white/80 border border-black/40"></div>
                      </div>
                 </div>
             );
         }
         if (instrument === InstrumentType.MELLOPHONE) {
             return (
-                <div className={`relative ${isPlaying ? 'top-[-5px]' : 'top-3'} left-3 z-50`}>
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-5px]' : 'top-3'} left-3 z-50 ${hornAnim}`}>
                     <div className="w-10 h-6 rounded-full border-[4px] border-r-0 relative shadow-md" style={{ borderColor: config.primaryColor }}>
                         <div className="absolute top-1/2 right-[-10px] w-4 h-4 transform -translate-y-1/2 rounded-full" style={getFinishStyle(config.finish, config.primaryColor)}>
                             <div className="absolute inset-[2px] bg-black/60 rounded-full"></div>
@@ -964,18 +1169,23 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
         }
         if (instrument === InstrumentType.TROMBONE) {
             return (
-                <div className={`relative ${isPlaying ? 'top-[-5px]' : 'top-3'} left-[-10px] z-50 w-48 h-4 transition-all ${isPlaying ? 'w-56' : 'w-48'}`}>
-                    <div className="absolute top-0 w-full h-1" style={getFinishStyle(config.finish, config.primaryColor)}></div>
-                    <div className="absolute top-2 w-3/4 h-1" style={getFinishStyle(config.finish, config.primaryColor)}></div>
-                    <div className="absolute left-[-4px] top-0 w-1 h-3" style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-5px]' : 'top-3'} left-[-10px] z-50 w-44 h-4 ${hornAnim}`}>
+                    {/* Fixed Bell Section */}
+                    <div className="absolute top-0 left-0 w-24 h-1.5" style={getFinishStyle(config.finish, config.primaryColor)}></div>
                     <div className="absolute left-[-8px] top-[-4px] w-4 h-4 rounded-full border-[2px]" style={{ borderColor: config.primaryColor }}></div>
-                    <div className={`absolute top-0 right-0 w-1 h-16 border-x-2 border-b-2 rounded-b-sm`} style={{ borderColor: config.primaryColor }}></div>
+                    <div className="absolute top-[-2px] left-4 w-4 h-5 clip-path-bell-forward rotate-180" style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                    {/* Animated Outer Slide */}
+                    <div className={`absolute top-0 left-10 w-28 h-3.5 ${effectiveIsPlaying ? 'animate-trombone-slide' : ''}`}>
+                        <div className="w-full h-1" style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                        <div className="mt-1 w-full h-1" style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                        <div className="absolute right-0 top-0 bottom-0 w-2 rounded-r-full border-r-2" style={{ borderColor: config.primaryColor }}></div>
+                    </div>
                 </div>
             );
         }
         if (instrument === InstrumentType.BARITONE) {
             return (
-                <div className={`relative ${isPlaying ? 'top-[-5px]' : 'top-3'} left-2 z-50`}>
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-5px]' : 'top-3'} left-2 z-50 ${hornAnim}`}>
                     <div className="w-16 h-6 border-y-[3px] border-l-[3px] border-r-0 rounded-l-lg relative" style={{ borderColor: config.primaryColor }}>
                          <div className="absolute right-[-12px] top-[-4px] w-6 h-8 clip-path-bell-forward" style={getFinishStyle(config.finish, config.primaryColor)}></div>
                          <div className="absolute bottom-[-3px] left-0 w-full h-[2px] bg-black/20"></div>
@@ -985,7 +1195,7 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
         }
         if (instrument === InstrumentType.TUBA) {
             return (
-                <div className={`relative ${isPlaying ? 'top-[-30px]' : 'top-[-20px]'} left-[-15px] z-50`}>
+                <div className={`relative ${effectiveIsPlaying ? 'top-[-30px] animate-tuba-sway' : 'top-[-20px]'} left-[-15px] z-50`}>
                      <div className="w-24 h-24 rounded-full border-[8px] relative shadow-2xl" style={{ borderColor: config.primaryColor }}>
                         <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-16 h-16 rounded-full border-[4px]" style={{ borderColor: config.primaryColor, ...getFinishStyle(config.finish, config.primaryColor) }}>
                             <div className="absolute inset-2 rounded-full border-[2px] border-black/10 bg-black/20"></div>
@@ -994,29 +1204,455 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                 </div>
             );
         }
+
+        // === CUSTOM STICK TAPE COLORS FOR ALL STICKS & MALLETS ===
+        const tapePrimary = config.stickTapeColor || '#ffffff';
+        const tapeSecondary = config.stickTapeSecondaryColor || config.secondaryColor || '#ef4444';
+
+        // === DRUMLINE: DYNASTY DFT TRADITIONAL MARCHING SNARE (PIXEL REMODEL + FITTED SLING) ===
         if (instrument === InstrumentType.SNARE) {
-            return <div className="relative top-12"><div className="w-16 h-10 border-4 border-black/40 shadow-xl relative overflow-hidden" style={getFinishStyle(config.finish, config.primaryColor)}><div className="absolute top-0 w-full h-2 border-b border-black/30" style={{ backgroundColor: config.secondaryColor }}></div><div className="absolute bottom-0 w-full h-2 border-t border-black/30" style={{ backgroundColor: config.secondaryColor }}></div><div className="absolute inset-0 opacity-10 bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,white_2px,white_4px)]"></div></div></div>;
+            const snareSlingColor = config.snareSlingColor || config.secondaryColor || '#f8fafc';
+            return (
+                <div className="relative top-0 w-16 flex flex-col items-center z-50">
+                    {/* Fitted Shoulder Snare Sling Anchored Flush to Shoulder Seam (left-[14px], top-[2px]) */}
+                    <div
+                        className="absolute top-[2px] left-[14px] w-[40px] h-2 border border-black/70 origin-top-left rotate-[44deg] z-10 shadow-sm flex items-center justify-center"
+                        style={{ backgroundColor: snareSlingColor }}
+                    >
+                        <div className="w-2.5 h-1.5 bg-slate-300 border border-black/60 rounded-[1px]"></div>
+                    </div>
+                    {/* Chrome Sling Hook & Traditional Leg Rest Bracket */}
+                    <div className="absolute top-[28px] right-[14px] w-2 h-2.5 bg-slate-200 border border-black/70 z-30 rounded-sm"></div>
+                    <div className="absolute bottom-[-4px] left-[12px] w-2.5 h-3 border-l-2 border-b-2 border-slate-300 rounded-bl-sm z-20"></div>
+
+                    {/* Animated Traditional Snare Drumsticks with Editable Stick Tape & Poses */}
+                    <div className="relative mt-[30px] w-16 h-0 z-40">
+                        <div className={`absolute w-1.5 h-10 bg-amber-200 border border-amber-950 rounded-full origin-bottom flex flex-col items-center transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-top-14 left-5 rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-top-3 left-1 rotate-[58deg]'
+                                    : `-top-6 left-1.5 ${effectiveIsPlaying ? 'animate-drum-stick-left' : '-rotate-[24deg]'}`
+                        }`}>
+                            <div className="w-2 h-2 rounded-full bg-white border border-black/50 -mt-1 shrink-0"></div>
+                            <div className="w-full h-3.5 mt-1 relative border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                                <div className="w-full h-[2px] mt-[3px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                        <div className={`absolute w-1.5 h-10 bg-amber-200 border border-amber-950 rounded-full origin-bottom flex flex-col items-center transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-top-14 right-5 -rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-top-14 right-1 rotate-0'
+                                    : `-top-6 right-1.5 ${effectiveIsPlaying ? 'animate-drum-stick-right' : 'rotate-[24deg]'}`
+                        }`}>
+                            <div className="w-2 h-2 rounded-full bg-white border border-black/50 -mt-1 shrink-0"></div>
+                            <div className="w-full h-3.5 mt-1 relative border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                                <div className="w-full h-[2px] mt-[3px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Dynasty DFT 12"x14" Traditional Marching Snare Shell (Slight Traditional Sling Tilt) */}
+                    <div className={`relative flex flex-col items-center transform z-20 ${activePose === 'SNARE_LEAN' ? '-rotate-[12deg]' : '-rotate-[7deg]'}`}>
+                        {/* Visible Top Elliptical Batter Head */}
+                        <div
+                            className="w-16 h-3.5 rounded-[50%] border-2 border-slate-200 z-30 -mb-2 shadow-inner flex items-center justify-center"
+                            style={{ backgroundColor: config.detailColor || '#f8fafc' }}
+                        >
+                            <div className="w-4 h-1 rounded-[50%] bg-black/25"></div>
+                        </div>
+
+                        {/* Top Heavy-Duty Die-Cast Hoop */}
+                        <div className="w-[68px] h-2 bg-gradient-to-b from-slate-100 via-slate-300 to-slate-400 border-x-2 border-y border-black/80 rounded-t-[2px] z-20 relative">
+                            <div className="w-full h-[2px] opacity-80" style={{ backgroundColor: config.secondaryColor }}></div>
+                        </div>
+
+                        {/* 12x14 Wrap Shell Body */}
+                        <div
+                            className="w-16 h-10 border-x-2 border-black/80 shadow-2xl relative overflow-hidden"
+                            style={getFinishStyle(config.finish, config.primaryColor)}
+                        >
+                            {/* Cylindrical Shading */}
+                            <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-white/15 to-black/40 pointer-events-none"></div>
+
+                            {/* Dynasty Signature 12-Lug Style Double-Ended Chrome Lugs & 6mm Tension Rods */}
+                            <div className="w-full h-full flex justify-between items-stretch px-1 relative z-10">
+                                {[0, 1, 2, 3, 4].map(lug => (
+                                    <div key={lug} className="flex flex-col items-center justify-between h-full py-[1px]">
+                                        <div className="w-1.5 h-2 bg-slate-200 border border-black/60 rounded-[1px]"></div>
+                                        <div className="w-[1px] flex-1 bg-slate-100/90"></div>
+                                        <div className="w-1.5 h-2 bg-slate-200 border border-black/60 rounded-[1px]"></div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Center Emblem Badge + Front Snare Strainer Throw-Off */}
+                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2 bg-slate-200 border border-black/70 z-20 flex items-center justify-center">
+                                <div className="w-1 h-1" style={{ backgroundColor: config.secondaryColor }}></div>
+                            </div>
+                            <div className="absolute top-1 right-1.5 w-1.5 h-7 bg-slate-300 border border-black/80 z-20 rounded-[1px]">
+                                <div className="w-2 h-1.5 bg-black -ml-[1px] -mt-0.5 rounded-[1px]"></div>
+                            </div>
+                        </div>
+
+                        {/* Bottom Die-Cast Hoop + 16-Strand Gut Snare Guard */}
+                        <div className="w-[68px] h-2 bg-gradient-to-b from-slate-200 via-slate-300 to-slate-500 border-x-2 border-y border-black/80 rounded-b-[2px] z-20 relative">
+                            <div className="w-full h-[2px] opacity-80" style={{ backgroundColor: config.secondaryColor }}></div>
+                        </div>
+                        <div className="w-12 h-1 bg-slate-300/90 border-x border-b border-black/60 flex justify-around px-1">
+                            {[0, 1, 2, 3].map(s => <div key={s} className="w-[1px] h-full bg-black/50"></div>)}
+                        </div>
+                    </div>
+                </div>
+            );
         }
+
+        // === DRUMLINE: QUADS / QUINTS ===
         if (instrument === InstrumentType.TENOR_QUADS) {
-             return <div className="relative top-12 flex justify-center gap-0.5">{[1,2,3,4].map(i => <div key={i} className="w-4 h-6 border-2 border-black/40 relative overflow-hidden" style={getFinishStyle(config.finish, config.primaryColor)}><div className="absolute bottom-0 w-full h-1" style={{backgroundColor: config.secondaryColor}}></div></div>)}</div>;
+            return (
+                <div className="relative top-10 flex flex-col items-center z-50">
+                    {/* Carrier J-Bars */}
+                    <div className="w-14 h-3 border-x-[3px] border-t-[3px] border-slate-300 rounded-t-md -mb-1 shadow-sm"></div>
+                    {/* Spock Drum (Center Top) */}
+                    <div className="w-5 h-3.5 rounded-t-sm border-2 border-black/60 shadow -mb-1 z-20" style={getFinishStyle(config.finish, config.primaryColor)}>
+                        <div className="w-full h-1 bg-white/90 border-b border-black/30"></div>
+                    </div>
+                    {/* Sweeping Sticks with Editable Stick Tape & Poses */}
+                    <div className="relative w-20 h-0 z-30">
+                        <div className={`absolute w-1.5 h-9 bg-amber-200 border border-amber-900 rounded-full origin-bottom flex flex-col items-center transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-top-14 left-6 rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-top-4 left-2 rotate-[58deg]'
+                                    : `-top-7 left-2 ${effectiveIsPlaying ? 'animate-drum-stick-left' : '-rotate-[20deg]'}`
+                        }`}>
+                            <div className="w-2 h-2 rounded-full bg-white border border-black/40 -mt-1 shrink-0"></div>
+                            <div className="w-full h-3.5 mt-0.5 relative border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                        <div className={`absolute w-1.5 h-9 bg-amber-200 border border-amber-900 rounded-full origin-bottom flex flex-col items-center transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-top-14 right-6 -rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-top-14 right-2 rotate-0'
+                                    : `-top-7 right-2 ${effectiveIsPlaying ? 'animate-drum-stick-right' : 'rotate-[20deg]'}`
+                        }`}>
+                            <div className="w-2 h-2 rounded-full bg-white border border-black/40 -mt-1 shrink-0"></div>
+                            <div className="w-full h-3.5 mt-0.5 relative border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                    </div>
+                    {/* 4 Main Graduated Shells */}
+                    <div className="flex justify-center items-end gap-0.5">
+                        {[7, 6, 6, 7].map((h, i) => (
+                            <div
+                                key={i}
+                                className="w-4 border-2 border-black/50 relative overflow-hidden rounded-b-sm shadow-md"
+                                style={{ height: `${h * 4}px`, ...getFinishStyle(config.finish, config.primaryColor) }}
+                            >
+                                <div className="w-full h-1 bg-white/85 border-b border-black/30"></div>
+                                <div className="absolute bottom-0 w-full h-1" style={{ backgroundColor: config.secondaryColor }}></div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
         }
+
+        // === DRUMLINE: CHEST TENOR (SMALL HORIZONTAL BASS-STYLE DRUM + FITTED SLING + MOVING MALLETS) ===
         if (instrument === InstrumentType.TENOR_CHEST) {
-            return <div className="relative top-8 flex justify-center z-50"><div className="w-14 h-14 rounded-full border-4 border-black/60 shadow-2xl relative overflow-hidden" style={getFinishStyle(config.finish, config.primaryColor)}><div className="absolute inset-0 rounded-full border-4 border-white/50 opacity-50"></div><div className="absolute inset-2 rounded-full border border-black/10 flex items-center justify-center" style={{backgroundColor: config.detailColor || '#fff'}}><div className="w-4 h-4 bg-black/10 rounded-full"></div></div><div className="absolute bottom-0 w-full h-2" style={{backgroundColor: config.secondaryColor}}></div></div></div>;
+            const chestSlingColor = config.chestTenorSlingColor || config.secondaryColor || '#f8fafc';
+            return (
+                <div className="relative top-0 w-24 h-20 z-50">
+                    {/* Fitted Chest Tenor Sling Flush to Shoulder Seam (left-[36px], top-[2px]) & Drum Hook */}
+                    <div
+                        className="absolute top-[2px] left-[36px] w-[26px] h-2 border border-black/70 origin-top-left rotate-[38deg] z-10 shadow-sm flex items-center justify-center"
+                        style={{ backgroundColor: chestSlingColor }}
+                    >
+                        <div className="w-2 h-1.5 bg-slate-300 border border-black/60 rounded-[1px]"></div>
+                    </div>
+                    {/* Snug Torso Harness Wrap Into Back Shell */}
+                    <div
+                        className="absolute top-[33px] left-[33px] w-[18px] h-2 border border-black/70 z-10 shadow-sm"
+                        style={{ backgroundColor: chestSlingColor }}
+                    ></div>
+
+                    {/* Horizontal Small Bass-Style Chest Tenor Assembly Mounted Tight to Chest */}
+                    <div className="absolute top-[14px] left-[44px] flex items-center">
+                        {/* Chrome Top Sling Hook */}
+                        <div className="absolute -top-1 left-[11px] w-2 h-2.5 bg-slate-200 border border-black/70 rounded-sm z-30"></div>
+
+                        {/* Horizontal Cylindrical Drum Shell Behind Circular Head */}
+                        <div
+                            className="absolute -left-2.5 w-5 h-12 rounded-l-lg border-l-[3px] border-y-[2px] border-black/75 shadow-lg overflow-hidden flex flex-col justify-between"
+                            style={getFinishStyle(config.finish, config.primaryColor)}
+                        >
+                            <div className="w-full h-1.5 border-b border-black/40" style={{ backgroundColor: config.secondaryColor }}></div>
+                            <div className="w-full h-1 bg-slate-200/80 border-y border-black/40"></div>
+                            <div className="w-full h-1.5 border-t border-black/40" style={{ backgroundColor: config.secondaryColor }}></div>
+                        </div>
+
+                        {/* Compact Circular Head (48px - Clearly Smaller Than 80px Bass) */}
+                        <div
+                            className="relative w-12 h-12 rounded-full border-[3px] shadow-xl flex items-center justify-center overflow-hidden z-20"
+                            style={{ backgroundColor: config.detailColor || '#f8fafc', borderColor: config.secondaryColor }}
+                        >
+                            <div className="absolute inset-0 rounded-full border border-black/40 pointer-events-none"></div>
+                            {[0, 60, 120, 180, 240, 300].map(deg => (
+                                <div
+                                    key={deg}
+                                    className="absolute w-1 h-1.5 bg-slate-200 border border-black/60"
+                                    style={{
+                                        top: '50%',
+                                        left: '50%',
+                                        transform: `translate(-50%, -50%) rotate(${deg}deg) translateY(-21px)`,
+                                    }}
+                                ></div>
+                            ))}
+                            {/* Inner Damping Ring & Center Crest */}
+                            <div className="w-7 h-7 rounded-full border border-black/20 flex items-center justify-center">
+                                <div className="w-4 h-4 rounded-full border border-black/50 flex items-center justify-center" style={{ backgroundColor: config.primaryColor }}>
+                                    <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: config.secondaryColor }}></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Animated Chest Tenor Felt Mallets (Front Face + Far Upper Rim, Clearly Moving with Tape & Poses) */}
+                        <div className={`absolute w-1.5 h-10 bg-amber-700 border border-black rounded-full origin-bottom flex flex-col items-center z-40 transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-left-3 -top-8 rotate-[38deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-left-3 top-3 rotate-[56deg]'
+                                    : `-left-2 top-3 ${effectiveIsPlaying ? 'animate-bass-mallet-right' : '-rotate-[28deg]'}`
+                        }`}>
+                            <div className="w-3.5 h-3.5 rounded-full bg-white border-2 border-black/70 -mt-2 shrink-0 shadow"></div>
+                            <div className="w-full h-3.5 mt-0.5 border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                        <div className={`absolute w-1.5 h-9 bg-amber-800 border border-black rounded-full origin-bottom flex flex-col items-center z-30 transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-left-1 -top-8 -rotate-[38deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-left-1 -top-10 rotate-0'
+                                    : `right-0 -top-4 ${effectiveIsPlaying ? 'animate-bass-mallet-left' : 'rotate-[24deg]'}`
+                        }`}>
+                            <div className="w-3 h-3 rounded-full bg-white border-2 border-black/70 -mt-1.5 shrink-0 shadow"></div>
+                            <div className="w-full h-3 mt-0.5 border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
         }
+
+        // === DRUMLINE: LEG TENOR / WAIST TENOR (FITTED SLING + MOVING MALLETS + TAPE) ===
         if (instrument === InstrumentType.TENOR_WAIST) {
-            return <div className="relative top-14 left-2 flex justify-center gap-0.5"><div className="w-12 h-8 border-4 border-black/40 rounded-b-xl shadow-lg relative overflow-hidden" style={getFinishStyle(config.finish, config.primaryColor)}><div className="absolute top-0 w-full h-full bg-white/20"></div><div className="absolute bottom-0 w-full h-2" style={{backgroundColor: config.secondaryColor}}></div></div></div>;
+            const legSlingColor = config.legTenorSlingColor || config.secondaryColor || '#f8fafc';
+            return (
+                <div className="relative top-0 w-16 flex flex-col items-center z-50">
+                    {/* Diagonal Sling Strap Anchored Flush to Shoulder Seam (left-[14px], top-[2px]) */}
+                    <div
+                        className="absolute top-[2px] left-[14px] w-[42px] h-2 border border-black/70 origin-top-left rotate-[50deg] z-10 shadow-sm flex items-center justify-center"
+                        style={{ backgroundColor: legSlingColor }}
+                    >
+                        <div className="w-2 h-1.5 bg-slate-300 border border-black/60 rounded-[1px]"></div>
+                    </div>
+                    {/* Chrome Sling Hook & Thigh/Leg Rest Brace */}
+                    <div className="absolute top-[33px] right-[14px] w-2 h-2.5 bg-slate-200 border border-black/70 z-30 rounded-sm"></div>
+                    <div className="absolute bottom-[-3px] left-[6px] w-3.5 h-6 border-l-[3px] border-b-[3px] border-slate-300 rounded-bl-lg z-10 shadow"></div>
+
+                    {/* Prominent Animated Leg Tenor Mallets with Felt Beaters & Stick Tape & Poses */}
+                    <div className="relative mt-[35px] w-14 h-0 z-40">
+                        <div className={`absolute w-1.5 h-11 bg-amber-300 border border-amber-950 rounded-full origin-bottom flex flex-col items-center transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-top-14 left-4 rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-top-4 left-0 rotate-[58deg]'
+                                    : `-top-7 left-0 ${effectiveIsPlaying ? 'animate-drum-stick-left' : '-rotate-[28deg]'}`
+                        }`}>
+                            <div className="w-3 h-3 rounded-full bg-white border-2 border-black/60 -mt-1.5 shrink-0 shadow"></div>
+                            <div className="w-full h-3.5 mt-1 border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                                <div className="w-full h-[2px] mt-[3px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                        <div className={`absolute w-1.5 h-11 bg-amber-300 border border-amber-950 rounded-full origin-bottom flex flex-col items-center transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-top-14 right-4 -rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-top-14 right-1 rotate-0'
+                                    : `-top-7 right-0 ${effectiveIsPlaying ? 'animate-drum-stick-right' : 'rotate-[22deg]'}`
+                        }`}>
+                            <div className="w-3 h-3 rounded-full bg-white border-2 border-black/60 -mt-1.5 shrink-0 shadow"></div>
+                            <div className="w-full h-3.5 mt-1 border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                                <div className="w-full h-[2px] mt-[3px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Deep Leg-Rested Cylindrical Tenor Shell */}
+                    <div className="relative w-14 h-16 flex flex-col items-center transform rotate-[8deg] z-20">
+                        {/* Top Batter Head & Tension Hoop */}
+                        <div
+                            className="w-14 h-5 rounded-[50%] border-[3px] z-20 relative shadow flex items-center justify-center"
+                            style={{ backgroundColor: config.detailColor || '#f8fafc', borderColor: config.secondaryColor }}
+                        >
+                            <div className="w-4 h-1.5 rounded-[50%] bg-amber-500/80 border border-black/40"></div>
+                        </div>
+                        {/* Deep Side Shell Resting on Leg */}
+                        <div
+                            className="w-14 h-12 -mt-2.5 pt-2.5 border-x-2 border-b-[3px] border-black/60 rounded-b-lg relative overflow-hidden shadow-2xl"
+                            style={getFinishStyle(config.finish, config.primaryColor)}
+                        >
+                            <div className="absolute inset-0 bg-gradient-to-r from-black/30 via-transparent to-black/30"></div>
+                            <div className="flex justify-around items-center h-full px-1">
+                                {[0, 1, 2].map(lug => (
+                                    <div key={lug} className="w-1 h-full bg-slate-200/80 border-x border-black/40"></div>
+                                ))}
+                            </div>
+                            {/* Center Stripe & Bottom Hoop */}
+                            <div className="absolute top-1/2 w-full h-1.5 opacity-85" style={{ backgroundColor: config.secondaryColor }}></div>
+                            <div className="absolute bottom-0 w-full h-1.5 border-t border-black/40" style={{ backgroundColor: config.secondaryColor }}></div>
+                        </div>
+                    </div>
+                </div>
+            );
         }
+
+        // === DRUMLINE: MARCHING BASS DRUM (SIDE PROFILE + FITTED TWO-POINT BASS SLING + MOVING MALLETS) ===
         if (instrument === InstrumentType.BASS) {
-            return <div className="relative top-4 left-[-10px] z-50"><div className="w-8 h-24 border-4 border-black/60 shadow-2xl relative transform -rotate-12 overflow-hidden" style={getFinishStyle(config.finish, config.primaryColor)}><div className="absolute inset-y-0 left-0 w-2 bg-black/20"></div><div className="absolute inset-y-0 right-0 w-2 bg-black/20"></div><div className="absolute inset-0 flex items-center justify-center"><div className="w-4 h-12 rounded-full opacity-50" style={{backgroundColor: config.detailColor || '#fff'}}></div></div><div className="absolute top-0 w-full h-2" style={{backgroundColor: config.secondaryColor}}></div><div className="absolute bottom-0 w-full h-2" style={{backgroundColor: config.secondaryColor}}></div></div></div>;
+            const bassSlingColor = config.bassSlingColor || config.secondaryColor || '#f8fafc';
+            return (
+                <div className="relative top-0 w-24 h-24 z-50">
+                    {/* Fitted Two-Point Bass Sling Straps Anchored Tightly on Shoulders & Torso */}
+                    <div
+                        className="absolute top-[1px] left-[36px] w-[28px] h-2.5 border border-black/70 origin-top-left rotate-[22deg] z-10 shadow-sm flex items-center justify-center"
+                        style={{ backgroundColor: bassSlingColor }}
+                    >
+                        <div className="w-2.5 h-1.5 bg-slate-300 border border-black/60 rounded-[1px]"></div>
+                    </div>
+                    <div
+                        className="absolute top-[2px] left-[34px] w-[18px] h-2 border border-black/70 origin-top-left rotate-[34deg] z-10 shadow-sm"
+                        style={{ backgroundColor: bassSlingColor }}
+                    ></div>
+                    {/* Lower Torso Stabilizer Belt */}
+                    <div
+                        className="absolute top-[38px] left-[33px] w-[16px] h-2 border border-black/70 z-10 shadow-sm"
+                        style={{ backgroundColor: bassSlingColor }}
+                    ></div>
+
+                    <div className="absolute top-[6px] left-[46px] flex items-center justify-center">
+                        {/* Chrome Top Snap Hooks on Bass Rim */}
+                        <div className="absolute top-0 left-[2px] w-2 h-2.5 bg-slate-200 border border-black/70 rounded-sm z-30"></div>
+                        <div className="absolute top-1 left-[15px] w-2 h-2.5 bg-slate-200 border border-black/70 rounded-sm z-30"></div>
+
+                        {/* Side-Profile Bass Drum Depth Cylinder Behind Circular Head */}
+                        <div
+                            className="absolute -left-3 w-7 h-20 rounded-l-xl border-l-[3px] border-y-[3px] border-black/70 shadow-xl overflow-hidden flex flex-col justify-between"
+                            style={getFinishStyle(config.finish, config.primaryColor)}
+                        >
+                            <div className="w-full h-2 border-b border-black/40" style={{ backgroundColor: config.secondaryColor }}></div>
+                            <div className="w-full h-1 bg-slate-200/80 border-y border-black/40"></div>
+                            <div className="w-full h-2 border-t border-black/40" style={{ backgroundColor: config.secondaryColor }}></div>
+                        </div>
+
+                        {/* Large Side-Facing Circular Bass Drumhead (80px) */}
+                        <div
+                            className="relative w-20 h-20 rounded-full border-[4px] shadow-2xl flex items-center justify-center overflow-hidden z-20"
+                            style={{ backgroundColor: config.detailColor || '#f8fafc', borderColor: config.secondaryColor }}
+                        >
+                            {/* Outer Rim Shadow */}
+                            <div className="absolute inset-0 rounded-full border-2 border-black/40 pointer-events-none"></div>
+
+                            {/* Radial Chrome Tension Claws */}
+                            {[0, 45, 90, 135, 180, 225, 270, 315].map(deg => (
+                                <div
+                                    key={deg}
+                                    className="absolute w-1.5 h-2 bg-slate-200 border border-black/60"
+                                    style={{
+                                        top: '50%',
+                                        left: '50%',
+                                        transform: `translate(-50%, -50%) rotate(${deg}deg) translateY(-37px)`,
+                                    }}
+                                ></div>
+                            ))}
+
+                            {/* Inner Foam Muffler Ring & Crest */}
+                            <div className="rounded-full border-2 border-black/15 flex items-center justify-center" style={{ width: '52px', height: '52px' }}>
+                                <div className="w-7 h-7 rounded-full border-2 border-black/40 flex items-center justify-center" style={{ backgroundColor: config.primaryColor }}>
+                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: config.secondaryColor }}></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Animated Felt Bass Mallets Striking Near & Far Heads with Editable Stick Tape & Poses */}
+                        <div className={`absolute w-1.5 h-12 bg-amber-800 border border-black rounded-full origin-bottom flex flex-col items-center z-40 transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-left-4 -top-10 rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-left-3 top-3 rotate-[56deg]'
+                                    : `-left-2 top-3 ${effectiveIsPlaying ? 'animate-bass-mallet-right' : '-rotate-[24deg]'}`
+                        }`}>
+                            <div className="w-4 h-4 rounded-full bg-white border-2 border-black/70 -mt-2 shrink-0 shadow"></div>
+                            <div className="w-full h-4 mt-1 border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                                <div className="w-full h-[2px] mt-[3px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                        <div className={`absolute w-1.5 h-11 bg-amber-900 border border-black rounded-full origin-bottom flex flex-col items-center z-30 transition-transform duration-150 ${
+                            activePose === 'STICK_CROSS'
+                                ? '-left-1 -top-10 -rotate-[36deg]'
+                                : activePose === 'STICK_UP'
+                                    ? '-left-1 -top-12 rotate-0'
+                                    : `right-0 -top-4 ${effectiveIsPlaying ? 'animate-bass-mallet-left' : 'rotate-[22deg]'}`
+                        }`}>
+                            <div className="w-3.5 h-3.5 rounded-full bg-white border-2 border-black/70 -mt-1.5 shrink-0 shadow"></div>
+                            <div className="w-full h-3.5 mt-0.5 border-y border-black/40" style={{ backgroundColor: tapePrimary }}>
+                                <div className="w-full h-[2px] mt-[2px]" style={{ backgroundColor: tapeSecondary }}></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
         }
+
         if (instrument === InstrumentType.CYMBAL) {
-            return <div className="relative top-8 z-50 flex justify-between w-20"><div className={`w-2 h-16 border border-black transform rotate-12 ${isPlaying ? 'translate-x-4' : ''}`} style={getFinishStyle(config.finish, config.primaryColor)}></div><div className={`w-2 h-16 border border-black transform -rotate-12 ${isPlaying ? '-translate-x-4' : ''}`} style={getFinishStyle(config.finish, config.primaryColor)}></div></div>;
+            return (
+                <div className="relative top-8 z-50 flex justify-between w-20">
+                    <div className={`w-2.5 h-16 border border-black rounded-sm shadow-md transform rotate-12 ${effectiveIsPlaying ? 'animate-cymbal-left' : ''}`} style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                    <div className={`w-2.5 h-16 border border-black rounded-sm shadow-md transform -rotate-12 ${effectiveIsPlaying ? 'animate-cymbal-right' : ''}`} style={getFinishStyle(config.finish, config.primaryColor)}></div>
+                </div>
+            );
         }
         if (instrument === InstrumentType.GUARD) {
-            return <div className="relative top-[-40px] left-8 z-[60]"><div className="w-1 h-64 bg-gray-400 absolute left-0"></div><div className={`absolute top-4 left-1 w-32 h-24 bg-red-500 origin-left ${isPlaying ? 'animate-[wave_2s_infinite_ease-in-out]' : ''}`} style={{ backgroundColor: uniform.plumeColor || '#ef4444' }}><div className="absolute inset-0 bg-gradient-to-r from-black/20 to-transparent"></div></div></div>;
+            return (
+                <div className="relative top-[-40px] left-8 z-[60]">
+                    <div className="w-1 h-64 bg-gray-300 border-x border-black/40 absolute left-0"></div>
+                    <div className={`absolute top-4 left-1 w-32 h-24 origin-left ${effectiveIsPlaying ? 'animate-[wave_1.2s_infinite_ease-in-out]' : ''}`} style={{ backgroundColor: uniform.plumeColor || '#ef4444' }}>
+                        <div className="absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-white/20"></div>
+                    </div>
+                </div>
+            );
         }
         if (instrument === InstrumentType.MAJORETTE) {
-            return <div className={`absolute top-0 left-1/2 -translate-x-1/2 z-[60] w-full h-full pointer-events-none flex justify-center ${isPlaying ? 'animate-[spin_1s_linear_infinite]' : ''} origin-[50%_40%]`}> <div className="w-1 h-32 bg-gray-300 border-x border-black/30 relative"> <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border border-black"></div> <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border border-black"></div> </div> </div>;
+            return (
+                <div className={`absolute top-4 left-1/2 z-[60] w-1 h-28 pointer-events-none flex justify-center ${effectiveIsPlaying ? 'animate-baton-twirl' : '-translate-x-1/2 rotate-45'}`}>
+                    <div className="w-1.5 h-28 bg-gradient-to-b from-white via-gray-300 to-white border border-black/40 relative rounded-full shadow">
+                        <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-amber-300 border border-black"></div>
+                        <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-amber-300 border border-black"></div>
+                    </div>
+                </div>
+            );
         }
         return null;
     };
@@ -1025,7 +1661,21 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
         if (instrument !== InstrumentType.MACE || view === 'BACK') return null;
         const config = maceConfig || { headShape: 'GLOBE', headColor: '#fbbf24', shaftColor: '#451a03', cordPrimary: '#fbbf24', cordSecondary: '#ef4444', finish: 'SHINY', ferruleColor: '#fbbf24' };
         const getHeadShape = () => { if (config.headShape === 'SPEAR') return 'polygon(50% 0%, 0% 100%, 100% 100%)'; if (config.headShape === 'EAGLE') return 'polygon(20% 0%, 80% 0%, 100% 20%, 80% 100%, 20% 100%, 0% 20%)'; return 'circle(50% at 50% 50%)'; };
-        return <div className="absolute top-0 left-1/2 -translate-x-1/2 z-[60] w-full h-full pointer-events-none flex justify-center"><div className="relative h-64 w-4 flex flex-col items-center origin-center translate-y-[-20%]"><div className="w-10 h-10 relative z-20 drop-shadow-md animate-[pulse_3s_infinite]"><div className="w-full h-full border-2 border-black/20" style={{ ...getFinishStyle(config.finish, config.headColor), clipPath: getHeadShape() }}></div></div><div className="w-2 h-48 border-x border-black/20 z-10" style={{ backgroundColor: config.shaftColor, backgroundImage: `repeating-linear-gradient(45deg, ${config.cordPrimary} 0px, ${config.cordPrimary} 5px, ${config.cordSecondary} 5px, ${config.cordSecondary} 10px, transparent 10px, transparent 20px )` }}></div><div className="w-4 h-6 border-2 border-black/20 rounded-b-full" style={getFinishStyle(config.finish, config.ferruleColor)}></div></div></div>;
+        const isDmArch = activePose === 'DM_BACKBEND';
+        return (
+            <div
+                className={`absolute top-0 left-1/2 -translate-x-1/2 z-[60] w-full h-full pointer-events-none flex justify-center ${!isDmArch && effectiveIsPlaying ? 'animate-mace-salute' : ''}`}
+                style={isDmArch ? { transform: 'translate(-50%, -26px) rotate(58deg)', transformOrigin: 'center 55%' } : undefined}
+            >
+                <div className="relative h-64 w-4 flex flex-col items-center origin-center translate-y-[-20%]">
+                    <div className={`w-10 h-10 relative z-20 drop-shadow-md ${effectiveIsPlaying ? 'animate-[pulse_3s_infinite]' : ''}`}>
+                        <div className="w-full h-full border-2 border-black/20" style={{ ...getFinishStyle(config.finish, config.headColor), clipPath: getHeadShape() }}></div>
+                    </div>
+                    <div className="w-2 h-48 border-x border-black/20 z-10" style={{ backgroundColor: config.shaftColor, backgroundImage: `repeating-linear-gradient(45deg, ${config.cordPrimary} 0px, ${config.cordPrimary} 5px, ${config.cordSecondary} 5px, ${config.cordSecondary} 10px, transparent 10px, transparent 20px )` }}></div>
+                    <div className="w-4 h-6 border-2 border-black/20 rounded-b-full" style={getFinishStyle(config.finish, config.ferruleColor)}></div>
+                </div>
+            </div>
+        );
     };
 
     const renderChestPlate = () => {
@@ -1114,7 +1764,7 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                          transform: `translateX(-50%) translate(${pantsTransform.x || 0}px, ${pantsTransform.y || 0}px) scale(${pantsTransform.scaleX || 1}, ${pantsTransform.scaleY || 1})`,
                          transformOrigin: 'top center'
                      }}>
-                     <div className="h-full border-x border-black/10 relative march-leg-left" style={{ backgroundColor: appearance.skinColor, width: legWidth }}>
+                     <div className="h-full border-x border-black/10 relative dance-leg-left" style={{ backgroundColor: appearance.skinColor, width: legWidth }}>
                          <div className="absolute inset-0 bg-gradient-to-r from-black/20 to-transparent"></div>
                          {/* Shimmer tights effect */}
                          <div className="absolute inset-0 bg-white/10 mix-blend-overlay"></div>
@@ -1123,7 +1773,7 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                              <div className="absolute top-0 w-full h-1 bg-white/30"></div>
                          </div>
                      </div>
-                     <div className="h-full border-x border-black/10 relative march-leg-right animation-delay-300" style={{ backgroundColor: appearance.skinColor, width: legWidth }}>
+                     <div className="h-full border-x border-black/10 relative dance-leg-right animation-delay-300" style={{ backgroundColor: appearance.skinColor, width: legWidth }}>
                          <div className="absolute inset-0 bg-gradient-to-l from-black/20 to-transparent"></div>
                          {/* Shimmer tights effect */}
                          <div className="absolute inset-0 bg-white/10 mix-blend-overlay"></div>
@@ -1196,23 +1846,87 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
     };
 
     const isBrass = instrument === InstrumentType.TRUMPET || instrument === InstrumentType.MELLOPHONE || instrument === InstrumentType.TROMBONE || instrument === InstrumentType.BARITONE || instrument === InstrumentType.TUBA;
+    const isHorn = isBrass || instrument === InstrumentType.PICCOLO || instrument === InstrumentType.FLUTE || instrument === InstrumentType.CLARINET || instrument === InstrumentType.SAX;
+    const isDrumline = instrument === InstrumentType.SNARE || instrument === InstrumentType.TENOR_QUADS || instrument === InstrumentType.TENOR_CHEST || instrument === InstrumentType.TENOR_WAIST || instrument === InstrumentType.BASS || instrument === InstrumentType.CYMBAL;
+    const isDancer = instrument === InstrumentType.MAJORETTE;
 
-    const bounceClass = !noBounce && isPlaying ? 'animate-bounce-subtle' : '';
+    const bounceClass = !noBounce && effectiveIsPlaying && activePose !== 'DM_BACKBEND' && activePose !== 'SNARE_LEAN' && activePose !== 'HORN_ARCH'
+        ? (isDancer ? 'animate-dance-body' : (isHorn ? (isCranking ? 'animate-horn-swing-crank' : 'animate-horn-swing') : 'animate-bounce-subtle'))
+        : '';
+
+    const leftArmAnimClass =
+        activePose === 'STICK_CROSS'
+            ? 'origin-top-right rotate-[26deg] -translate-y-1'
+            : activePose === 'STICK_UP'
+                ? 'origin-top-right rotate-[14deg] -translate-y-1'
+                : activePose === 'DM_BACKBEND'
+                    ? 'origin-top rotate-[54deg] -translate-y-3'
+                    : effectiveIsPlaying
+                        ? (isDrumline ? 'animate-arm-drum-left' : isDancer ? 'animate-dance-arm-left' : isHorn ? 'origin-top-right rotate-[18deg] -translate-y-1' : '')
+                        : '';
+    const rightArmAnimClass =
+        activePose === 'STICK_CROSS'
+            ? 'origin-top-left -rotate-[26deg] -translate-y-1'
+            : activePose === 'STICK_UP'
+                ? 'origin-top-left -rotate-[14deg] -translate-y-1'
+                : activePose === 'DM_BACKBEND'
+                    ? 'origin-top -rotate-[48deg] -translate-y-2'
+                    : effectiveIsPlaying
+                        ? (isDrumline ? 'animate-arm-drum-right' : isDancer ? 'animate-dance-arm-right' : isHorn ? 'origin-top-left -rotate-[18deg] -translate-y-1' : '')
+                        : '';
+
+    const upperBodyPoseStyle: React.CSSProperties =
+        activePose === 'DM_BACKBEND'
+            ? { transform: 'translate(-6px, 14px) rotate(-62deg)', transformOrigin: 'center 118px', transition: 'transform 180ms ease-out' }
+            : activePose === 'SNARE_LEAN'
+                ? { transform: 'translateY(12px) rotate(7deg)', transformOrigin: 'center 118px', transition: 'transform 160ms ease-out' }
+                : activePose === 'HORN_ARCH'
+                    ? { transform: 'translate(-2px, 4px) rotate(-18deg)', transformOrigin: 'center 118px', transition: 'transform 160ms ease-out' }
+                    : { transition: 'transform 160ms ease-out' };
+
+    const legsPoseStyle: React.CSSProperties =
+        activePose === 'DM_BACKBEND'
+            ? { transform: 'translate(-12px, 12px) scaleY(0.84) skewX(-22deg)', transformOrigin: 'center bottom', transition: 'transform 180ms ease-out' }
+            : activePose === 'SNARE_LEAN'
+                ? { transform: 'translateY(6px) scaleX(1.38) scaleY(0.80)', transformOrigin: 'center bottom', transition: 'transform 160ms ease-out' }
+                : isSideView
+                    ? { transform: 'scaleX(0.82)', transformOrigin: 'center top' }
+                    : { transition: 'transform 160ms ease-out' };
 
     const finalScale = scale * (appearance.height || 1.0);
 
     return (
-            <motion.div 
-                animate={{ y: [0, -5, 0] }}
-                transition={{ repeat: Infinity, duration: 3, ease: "easeInOut", delay: parseFloat(animDelay) }}
-                className={`relative flex flex-col items-center select-none ${bounceClass}`}
-                style={{ 
-                    width: `${torsoWidth * finalScale}px`, 
-                    height: `${totalHeight * finalScale}px`, 
-                    transform: `scale(${finalScale}) ${isCranking && isBrass ? 'rotate(-15deg)' : ''}`, 
-                    transformOrigin: 'bottom center'
+        <div
+            className="relative select-none flex-shrink-0"
+            style={{
+                width: `${torsoWidth * finalScale}px`,
+                height: `${totalHeight * finalScale}px`,
+            }}
+        >
+            <div
+                className="relative"
+                style={{
+                    width: `${torsoWidth}px`,
+                    height: `${totalHeight}px`,
+                    transform: `scale(${finalScale})`,
+                    transformOrigin: 'top left',
                 }}
             >
+                <div
+                    className={`relative w-full h-full flex flex-col items-center ${effectiveIsPlaying ? 'is-playing' : ''} ${effectiveIsMarching ? 'is-marching' : ''} ${bounceClass}`}
+                    style={{
+                        animationDelay: isHorn || isDancer ? '0s' : animDelay,
+                        transform: !effectiveIsPlaying && isCranking && isBrass ? 'rotate(-10deg)' : undefined,
+                        transformOrigin: 'bottom center',
+                    }}
+                >
+                    <div
+                        className="relative w-full h-full flex flex-col items-center"
+                        style={{
+                            transform: effectiveFacing === 'LEFT' ? 'scaleX(-1)' : undefined,
+                            transformOrigin: 'center center',
+                        }}
+                    >
             <style>{`
                 @keyframes shine { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
                 .clip-path-bell { clip-path: polygon(0% 100%, 100% 100%, 80% 0%, 20% 0%); }
@@ -1221,61 +1935,124 @@ export const BandMemberVisual: React.FC<BandMemberVisualProps> = ({
                 .clip-path-shield { clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
             `}</style>
 
-            {/* HEAD */}
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 w-10 h-10 border-2 border-black/20 shadow-sm rounded-none" style={{ backgroundColor: appearance.skinColor, zIndex: 40 }}>
-                {view === 'FRONT' ? renderFace() : <div className="absolute inset-0 bg-black/10"></div>}
-                {renderHair()}
-                {renderAccessory()}
-            </div>
-
-            {renderHat()}
-            {renderMace()}
-            
-            {/* CAPES (Render Logic determines Z-Index) */}
-            {renderCape()}
-
-            {/* TORSO */}
-            <div className="absolute top-14 left-1/2 -translate-x-1/2 h-16 flex justify-center" style={{ width: torsoWidth, zIndex: jacketTransform.zIndex || 30 }}>
-                {renderJacket()}
-            </div>
-            {renderChestPlate()}
-
-            {/* ARMS */}
-            <div className="absolute top-[60px] left-1/2 -translate-x-1/2 z-20 h-16 flex justify-between" style={{ width: torsoWidth + armSpacing }}>
-                <div className="w-5 h-full border-2 border-black/20 relative" style={{ backgroundColor: (isShortSleeve || isNoSleeve || jacketStyle === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) }}>
-                    {uniform.hasShoulderCords && (
-                        <div className="absolute top-0 left-0 z-20">
-                            <div className="absolute top-[-2px] left-[-4px] w-4 h-3 rounded-sm shadow-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#FFD700' }}></div>
-                            <div className="absolute top-1 left-0 w-6 h-10 border-4 border-t-0 rounded-b-full" style={{ borderColor: uniform.shoulderCordColor || '#FFD700', transform: 'rotate(10deg)' }}></div>
-                        </div>
-                    )}
-                    {isShortSleeve && <div className="absolute top-0 w-full h-4 bg-white border-b border-black/10" style={{backgroundColor: jacketColor}}></div>}
-                    {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: gloveColor}}></div>}
-                    {jacketStyle === 'suit' && <div className="absolute bottom-0 w-full h-2 bg-white border-t border-black/30"></div>}
-                    {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: secondaryColor}}></div>}
-                    {jacketStyle === 'tracksuit' && <div className="absolute left-1 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}
+            {/* UPPER BODY GROUP (Head, Hat, Cape, Torso, Arms, Instrument/Mace - supports poses cleanly) */}
+            <div className="absolute inset-0 pointer-events-none" style={upperBodyPoseStyle}>
+                {/* HEAD */}
+                <div className={`absolute top-4 left-1/2 -translate-x-1/2 ${isSideView ? 'w-9' : 'w-10'} h-10 border-2 border-black/20 shadow-sm rounded-none`} style={{ backgroundColor: appearance.skinColor, zIndex: 40 }}>
+                    {view === 'FRONT' ? renderFace() : <div className="absolute inset-0 bg-black/10"></div>}
+                    {renderHair()}
+                    {renderAccessory()}
                 </div>
-                <div className="w-5 h-full border-2 border-black/20 relative" style={{ backgroundColor: (isShortSleeve || isNoSleeve || jacketStyle === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) }}>
-                    {uniform.hasShoulderCords && (
-                        <div className="absolute top-0 right-0 z-20">
-                            <div className="absolute top-[-2px] right-[-4px] w-4 h-3 rounded-sm shadow-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#FFD700' }}></div>
-                            <div className="absolute top-1 right-0 w-6 h-10 border-4 border-t-0 rounded-b-full" style={{ borderColor: uniform.shoulderCordColor || '#FFD700', transform: 'rotate(-10deg)' }}></div>
+
+                {renderHat()}
+                {renderMace()}
+                
+                {/* CAPES (Render Logic determines Z-Index) */}
+                {!isSideView && renderCape()}
+
+                {/* TORSO */}
+                <div className="absolute top-14 left-1/2 -translate-x-1/2 h-16 flex justify-center" style={{ width: renderTorsoWidth, zIndex: jacketTransform.zIndex || 30 }}>
+                    {renderJacket()}
+                </div>
+                {!isSideView && renderChestPlate()}
+
+                {/* ARMS - Placed cleanly at character sides, normal proportional size, in front of jacket */}
+                {isSideView ? (
+                    <div className="absolute top-[58px] left-1/2 -translate-x-1/2 z-40 w-12 pointer-events-none" style={{ height: `${armHeight}px` }}>
+                        {/* Far/Back Side Arm Reaching Forward to Drum */}
+                        <div
+                            className={`absolute left-3 top-0 border-2 border-black/30 brightness-90 origin-top ${
+                                activePose === 'STICK_CROSS'
+                                    ? '-rotate-[64deg] -translate-y-2'
+                                    : activePose === 'STICK_UP'
+                                        ? '-rotate-[58deg] -translate-y-2'
+                                        : effectiveIsPlaying ? 'animate-arm-drum-left' : '-rotate-[38deg]'
+                            }`}
+                            style={{ width: `${sideArmBackWidth}px`, height: `${sideArmBackHeight}px`, backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) }}
+                        >
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-3.5 border-t border-black/30" style={{ backgroundColor: gloveColor }}></div>}
                         </div>
-                    )}
-                    {isShortSleeve && <div className="absolute top-0 w-full h-4 bg-white border-b border-black/10" style={{backgroundColor: jacketColor}}></div>}
-                    {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: gloveColor}}></div>}
-                    {jacketStyle === 'suit' && <div className="absolute bottom-0 w-full h-2 bg-white border-t border-black/30"></div>}
-                    {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: secondaryColor}}></div>}
-                    {jacketStyle === 'tracksuit' && <div className="absolute right-1 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}
+                        {/* Near/Front Side Arm Reaching Forward to Drum */}
+                        <div
+                            className={`absolute left-1 top-1 border-2 border-black/30 origin-top ${
+                                activePose === 'STICK_CROSS'
+                                    ? '-rotate-[68deg] -translate-y-2'
+                                    : activePose === 'STICK_UP'
+                                        ? '-rotate-[28deg]'
+                                        : effectiveIsPlaying ? 'animate-arm-drum-right' : '-rotate-[46deg]'
+                            }`}
+                            style={{ width: `${sideArmFrontWidth}px`, height: `${sideArmFrontHeight}px`, backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) }}
+                        >
+                            {isShortSleeve && <div className="absolute top-0 w-full h-3.5 border-b border-black/10" style={{ backgroundColor: jacketColor }}></div>}
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 border-t border-black/30" style={{ backgroundColor: gloveColor }}></div>}
+                            {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-3.5 border-t border-black/30" style={{ backgroundColor: secondaryColor }}></div>}
+                        </div>
+                    </div>
+                ) : (
+                    <div 
+                        className="absolute top-[58px] left-1/2 -translate-x-1/2 z-40 flex justify-between pointer-events-none" 
+                        style={{ 
+                            width: `${torsoWidth + (armWidth * 2) - 4}px`, 
+                            height: `${armHeight}px` 
+                        }}
+                    >
+                        <div 
+                            className={`border-2 border-black/20 relative transition-transform ${leftArmAnimClass}`} 
+                            style={{ 
+                                width: `${armWidth}px`, 
+                                height: `${armHeight}px`,
+                                backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) 
+                            }}
+                        >
+                            {uniform.hasShoulderCords && (
+                                <div className="absolute top-0 left-0 z-20 pointer-events-none">
+                                    <div className="absolute top-[-2px] left-[-4px] w-4 h-3 rounded-sm shadow-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#FFD700' }}></div>
+                                    <div className="absolute top-1 left-0 w-5 h-9 border-3 border-t-0 rounded-b-full" style={{ borderColor: uniform.shoulderCordColor || '#FFD700', transform: 'rotate(10deg)' }}></div>
+                                </div>
+                            )}
+                            {isShortSleeve && <div className="absolute top-0 w-full h-4 bg-white border-b border-black/10" style={{backgroundColor: jacketColor}}></div>}
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: gloveColor}}></div>}
+                            {jacketStyle === 'suit' && <div className="absolute bottom-0 w-full h-2 bg-white border-t border-black/30"></div>}
+                            {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: secondaryColor}}></div>}
+                            {jacketStyle === 'tracksuit' && <div className="absolute left-1 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}
+                        </div>
+                        <div 
+                            className={`border-2 border-black/20 relative transition-transform ${rightArmAnimClass}`} 
+                            style={{ 
+                                width: `${armWidth}px`, 
+                                height: `${armHeight}px`,
+                                backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) 
+                            }}
+                        >
+                            {uniform.hasShoulderCords && (
+                                <div className="absolute top-0 right-0 z-20 pointer-events-none">
+                                    <div className="absolute top-[-2px] right-[-4px] w-4 h-3 rounded-sm shadow-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#FFD700' }}></div>
+                                    <div className="absolute top-1 right-0 w-5 h-9 border-3 border-t-0 rounded-b-full" style={{ borderColor: uniform.shoulderCordColor || '#FFD700', transform: 'rotate(-10deg)' }}></div>
+                                </div>
+                            )}
+                            {isShortSleeve && <div className="absolute top-0 w-full h-4 bg-white border-b border-black/10" style={{backgroundColor: jacketColor}}></div>}
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: gloveColor}}></div>}
+                            {jacketStyle === 'suit' && <div className="absolute bottom-0 w-full h-2 bg-white border-t border-black/30"></div>}
+                            {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: secondaryColor}}></div>}
+                            {jacketStyle === 'tracksuit' && <div className="absolute right-1 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}
+                        </div>
+                    </div>
+                )}
+
+                <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 w-full h-full pointer-events-none flex justify-center">
+                    {renderInstrument()}
                 </div>
             </div>
 
             {/* LEGS */}
-            {renderPants()}
-
-            <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 w-full h-full pointer-events-none flex justify-center">
-                {renderInstrument()}
+            <div className="absolute inset-0 pointer-events-none" style={legsPoseStyle}>
+                {renderPants()}
             </div>
-        </motion.div>
+                    </div>
+                </div>
+            </div>
+        </div>
     );
 };
+
+export const BandMemberVisual = React.memo(BandMemberVisualInner);

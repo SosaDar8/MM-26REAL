@@ -1,5 +1,8 @@
 {
   "name": "March Madness '26 V3.0-Alpha ",
   "description": "A retro-style pixel-art marching band simulator featuring formation design, rhythm battles, and band management.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

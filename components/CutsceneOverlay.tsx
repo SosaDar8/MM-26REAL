@@ -61,6 +61,17 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({ data, onComple
                         <h2 className="text-4xl font-black text-black z-10 mt-8 bg-white/80 px-4 border-2 border-black uppercase italic">Attending Lecture...</h2>
                     </div>
                 );
+            case 'EAT':
+                return (
+                    <div className="w-full h-full bg-amber-100 flex flex-col items-center justify-center relative border-8 border-amber-400">
+                        <div className="w-full max-w-2xl h-56 bg-white border-b-8 border-amber-300 flex items-center justify-center gap-8 relative shadow-lg">
+                            <span className="text-6xl animate-bounce">🍔</span>
+                            <span className="text-6xl animate-bounce delay-75">🥤</span>
+                        </div>
+                        <h2 className="text-5xl font-black text-amber-800 z-10 mt-8 drop-shadow-md uppercase italic">Quick Fuel Break</h2>
+                        <p className="text-amber-600 font-bold mt-2">Stamina Recharged!</p>
+                    </div>
+                );
             case 'DINNER':
                 return (
                     <div className="w-full h-full bg-orange-100 flex flex-col items-center justify-center relative border-8 border-orange-300">
@@ -136,8 +147,8 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({ data, onComple
                         <div className="absolute inset-0 bg-gradient-to-tr from-purple-900/50 via-transparent to-blue-900/50 animate-pulse"></div>
                         <div className="absolute top-10 left-1/2 -translate-x-1/2 w-32 h-32 rounded-full bg-gray-300 shadow-[0_0_50px_white] animate-pulse"></div>
                         <div className="flex gap-8 items-end relative z-10 h-64">
-                             {[1,2,3,4,5].map(i => (
-                                 <div key={i} className="w-12 bg-white rounded-t-lg animate-bounce" style={{ height: `${50 + Math.random() * 50}%`, animationDelay: `${i * 0.1}s`, backgroundColor: `hsl(${Math.random() * 360}, 70%, 50%)` }}></div>
+                             {[68, 86, 54, 92, 74].map((h, i) => (
+                                 <div key={i} className="w-12 bg-white rounded-t-lg animate-bounce" style={{ height: `${h}%`, animationDelay: `${i * 0.1}s`, backgroundColor: `hsl(${i * 68}, 75%, 55%)` }}></div>
                              ))}
                         </div>
                         <h2 className="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-yellow-500 z-10 mt-8 drop-shadow-[2px_2px_0_white] animate-pulse italic uppercase">Party Night</h2>

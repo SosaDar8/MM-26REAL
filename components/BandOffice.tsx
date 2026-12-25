@@ -1,28 +1,36 @@
 
 import React, { useState } from 'react';
-import { GameState, GamePhase, ShopItem, MusicTrack, Uniform, InstrumentType, Appearance, CutsceneData } from '../types';
+import { GameState, GamePhase, ShopItem, MusicTrack, Uniform, InstrumentType, Appearance, CutsceneData, PcWallpaperConfig } from '../types';
 import { Button } from './Button';
 import { SHOP_ITEMS, BOOSTER_REQUESTS } from '../constants';
 import { LaptopOS } from './LaptopOS';
+import { DesktopWallpaperRenderer } from './DesktopWallpaperRenderer';
 import { BandMemberVisual } from './BandMemberVisual';
 import { BandRoomEditor } from './BandRoomEditor';
 import { FeedbackModal } from './FeedbackModal';
 import { CutsceneOverlay } from './CutsceneOverlay';
+import { RebrandModal, RebrandTab } from './RebrandModal';
+import { DrumTuningLab } from './DrumTuningLab';
+import { DEFAULT_DRUM_TUNING } from '../constants';
+import { soundManager } from '../services/soundManager';
+import { blackExcellenceMuralArt, stadiumClassicArt, brassMajoretteArt } from '../services/artAssets';
 
 interface BandOfficeProps {
     gameState: GameState;
     setPhase: (phase: GamePhase) => void;
     onBack: () => void;
     setGameState: React.Dispatch<React.SetStateAction<GameState>>;
+    onClaimQuest?: (questId: string) => void;
+    onClaimContract?: (contractId: string) => void;
 }
 
 const OFFICE_LAYOUTS = [
     {
         id: 0,
         name: 'Classic Wood',
-        wall: 'bg-slate-800 bg-[url("https://www.transparenttextures.com/patterns/brick-wall.png")]',
+        wall: 'bg-gradient-to-b from-slate-800 via-slate-900 to-amber-950/60',
         desk: 'bg-[#6d4c41] border-t-8 border-[#3e2723]',
-        deskTexture: 'bg-[url("https://www.transparenttextures.com/patterns/wood-pattern.png")] opacity-20',
+        deskTexture: 'bg-gradient-to-b from-amber-950/40 via-transparent to-black/40 opacity-50',
         nameplate: 'bg-[#2c1a0e] border-[#8d6e63] text-yellow-500',
         positions: {
             clock: 'top-10 right-10',
@@ -38,7 +46,7 @@ const OFFICE_LAYOUTS = [
     {
         id: 1,
         name: 'Modern Glass',
-        wall: 'bg-gray-200 bg-[url("https://www.transparenttextures.com/patterns/cubes.png")]',
+        wall: 'bg-gradient-to-b from-slate-200 via-slate-300 to-slate-400',
         desk: 'bg-blue-100/50 border-t-8 border-blue-200 backdrop-blur-md',
         deskTexture: 'bg-gradient-to-b from-white/40 to-transparent opacity-50',
         nameplate: 'bg-white border-gray-300 text-gray-800',
@@ -56,9 +64,9 @@ const OFFICE_LAYOUTS = [
     {
         id: 2,
         name: 'Industrial Metal',
-        wall: 'bg-zinc-900 bg-[url("https://www.transparenttextures.com/patterns/concrete-wall.png")]',
+        wall: 'bg-gradient-to-b from-zinc-900 via-neutral-900 to-black',
         desk: 'bg-gray-500 border-t-8 border-gray-700',
-        deskTexture: 'bg-[url("https://www.transparenttextures.com/patterns/brushed-alum.png")] opacity-40',
+        deskTexture: 'bg-gradient-to-r from-white/15 via-transparent to-black/25 opacity-60',
         nameplate: 'bg-gray-800 border-gray-600 text-white',
         positions: {
             clock: 'top-1/4 right-10',
@@ -74,9 +82,9 @@ const OFFICE_LAYOUTS = [
     {
         id: 3,
         name: 'Cozy Mahogany',
-        wall: 'bg-[#4a3b32] bg-[url("https://www.transparenttextures.com/patterns/wallpaper.png")]',
+        wall: 'bg-gradient-to-b from-[#4a3b32] via-[#372a23] to-[#211813]',
         desk: 'bg-[#3e2723] border-t-8 border-[#1b0000]',
-        deskTexture: 'bg-[url("https://www.transparenttextures.com/patterns/wood-pattern.png")] opacity-30',
+        deskTexture: 'bg-gradient-to-b from-amber-900/30 via-transparent to-black/50 opacity-60',
         nameplate: 'bg-[#1b0000] border-[#3e2723] text-yellow-600',
         positions: {
             clock: 'top-10 right-10',
@@ -92,9 +100,9 @@ const OFFICE_LAYOUTS = [
     {
         id: 4,
         name: 'Creative Studio',
-        wall: 'bg-indigo-900 bg-[url("https://www.transparenttextures.com/patterns/cubes.png")]',
+        wall: 'bg-gradient-to-b from-indigo-950 via-indigo-900 to-slate-950',
         desk: 'bg-indigo-800 border-t-8 border-indigo-950',
-        deskTexture: 'bg-[url("https://www.transparenttextures.com/patterns/carbon-fibre.png")] opacity-20',
+        deskTexture: 'bg-gradient-to-r from-indigo-500/15 via-transparent to-black/30 opacity-60',
         nameplate: 'bg-indigo-950 border-indigo-700 text-indigo-300',
         positions: {
             clock: 'bottom-32 right-10',
@@ -110,9 +118,9 @@ const OFFICE_LAYOUTS = [
     {
         id: 5,
         name: 'Eclectic Mix',
-        wall: 'bg-emerald-900 bg-[url("https://www.transparenttextures.com/patterns/stardust.png")]',
+        wall: 'bg-gradient-to-b from-emerald-950 via-emerald-900 to-slate-950',
         desk: 'bg-amber-800 border-t-8 border-amber-950',
-        deskTexture: 'bg-[url("https://www.transparenttextures.com/patterns/wood-pattern.png")] opacity-40',
+        deskTexture: 'bg-gradient-to-b from-amber-600/20 via-transparent to-black/40 opacity-50',
         nameplate: 'bg-amber-950 border-amber-700 text-amber-300',
         positions: {
             clock: 'top-16 left-1/4',
@@ -127,7 +135,7 @@ const OFFICE_LAYOUTS = [
     }
 ];
 
-export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onBack, setGameState }) => {
+export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onBack, setGameState, onClaimQuest, onClaimContract }) => {
     const { identity } = gameState;
     const primary = identity.primaryColor;
     const secondary = identity.secondaryColor;
@@ -144,6 +152,15 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
     const [showFeedback, setShowFeedback] = useState(false);
     const [hideUI, setHideUI] = useState(false);
     const [activeCutscene, setActiveCutscene] = useState<CutsceneData | null>(null);
+    const [showRebrandModal, setShowRebrandModal] = useState(false);
+    const [rebrandTab, setRebrandTab] = useState<RebrandTab>('SCHOOL');
+    const [showDrumTuningModal, setShowDrumTuningModal] = useState(false);
+    const [officeToast, setOfficeToast] = useState<string | null>(null);
+
+    const showOfficeToast = (msg: string) => {
+        setOfficeToast(msg);
+        setTimeout(() => setOfficeToast(prev => (prev === msg ? null : prev)), 4000);
+    };
 
     const currentLayout = OFFICE_LAYOUTS[gameState.officeLayout || 0];
 
@@ -192,7 +209,7 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
             msg = "Request Denied. The Alumni are annoyed, but the students respect your backbone.";
         }
         
-        alert(msg);
+        showOfficeToast(msg);
         setShowBooster(false);
         setActiveRequest(null);
     };
@@ -202,44 +219,79 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
         window.dispatchEvent(event);
     };
 
-    const handleStaffDuty = (duty: 'MEETING' | 'PAPERWORK' | 'RECORD_CLIP') => {
+    const handleDeleteTrack = (trackId: string) => {
+        const event = new CustomEvent('mf-phone-action', { detail: { action: 'DELETE_TRACK', data: trackId } });
+        window.dispatchEvent(event);
+    };
+
+    const handleBulkDeleteTracks = (trackIds: string[]) => {
+        const event = new CustomEvent('mf-phone-action', { detail: { action: 'BULK_DELETE_TRACKS', data: trackIds } });
+        window.dispatchEvent(event);
+    };
+
+    const handleStaffDuty = (duty: 'MEETING' | 'PAPERWORK' | 'RECORD_CLIP' | 'ARRANGE_SONG') => {
         setShowStaffDuties(false);
         let cutsceneType: CutsceneData['type'] = 'STAFF_MEETING';
         let text = '';
         if (duty === 'MEETING') { cutsceneType = 'STAFF_MEETING'; text = 'Staff Meeting'; }
         if (duty === 'PAPERWORK') { cutsceneType = 'PAPERWORK'; text = 'Filing Paperwork'; }
         if (duty === 'RECORD_CLIP') { cutsceneType = 'RECORD_CLIP'; text = 'Recording Clip'; }
+        if (duty === 'ARRANGE_SONG') { cutsceneType = 'STAFF_MEETING'; text = 'Arranger Making Song'; }
 
         setActiveCutscene({
             id: `duty-${Date.now()}`,
             type: cutsceneType,
             text,
+            dutyContext: duty, // We need to distinguish ARRANGE_SONG from MEETING since both use STAFF_MEETING cutscene
             duration: 3000
-        });
+        } as CutsceneData & { dutyContext?: string });
     };
 
     const completeStaffDuty = () => {
         if (!activeCutscene) return;
-        const duty = activeCutscene.type;
+        const duty = (activeCutscene as any).dutyContext || activeCutscene.type;
         setActiveCutscene(null);
 
-        setGameState(prev => {
-            let updates = { ...prev };
-            if (duty === 'STAFF_MEETING') {
-                updates.reputation += 10;
-                updates.funds -= 50;
-                alert("Attended Staff Meeting. Bought donuts (-$50). Reputation increased!");
-            } else if (duty === 'PAPERWORK') {
-                updates.funds += 100;
-                updates.reputation -= 5;
-                alert("Filed Paperwork. Secured funding (+$100), but everyone is bored (-5 Rep).");
-            } else if (duty === 'RECORD_CLIP') {
-                updates.clips = (updates.clips || 0) + 1;
-                updates.funds -= 10;
-                alert("Recorded a new band clip! (-$10 for equipment). You now have " + updates.clips + " clips.");
-            }
-            return updates;
-        });
+        if (duty === 'MEETING' || duty === 'STAFF_MEETING') {
+            setGameState(prev => ({ ...prev, reputation: prev.reputation + 10, funds: prev.funds - 50 }));
+            showOfficeToast("Attended Staff Meeting. Bought donuts (-$50). Reputation +10!");
+        } else if (duty === 'PAPERWORK') {
+            setGameState(prev => ({ ...prev, funds: prev.funds + 100, reputation: prev.reputation - 5 }));
+            showOfficeToast("Filed Paperwork. Secured funding (+$100), morale dipped (-5 Rep).");
+        } else if (duty === 'RECORD_CLIP') {
+            const nextClips = (gameState.clips || 0) + 1;
+            setGameState(prev => ({ ...prev, clips: (prev.clips || 0) + 1, funds: prev.funds - 10 }));
+            showOfficeToast(`Recorded a new band clip (-$10 equipment). Total clips: ${nextClips}.`);
+        } else if (duty === 'ARRANGE_SONG') {
+            const newTitle = "Arranger's " + ['Show', 'Jam', 'Groove', 'Hit', 'Opener', 'Closer'][Math.floor(Math.random() * 6)] + " " + Math.floor(Math.random() * 100);
+            const measureLen = 16 * 4;
+            const kickNotes = Array(measureLen).fill(0).map((_, i) => i % 4 === 0 ? 1 : 0);
+            const snareNotes = Array(measureLen).fill(0).map((_, i) => (i + 2) % 4 === 0 ? 1 : 0);
+            const brassNotes = Array(measureLen).fill(0).map((_, i) => (i % 8 === 0 || i % 12 === 5) ? 1 : 0);
+
+            const seq = [
+                { instrument: 'KICK', notes: kickNotes },
+                { instrument: 'SNARE', notes: snareNotes },
+                { instrument: 'BRASS HIT', notes: brassNotes }
+            ];
+
+            const newTrack = {
+                id: `arranger-${Date.now()}`,
+                title: newTitle,
+                artist: 'Arranger',
+                bpm: 120 + Math.floor(Math.random() * 40),
+                isCustom: true,
+                sequence: seq,
+                duration: '0:30',
+                category: 'SHOW' as any
+            };
+            setGameState(prev => ({
+                ...prev,
+                funds: prev.funds - 150,
+                musicLibrary: [...prev.musicLibrary, newTrack]
+            }));
+            showOfficeToast(`Arranger finished "${newTitle}" (-$150). Listen on your Laptop!`);
+        }
     };
 
     const cyclePortrait = () => {
@@ -278,20 +330,57 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
         } as Uniform;
     };
 
-    return (
-        <div className={`h-full relative overflow-hidden flex flex-col items-center justify-center font-mono text-white shadow-inner ${currentLayout.wall}`}>
-            {/* LAPTOP OVERLAY */}
-            {isUsingLaptop && (
+    // Render full isolated LaptopOS workspace when using laptop to avoid merging with office scene
+    if (isUsingLaptop) {
+        return (
+            <div className="w-full h-full relative overflow-hidden bg-[#121212] flex flex-col select-none">
                 <LaptopOS 
                     gameState={gameState} 
+                    setGameState={setGameState}
                     onClose={() => setIsUsingLaptop(false)} 
                     onSaveTrack={handleSaveTrack}
+                    onDeleteTrack={handleDeleteTrack}
+                    onBulkDeleteTracks={handleBulkDeleteTracks}
+                    onUpdateSettings={(s: any) => setGameState(p => ({ ...p, settings: s }))}
+                    onUpdateTuning={(t) => {
+                        setGameState(p => ({ ...p, drumTuning: t }));
+                        soundManager.setDrumTuning(t);
+                    }}
+                    onUpdateWallpaper={(wp: PcWallpaperConfig, font?: 'mono' | 'sans' | 'serif') => {
+                        setGameState(p => ({
+                            ...p,
+                            pcWallpaper: wp,
+                            pcFont: font || p.pcFont || 'mono',
+                        }));
+                    }}
+                    onClaimQuest={onClaimQuest}
+                    onClaimContract={onClaimContract}
+                    onOpenLogoEditor={() => {
+                        setIsUsingLaptop(false);
+                        setPhase(GamePhase.LOGO_EDITOR);
+                    }}
+                    onRebrand={() => { setIsUsingLaptop(false); setShowRebrandModal(true); }}
                 />
-            )}
+            </div>
+        );
+    }
 
+    return (
+        <div className={`h-full relative overflow-hidden flex flex-col items-center justify-center font-mono text-white shadow-inner ${currentLayout.wall}`}>
             {/* Wall Texture */}
             <div className="absolute inset-0 opacity-30 pointer-events-none"></div>
             
+            {/* Exit Door */}
+            <div 
+                className="absolute left-10 bottom-1/3 w-32 h-64 bg-yellow-900 border-4 border-yellow-700 shadow-2xl flex flex-col justify-center items-end pr-2 cursor-pointer hover:bg-yellow-800 transition-colors z-10"
+                onClick={onBack}
+            >
+                <div className="w-4 h-4 bg-yellow-400 rounded-full shadow-inner"></div>
+                <div className="absolute top-4 left-1/2 -translate-x-1/2 w-20 h-6 bg-red-600/80 rounded border border-red-500 shadow-md flex items-center justify-center">
+                    <span className="text-[10px] font-black text-white px-2">EXIT</span>
+                </div>
+            </div>
+
             {/* Clock on the wall */}
             <div className={`absolute ${currentLayout.positions.clock} w-24 h-24 rounded-full border-4 border-white/20 flex items-center justify-center transition-all duration-1000`}>
                 <div className="w-1 h-10 bg-white absolute top-2 transform origin-bottom rotate-45"></div>
@@ -307,12 +396,12 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
             {/* Whiteboard with Drill Charts */}
             <div 
                 className={`absolute ${currentLayout.positions.whiteboard} w-64 h-48 bg-white border-8 border-gray-300 shadow-xl transform -rotate-2 p-2 cursor-pointer hover:scale-105 transition-all duration-1000`}
-                onClick={() => alert("The whiteboard says: 'Remember: 8-to-5 is not a suggestion, it's a lifestyle.'")}
+                onClick={() => showOfficeToast("Whiteboard note: 'Remember: 8-to-5 is not a suggestion, it's a lifestyle.'")}
             >
                 <div className="text-black text-xs font-bold underline mb-1">FIELD SHOW CONCEPTS</div>
                 <div className="grid grid-cols-8 gap-1 opacity-50 mt-2">
                     {[...Array(40)].map((_, i) => (
-                        <div key={i} className={`w-1 h-1 rounded-full ${Math.random()>0.7?'bg-red-500':'bg-blue-500'}`}></div>
+                        <div key={i} className={`w-1 h-1 rounded-full ${i % 5 === 0 || i % 7 === 0 ? 'bg-red-500' : 'bg-blue-500'}`}></div>
                     ))}
                 </div>
                 <div className="absolute bottom-2 right-2 text-[10px] text-red-600 font-handwriting transform -rotate-12">"More spacing!"</div>
@@ -320,8 +409,8 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
 
             {/* Trophy Shelf */}
             <div className={`absolute ${currentLayout.positions.trophyShelf} w-64 h-8 bg-[#2c1a0e] shadow-lg border-b-4 border-[#1a0f08] flex justify-end px-2 gap-2 transition-all duration-1000`}>
-                {gameState.trophies.map(tId => (
-                    <div key={tId} className="text-2xl drop-shadow-md hover:scale-125 transition-transform cursor-help" title={tId}>🏆</div>
+                {gameState.trophies.map((tId, idx) => (
+                    <div key={`${tId}-${idx}`} className="text-2xl drop-shadow-md hover:scale-125 transition-transform cursor-help" title={tId}>🏆</div>
                 ))}
                 {hasTrophy && !gameState.trophies.includes('a5') && (
                     <div className="text-4xl drop-shadow-md">🏆</div>
@@ -335,7 +424,12 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
             </div>
             
             {/* Official School Banner */}
-            <div className={`absolute ${currentLayout.positions.banner} bg-white/90 p-4 border-4 shadow-lg transform -rotate-1 z-0 flex items-center gap-4 transition-all duration-1000`} style={{ borderColor: primary }}>
+            <div 
+                onClick={() => { setRebrandTab('SCHOOL'); setShowRebrandModal(true); }}
+                className={`absolute ${currentLayout.positions.banner} bg-white/90 p-4 border-4 shadow-lg transform -rotate-1 z-0 flex items-center gap-4 transition-all duration-1000 cursor-pointer hover:scale-105 hover:shadow-2xl hover:border-yellow-400 group`} 
+                style={{ borderColor: primary }}
+                title="Click to Rename School / Band"
+            >
                 {identity.schoolLogo && (
                     <div className="relative w-12 h-12">
                         <div className="grid gap-0 w-12 h-12" style={{ gridTemplateColumns: `repeat(${Math.sqrt(identity.schoolLogo.length)}, 1fr)` }}>
@@ -351,21 +445,33 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                     </div>
                 )}
                 <div>
-                    <h1 className="text-4xl font-black uppercase tracking-tighter" style={{ color: primary, textShadow: `2px 2px 0 ${secondary}` }}>
-                        {identity.schoolName}
+                    <h1 className="text-4xl font-black uppercase tracking-tighter flex items-center gap-2" style={{ color: primary, textShadow: `2px 2px 0 ${secondary}` }}>
+                        <span>{identity.schoolName}</span>
+                        <span className="text-xs bg-black/80 text-yellow-400 px-2 py-0.5 rounded font-sans opacity-0 group-hover:opacity-100 transition-opacity">
+                            ✏️ {(!gameState.schoolNameChanges) ? 'FREE' : '$1k'}
+                        </span>
                     </h1>
                     <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mt-1">EST. {identity.foundingYear || 1881}</div>
                     <div className="w-full h-2 mt-1" style={{ backgroundColor: secondary }}></div>
                 </div>
             </div>
 
+            {/* Framed HBCU Black Excellence Artwork on Office Wall */}
+            <div className="hidden md:flex absolute top-32 left-48 gap-3 z-0 pointer-events-none opacity-90">
+                <div className="w-36 h-24 border-4 border-amber-500/80 shadow-xl rounded overflow-hidden bg-black transform -rotate-1">
+                    <img src={blackExcellenceMuralArt} alt="Black Excellence Heritage Mural" className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
+                </div>
+                <div className="w-28 h-24 border-4 border-yellow-600/80 shadow-xl rounded overflow-hidden bg-black transform rotate-2">
+                    <img src={brassMajoretteArt} alt="HBCU Brass & Majorettes" className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
+                </div>
+            </div>
+
             {isPlaced('item_poster') && (
-                <div className={`absolute ${currentLayout.positions.poster} w-40 h-56 bg-black/20 transform rotate-3 z-0 flex items-center justify-center shadow-xl backdrop-blur-sm border-2 border-white/50 transition-all duration-1000`}>
-                    <div className="bg-white w-full h-full p-2 flex flex-col items-center justify-center text-center">
-                        <span className="text-3xl font-bold uppercase leading-none mb-2" style={{ color: primary }}>GO</span>
-                        <span className="text-2xl font-black uppercase border-y-4 py-1" style={{ borderColor: secondary, color: 'black' }}>
-                            {identity.mascot}
-                        </span>
+                <div className={`absolute ${currentLayout.positions.poster} w-44 h-56 bg-black transform rotate-3 z-0 flex items-center justify-center shadow-xl border-4 border-amber-400/80 transition-all duration-1000 overflow-hidden`}>
+                    <img src={stadiumClassicArt} alt="Stadium Classic Poster" className="absolute inset-0 w-full h-full object-cover opacity-80" style={{ imageRendering: 'pixelated' }} />
+                    <div className="relative z-10 bg-black/65 w-full h-full p-2 flex flex-col items-center justify-end text-center">
+                        <span className="text-lg font-black uppercase leading-none text-amber-300">GO {identity.mascot}</span>
+                        <span className="text-[10px] font-bold uppercase text-white mt-1">{gameState.bandName}</span>
                     </div>
                 </div>
             )}
@@ -431,17 +537,27 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                         className="group cursor-pointer flex flex-col items-center transform hover:scale-105 transition-transform"
                         onClick={() => setIsUsingLaptop(true)}
                     >
-                        <div className="w-40 h-28 bg-[#1a1a1a] border-4 border-gray-600 rounded-t-lg relative overflow-hidden shadow-lg">
-                            <div className="absolute inset-0 bg-blue-900 opacity-20 animate-pulse"></div>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <div className="text-2xl mb-1">💻</div>
-                                <div className="text-[8px] text-green-400 font-mono">SYSTEM READY</div>
+                        <div className="w-44 h-28 bg-[#12141a] border-4 border-gray-600 group-hover:border-amber-400 rounded-t-lg relative overflow-hidden shadow-lg transition-colors">
+                            <DesktopWallpaperRenderer
+                                config={gameState.pcWallpaper}
+                                identity={identity}
+                                bandName={gameState.bandName}
+                                compact={true}
+                            />
+                            {/* Live Mini OS Topbar & Status */}
+                            <div className="relative z-10 h-2.5 bg-black/75 border-b border-white/15 px-1.5 flex items-center justify-between text-[6px] text-slate-300 font-mono">
+                                <span>FuseOS</span>
+                                <span className="text-emerald-400">READY</span>
+                            </div>
+                            <div className="relative z-10 p-1.5 grid grid-cols-1 gap-1 w-8">
+                                <div className="w-3.5 h-3.5 rounded-sm bg-black/60 border border-white/25 flex items-center justify-center text-[7px]">🎯</div>
+                                <div className="w-3.5 h-3.5 rounded-sm bg-black/60 border border-white/25 flex items-center justify-center text-[7px]">🖼️</div>
                             </div>
                         </div>
                         <div className="w-48 h-4 bg-gray-400 rounded-b-sm border-t border-black"></div>
                         <div className="w-16 h-6 bg-gray-500 mx-auto"></div>
                         <div className="w-32 h-2 bg-black/50 rounded-full mt-1 blur-sm"></div>
-                        <span className="mt-2 bg-black/50 px-2 rounded text-sm group-hover:text-yellow-300 font-bold border border-white/20">ACCESS TERMINAL</span>
+                        <span className="mt-2 bg-black/60 px-2.5 py-0.5 rounded text-xs group-hover:text-amber-300 font-bold border border-white/20">ACCESS TERMINAL</span>
                     </div>
 
             {!hideUI && (
@@ -467,7 +583,7 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                     {/* Feedback Button */}
                     <button 
                         onClick={() => setShowFeedback(true)}
-                        className="absolute bottom-4 right-4 bg-blue-600 text-white p-2 rounded-full shadow-lg hover:bg-blue-500"
+                        className="absolute bottom-4 left-4 bg-blue-600 text-white p-2 rounded-full shadow-lg hover:bg-blue-500 z-20"
                         title="Feedback & Suggestions"
                     >
                         💡
@@ -540,6 +656,9 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                             <Button onClick={() => handleStaffDuty('RECORD_CLIP')} className="bg-purple-600">
                                 Record Band Clip (-$10, +1 Clip)
                             </Button>
+                            <Button onClick={() => handleStaffDuty('ARRANGE_SONG')} className="bg-cyan-600">
+                                Request Arranger's New Song (-$150, +1 Song)
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -552,6 +671,27 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                 <CutsceneOverlay data={activeCutscene} onComplete={completeStaffDuty} />
             )}
 
+            {/* REBRAND MODAL (BAND & SCHOOL) */}
+            <RebrandModal
+                isOpen={showRebrandModal}
+                initialTab={rebrandTab}
+                gameState={gameState}
+                setGameState={setGameState}
+                onClose={() => setShowRebrandModal(false)}
+            />
+
+            {/* DRUM TUNING LAB MODAL */}
+            {showDrumTuningModal && (
+                <DrumTuningLab 
+                    currentTuning={gameState.drumTuning || DEFAULT_DRUM_TUNING}
+                    onSave={(newTuning) => {
+                        setGameState(p => ({ ...p, drumTuning: newTuning }));
+                        soundManager.setDrumTuning(newTuning);
+                    }}
+                    onClose={() => setShowDrumTuningModal(false)}
+                />
+            )}
+
             <div className="absolute top-4 right-4 flex flex-col gap-2 z-50">
                 {!hideUI && (
                     <>
@@ -559,6 +699,17 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                         <div className="flex flex-col gap-2 bg-black/50 p-2 rounded-lg border border-white/20">
                             <Button onClick={cycleLayout} className="bg-blue-600 border-blue-400 hover:bg-blue-500">LAYOUT: {currentLayout.name}</Button>
                             <Button onClick={() => setShowBandRoomEditor(true)} className="bg-yellow-600 border-yellow-400 hover:bg-yellow-500">BAND ROOM</Button>
+                            <Button onClick={() => setShowDrumTuningModal(true)} className="bg-amber-600 border-amber-400 hover:bg-amber-500 font-bold">🥁 DRUM TUNING</Button>
+                            <Button onClick={() => { setRebrandTab('BAND'); setShowRebrandModal(true); }} className="bg-amber-600 border-amber-400 hover:bg-amber-500 flex items-center justify-between">
+                                <span>🏷️ REBRAND</span>
+                                <span className="text-[10px] bg-black/40 px-1 py-0.5 rounded">
+                                    {(!gameState.bandNameChanges || !gameState.schoolNameChanges) ? 'FREE' : '$1k'}
+                                </span>
+                            </Button>
+                            <Button onClick={() => { setRebrandTab('SECTIONS'); setShowRebrandModal(true); }} className="bg-yellow-700 border-yellow-400 hover:bg-yellow-600 flex items-center justify-between">
+                                <span>🥁 SECTIONS</span>
+                                <span className="text-[10px] bg-black/50 text-emerald-300 px-1 py-0.5 rounded font-black">FREE</span>
+                            </Button>
                             <Button onClick={() => setIsDecorating(true)} className="bg-purple-600 border-purple-400 hover:bg-purple-500">OFFICE DECOR</Button>
                             <Button onClick={() => setShowStaffDuties(true)} className="bg-green-600 border-green-400 hover:bg-green-500">STAFF DUTIES</Button>
                             <Button onClick={() => setHideUI(true)} className="bg-gray-600 border-gray-400 hover:bg-gray-500">HIDE UI</Button>
@@ -569,6 +720,12 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                     <Button onClick={() => setHideUI(false)} className="bg-gray-600 border-gray-400 hover:bg-gray-500">SHOW UI</Button>
                 )}
             </div>
+            {officeToast && (
+                <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[120] bg-slate-950/95 border-2 border-yellow-400 text-yellow-100 px-4 py-2 shadow-2xl flex items-center gap-3 max-w-md">
+                    <span className="text-xs font-bold">{officeToast}</span>
+                    <button onClick={() => setOfficeToast(null)} className="text-xs font-black text-yellow-400 cursor-pointer">✕</button>
+                </div>
+            )}
         </div>
     );
 };

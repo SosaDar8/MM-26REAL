@@ -14,6 +14,7 @@ interface HackerMenuProps {
 export const HackerMenu: React.FC<HackerMenuProps> = ({ gameState, setGameState, onClose }) => {
     const [customScore, setCustomScore] = useState({ us: 100, them: 0 });
     const [showSecretSettings, setShowSecretSettings] = useState(false);
+    const [hackerStatus, setHackerStatus] = useState<string | null>(null);
 
     const addFunds = () => {
         setGameState(prev => ({ ...prev, funds: prev.funds + 10000 }));
@@ -70,7 +71,7 @@ export const HackerMenu: React.FC<HackerMenuProps> = ({ gameState, setGameState,
     };
 
     const triggerRandomEvent = () => {
-        alert("Random Event Triggered! (Simulated)");
+        setHackerStatus("Random Event Triggered! (Simulated)");
     };
     
     const toggleGodMode = () => {
@@ -96,7 +97,7 @@ export const HackerMenu: React.FC<HackerMenuProps> = ({ gameState, setGameState,
             ...prev,
             schedule: [...prev.schedule, newEvent]
         }));
-        alert("Custom Event Added to Schedule!");
+        setHackerStatus("Custom Event Added to Schedule!");
     };
 
     const dispatchCheat = (action: string, amount: number) => {
@@ -110,6 +111,12 @@ export const HackerMenu: React.FC<HackerMenuProps> = ({ gameState, setGameState,
                     <h1 className="text-4xl font-black glitch-text">HACKER TERMINAL_</h1>
                     <button onClick={onClose} className="text-red-500 hover:text-red-400 text-2xl">[EXIT]</button>
                 </div>
+                {hackerStatus && (
+                    <div className="mb-4 bg-green-950 border border-green-400 text-green-200 px-3 py-2 text-xs font-bold flex justify-between items-center">
+                        <span>&gt; {hackerStatus}</span>
+                        <button onClick={() => setHackerStatus(null)} className="cursor-pointer font-black">✕</button>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-8">
                     <div className="space-y-4">

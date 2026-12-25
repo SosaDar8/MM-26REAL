@@ -1,16 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GAME_NAME, GAME_TIPS, GAME_VERSION, INITIAL_TRACKS } from '../constants';
+import {
+  stadiumClassicArt,
+  blackExcellenceMuralArt,
+  drumlineCloseupArt,
+  brassMajoretteArt,
+  campusQuadArt,
+  langstonTyphoonArt,
+  coverArtDefinitive,
+} from '../services/artAssets';
 
 interface LoadingScreenProps {
   onComplete: () => void;
   mode?: 'pregame' | 'transition';
 }
 
-const PRELOAD_IMAGES = [
-  './sizzlbrick-logo.webp',
-  './icon-512.png',
-  './icon-192.png',
-  './favicon.png',
+const PRELOAD_ASSETS: { label: string; src: string }[] = [
+  { label: 'SIZZLBRICK LOGO', src: './sizzlbrick-logo.webp' },
+  { label: 'APP ICON', src: './icon-512.png' },
+  { label: 'ICON 192', src: './icon-192.png' },
+  { label: 'FAVICON', src: './favicon.png' },
+  { label: 'COVER ART', src: coverArtDefinitive },
+  { label: 'STADIUM CLASSIC ART', src: stadiumClassicArt },
+  { label: 'HERITAGE MURAL ART', src: blackExcellenceMuralArt },
+  { label: 'DRUMLINE ART', src: drumlineCloseupArt },
+  { label: 'BRASS & MAJORETTE ART', src: brassMajoretteArt },
+  { label: 'CAMPUS QUAD ART', src: campusQuadArt },
+  { label: 'TYPHOON DYNASTY ART', src: langstonTyphoonArt },
 ];
 
 const PREP_STAGES = [
@@ -23,7 +39,7 @@ const PREP_STAGES = [
   'READY TO MARCH!',
 ];
 
-const preloadImageWithTimeout = (src: string, timeoutMs = 4000): Promise<void> =>
+const preloadImageWithTimeout = (src: string, timeoutMs = 4500): Promise<void> =>
   new Promise((resolve) => {
     const img = new Image();
     let settled = false;
@@ -82,10 +98,10 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   useEffect(() => {
     let cancelled = false;
     const startTime = performance.now();
-    const minDuration = mode === 'pregame' ? 2300 : 1450;
+    const minDuration = mode === 'pregame' ? 2400 : 1400;
 
     let completedUnits = 0;
-    const totalUnits = mode === 'pregame' ? PRELOAD_IMAGES.length + 2 : 3;
+    const totalUnits = mode === 'pregame' ? PRELOAD_ASSETS.length + 2 : 3;
     let targetRatio = 0;
     let displayProgress = 0;
 
@@ -103,14 +119,12 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
           markUnitDone('FONTS LOCKED IN')
         );
 
-        const imagePromises = PRELOAD_IMAGES.map((src) =>
-          preloadImageWithTimeout(src, 4000).then(() => {
-            const shortName = src.replace(/^\.?\//, '').toUpperCase();
-            markUnitDone(`LOADED ${shortName}`);
+        const imagePromises = PRELOAD_ASSETS.map(({ label, src }) =>
+          preloadImageWithTimeout(src, 4500).then(() => {
+            markUnitDone(`LOADED ${label}`);
           })
         );
 
-        // Lightweight roster/chart readiness warm-up
         const chartPromise = new Promise<void>((resolve) => {
           window.setTimeout(() => {
             const trackCount = Array.isArray(INITIAL_TRACKS) ? INITIAL_TRACKS.length : 0;
@@ -142,9 +156,11 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       const elapsed = performance.now() - startTime;
       const timeRatio = Math.min(1, elapsed / minDuration);
 
-      // Progress advances smoothly with both real asset completion and minimum readable pace
       const cappedTarget = Math.min(targetRatio, timeRatio) * 100;
-      const easedTarget = targetRatio >= 1 ? Math.min(100, timeRatio * 100) : Math.max(cappedTarget, Math.min(92, targetRatio * 100));
+      const easedTarget =
+        targetRatio >= 1
+          ? Math.min(100, timeRatio * 100)
+          : Math.max(cappedTarget, Math.min(92, targetRatio * 100));
       displayProgress += (easedTarget - displayProgress) * 0.14;
       if (targetRatio >= 1 && timeRatio >= 1 && displayProgress > 99.1) {
         displayProgress = 100;
@@ -185,7 +201,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[190] flex flex-col items-center justify-center overflow-hidden select-none bg-[#070506] text-white transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[1900] flex flex-col items-center justify-center overflow-hidden select-none bg-[#070506] text-white transition-opacity duration-300 ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -201,9 +217,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       {/* Perspective football-field yard lines along the bottom */}
       <div
         className="absolute inset-x-0 bottom-0 h-[34%] pointer-events-none overflow-hidden"
-        style={{
-          perspective: '420px',
-        }}
+        style={{ perspective: '420px' }}
       >
         <div
           className="w-full h-[180%] origin-bottom"
@@ -274,7 +288,10 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-20 gap-1" style={{ gridTemplateColumns: `repeat(${SEGMENT_COUNT}, minmax(0, 1fr))` }}>
+          <div
+            className="grid gap-1"
+            style={{ gridTemplateColumns: `repeat(${SEGMENT_COUNT}, minmax(0, 1fr))` }}
+          >
             {Array.from({ length: SEGMENT_COUNT }).map((_, i) => {
               const filled = i < activeSegments;
               const isHot = i >= SEGMENT_COUNT - 5;
@@ -300,7 +317,6 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
             <span className="font-mono text-[11px] sm:text-xs text-orange-200/75 uppercase tracking-wider truncate">
               {assetSummary}
             </span>
-            {/* Tiny pulsing drumline equalizer */}
             <div className="flex items-end gap-1 h-4 shrink-0" aria-hidden="true">
               {[0, 1, 2, 3, 4].map((bar) => (
                 <span

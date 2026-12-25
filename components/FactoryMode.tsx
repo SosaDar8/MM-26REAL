@@ -198,7 +198,7 @@ export const FactoryMode: React.FC<FactoryModeProps> = ({ onSave, onClose }) => 
         if (!assetName) return;
         const svg = generateSVG();
         const newAsset: CustomAsset = {
-            id: `custom_${activeType.toLowerCase()}_${Date.now()}`,
+            id: `custom_${(activeType || '').toLowerCase()}_${Date.now()}`,
             type: activeType,
             name: assetName,
             svgContent: svg

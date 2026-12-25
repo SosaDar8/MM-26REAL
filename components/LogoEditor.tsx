@@ -8,14 +8,15 @@ interface LogoEditorProps {
     bandLogo?: string[];
     schoolLogoText?: string;
     bandLogoText?: string;
+    bannerText?: string;
     primaryColor: string;
     secondaryColor: string;
-    onSave: (schoolLogo: string[], bandLogo: string[], schoolLogoText: string, bandLogoText: string) => void;
+    onSave: (schoolLogo: string[], bandLogo: string[], schoolLogoText: string, bandLogoText: string, bannerText: string) => void;
     onBack: () => void;
 }
 
 export const LogoEditor: React.FC<LogoEditorProps> = ({ 
-    schoolLogo, bandLogo, schoolLogoText, bandLogoText, primaryColor, secondaryColor, onSave, onBack 
+    schoolLogo, bandLogo, schoolLogoText, bandLogoText, bannerText, primaryColor, secondaryColor, onSave, onBack 
 }) => {
     const [activeTab, setActiveTab] = useState<'SCHOOL' | 'BAND'>('SCHOOL');
 
@@ -27,6 +28,7 @@ export const LogoEditor: React.FC<LogoEditorProps> = ({
 
     const [schoolText, setSchoolText] = useState(schoolLogoText || "");
     const [bandText, setBandText] = useState(bandLogoText || "");
+    const [bannerTextValue, setBannerTextValue] = useState(bannerText || schoolLogoText || ""); // default to something
 
     const gridSize = activeTab === 'SCHOOL' ? schoolGridSize : bandGridSize;
     const setGridSize = activeTab === 'SCHOOL' ? setSchoolGridSize : setBandGridSize;
@@ -228,6 +230,19 @@ export const LogoEditor: React.FC<LogoEditorProps> = ({
                             </div>
 
                             <div className="border-t border-gray-700 pt-4 mb-4">
+                                <h3 className="text-sm font-bold mb-2 text-gray-400">BANNER TEXT</h3>
+                                <div className="flex flex-col gap-2">
+                                    <input 
+                                        value={bannerTextValue} 
+                                        onChange={(e) => setBannerTextValue(e.target.value.substring(0, 30))}
+                                        className="w-full bg-gray-800 border text-white p-2 text-sm uppercase text-center font-bold"
+                                        placeholder="WE ARE ONE"
+                                    />
+                                    <p className="text-[10px] text-gray-500">Shows below the stands</p>
+                                </div>
+                            </div>
+                            
+                            <div className="border-t border-gray-700 pt-4 mb-4">
                                 <h3 className="text-sm font-bold mb-2 text-gray-400">PIXEL STAMP</h3>
                                 <div className="flex gap-1">
                                     <input 
@@ -242,7 +257,7 @@ export const LogoEditor: React.FC<LogoEditorProps> = ({
                             </div>
 
                             <div className="mt-8 flex flex-col gap-4">
-                                <Button onClick={() => onSave(schoolGrid, bandGrid, schoolText, bandText)} variant="success" className="w-full">SAVE ALL LOGOS</Button>
+                                <Button onClick={() => onSave(schoolGrid, bandGrid, schoolText, bandText, bannerTextValue)} variant="success" className="w-full">SAVE ALL LOGOS</Button>
                                 <Button onClick={onBack} variant="secondary" className="w-full">CANCEL</Button>
                             </div>
                         </div>

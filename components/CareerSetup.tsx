@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Button } from './Button';
-import { SCHOOLS_DATA, DEFAULT_APPEARANCE, GREEK_ORGS, generateProceduralLogo } from '../constants';
-import { CareerState, InstrumentType, Appearance, Director, DirectorTrait } from '../types';
+import { SCHOOLS_DATA, DEFAULT_APPEARANCE, GREEK_ORGS, generateProceduralLogo, DEFAULT_STUDENT_OUTFITS } from '../constants';
+import { INITIAL_CAREER_MESSAGES } from '../services/messageGenerator';
+import { CareerState, InstrumentType, Appearance, Director, DirectorTrait, DirectorOutfit } from '../types';
 import { AvatarEditor } from './AvatarEditor';
 
 interface CareerSetupProps {
@@ -10,7 +11,7 @@ interface CareerSetupProps {
 }
 
 export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) => {
-    const [step, setStep] = useState<'PATH' | 'CHARACTER' | 'SCHOOL' | 'SOCIAL'>('PATH');
+    const [step, setStep] = useState<'PATH' | 'CHARACTER' | 'SCHOOL'>('PATH');
     const [careerPath, setCareerPath] = useState<'HS' | 'COLLEGE'>('HS');
     
     // Character State
@@ -22,36 +23,43 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
     const [location, setLocation] = useState('');
     const [instrument, setInstrument] = useState<InstrumentType>(InstrumentType.SNARE);
     const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
+    const [studentOutfit, setStudentOutfit] = useState<DirectorOutfit>({ ...DEFAULT_STUDENT_OUTFITS[0] });
     const [selectedSchoolId, setSelectedSchoolId] = useState<string>('');
+    const [schoolSearch, setSchoolSearch] = useState('');
     
     // Mock director for editing visuals
     const mockDirector: Director = {
-        name: name,
+        name: name || 'Band Student',
         gender: gender === 'Female' ? 'FEMALE' : 'MALE',
         trait: DirectorTrait.SHOWMAN,
         appearance: appearance,
-        currentOutfitId: 'casual',
-        outfits: [{ id: 'casual', name: 'Casual', topColor: '#ffffff', bottomColor: '#000000', style: 'casual' }]
+        currentOutfitId: studentOutfit.id,
+        outfits: DEFAULT_STUDENT_OUTFITS.map(o => ({ ...o }))
     };
 
     const handleAvatarSave = (d: Director) => {
         setAppearance(d.appearance);
+        const active = d.outfits.find(o => o.id === d.currentOutfitId) || d.outfits[0] || DEFAULT_STUDENT_OUTFITS[0];
+        setStudentOutfit(active);
         setStep('SCHOOL');
     };
 
     const handleSchoolSelect = (schoolId: string) => {
         setSelectedSchoolId(schoolId);
-        // If college, go to social group selection
-        if (careerPath === 'COLLEGE') {
-            setStep('SOCIAL');
-        } else {
-            finalizeSetup(schoolId, '');
-        }
+        // Fraternities and Greek life are now optional and explored on campus during Career Mode
+        finalizeSetup(schoolId, '');
     };
 
     const finalizeSetup = (schoolId: string, group: string) => {
         const school = SCHOOLS_DATA.find(s => s.id === schoolId);
         if (!school) return;
+
+        const initialSectionMembers = [
+            { id: 'sec-1', name: 'Mike (Section Leader)', rank: 'SECTION LEADER', instrument: instrument, chemistry: 60, avatarColor: '#3b82f6', bio: 'Senior caption leader. Demands clean tempo and high knees.' },
+            { id: 'sec-2', name: 'Jay (Roommate)', rank: 'P1 (STARTER)', instrument: instrument, chemistry: 85, avatarColor: '#10b981', bio: 'Freshman roommate. Loves dining hall pizza and late-night pad sessions.' },
+            { id: 'sec-3', name: 'Jessica', rank: 'P2 (CORE)', instrument: instrument, chemistry: 70, avatarColor: '#f59e0b', bio: 'Sophomore powerhouse. Has every drill coordinate memorized.' },
+            { id: 'sec-4', name: 'Alex', rank: 'P3 (RESERVE)', instrument: instrument, chemistry: 55, avatarColor: '#8b5cf6', bio: 'Junior alternate working hard to regain starter chair.' }
+        ];
 
         const initialState: CareerState = {
             playerName: name,
@@ -59,49 +67,60 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
             socialGroup: group,
             playerAppearance: appearance,
             instrument: instrument,
-            level: careerPath === 'HS' ? 'Freshman' : 'Senior',
+            level: careerPath === 'HS' ? 'Freshman' : 'Freshman',
             schoolId: school.id,
             energy: 100,
-            academics: 80,
-            skill: careerPath === 'HS' ? 20 : 60,
+            academics: 85,
+            skill: careerPath === 'HS' ? 30 : 50,
             xp: 0,
             directorTrust: 50,
             sectionHype: 50,
-            rank: 'ROOKIE',
-            rankIndex: 0, // Start at bottom
+            rank: 'P4 (ALTERNATE)',
+            rankIndex: 0, // Start as P4 Alternate
             week: 1,
             timeSlots: 5,
             seenTutorial: false,
-            casualOutfit: {
-                id: 'casual_starter',
-                name: 'Casual Fit',
-                topColor: '#ffffff',
-                bottomColor: '#000000',
-                style: 'casual',
-                topId: 'top_basic_tee',
-                bottomId: 'bot_jeans'
-            },
+            casualOutfit: { ...studentOutfit },
+            outfits: DEFAULT_STUDENT_OUTFITS.map(o => o.id === studentOutfit.id ? { ...studentOutfit } : { ...o }),
+            messages: INITIAL_CAREER_MESSAGES.map(m => ({ ...m })),
+            unlockedItems: ['item_freshman_tee'],
+            dormDecor: ['item_dorm_poster'],
+            transactions: [
+                { id: `tx-init-${Date.now()}`, date: 'Today', type: 'INCOME', category: 'PERFORMANCE', amount: 50, description: 'Freshman Band Stipend' }
+            ],
             currentLocation: 'DORM',
             wallet: 50,
             perks: [], // Will be inited in Hub
-            skillPoints: 0,
-            history: ['Started career']
+            skillPoints: 1,
+            history: [`Enrolled at ${school.name} as a ${instrument} marcher.`],
+            practiceStats: {
+                totalSessions: 0,
+                highScore: 0,
+                streak: 0
+            },
+            sectionMembers: initialSectionMembers
         };
 
         // Auto-generate logo if not present
-        const initials = (bandName || school.name).split(' ').map(w => w[0]).join('').substring(0, 2);
+        const effectiveBandName = bandName || school.bandName || school.name + ' Band';
+        const effectiveMascot = customMascot || school.mascot || 'Mascot';
+        const initials = (effectiveBandName || school.name).split(' ').map(w => w[0]).join('').substring(0, 2);
         const schoolLogo = generateProceduralLogo(school.colors[0], school.colors[1], initials);
 
         const identity = {
             schoolName: school.name,
             schoolType: school.type,
             foundingYear: 1881,
-            mascot: customMascot || 'Mascot',
+            mascot: effectiveMascot,
             primaryColor: school.colors[0],
             secondaryColor: school.colors[1],
             schoolLogo: schoolLogo,
             bandLogo: schoolLogo,
-            useSchoolLogo: true
+            useSchoolLogo: true,
+            bandName: effectiveBandName,
+            directorName: school.directorName || 'Dr. Director',
+            schoolLocation: location || school.location || 'Campus',
+            schoolStyle: school.style
         };
 
         onComplete(initialState, identity);
@@ -178,6 +197,7 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                     <div className="flex-grow relative overflow-hidden">
                         <AvatarEditor 
                             director={mockDirector} 
+                            isStudent={true}
                             onBack={() => setStep('PATH')}
                             onSave={handleAvatarSave}
                         />
@@ -186,112 +206,150 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
             )}
 
             {step === 'SCHOOL' && (
-                <div className="flex-grow p-8 overflow-y-auto">
-                    <h1 className="text-4xl text-center text-white mb-8">SELECT YOUR {careerPath === 'HS' ? 'HIGH SCHOOL' : 'COLLEGE'}</h1>
+                <div className="flex-grow p-6 sm:p-8 overflow-y-auto custom-scrollbar">
+                    <h1 className="text-3xl sm:text-4xl text-center font-black text-yellow-400 mb-2 tracking-wider">
+                        SELECT YOUR {careerPath === 'HS' ? 'HIGH SCHOOL' : 'COLLEGE'}
+                    </h1>
+                    <p className="text-center text-gray-400 text-xs sm:text-sm mb-6 max-w-xl mx-auto">
+                        Choose your band program. You will march as an auditioned student member under the leadership of the school's Band Director!
+                    </p>
                     
-                    <div className="max-w-2xl mx-auto mb-8 bg-black p-4 border border-gray-600">
-                        <label className="block text-gray-400 text-sm mb-1">CUSTOM MASCOT (Optional)</label>
-                        <input 
-                            value={customMascot}
-                            onChange={(e) => setCustomMascot(e.target.value)}
-                            className="w-full bg-gray-800 p-2 text-white border border-gray-600 mb-4"
-                            placeholder="e.g. Fighting Pickles"
-                        />
-                         <label className="block text-gray-400 text-sm mb-1">BAND NAME (Optional)</label>
-                        <input 
-                            value={bandName}
-                            onChange={(e) => setBandName(e.target.value)}
-                            className="w-full bg-gray-800 p-2 text-white border border-gray-600 mb-4"
-                            placeholder="e.g. The Sonic Boom"
-                        />
-                        <label className="block text-gray-400 text-sm mb-1">LOCATION (Optional)</label>
-                        <input 
-                            value={location}
-                            onChange={(e) => setLocation(e.target.value)}
-                            className="w-full bg-gray-800 p-2 text-white border border-gray-600"
-                            placeholder="e.g. Atlanta, GA"
-                        />
+                    {/* Search & Custom Override Bar */}
+                    <div className="max-w-4xl mx-auto mb-6 bg-black/90 p-4 border-2 border-gray-700 rounded-lg shadow-xl">
+                        <div className="mb-4">
+                            <label className="block text-yellow-400 text-xs font-bold uppercase mb-1">🔍 SEARCH SCHOOLS OR BANDS</label>
+                            <input 
+                                value={schoolSearch}
+                                onChange={(e) => setSchoolSearch(e.target.value)}
+                                className="w-full bg-gray-900 px-3 py-2 text-white border border-gray-600 rounded text-sm placeholder-gray-500 focus:border-yellow-400 focus:outline-none"
+                                placeholder="Search e.g. Southern, FAMU, Jackson, Human Jukebox, Marching 100..."
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-gray-800 text-xs">
+                            <div>
+                                <label className="block text-gray-400 text-[10px] uppercase font-bold mb-1">CUSTOM MASCOT (OPTIONAL)</label>
+                                <input 
+                                    value={customMascot}
+                                    onChange={(e) => setCustomMascot(e.target.value)}
+                                    className="w-full bg-gray-900 p-1.5 text-white border border-gray-700 rounded text-xs"
+                                    placeholder="Overrides school default"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-gray-400 text-[10px] uppercase font-bold mb-1">CUSTOM BAND NAME (OPTIONAL)</label>
+                                <input 
+                                    value={bandName}
+                                    onChange={(e) => setBandName(e.target.value)}
+                                    className="w-full bg-gray-900 p-1.5 text-white border border-gray-700 rounded text-xs"
+                                    placeholder="Overrides school band name"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-gray-400 text-[10px] uppercase font-bold mb-1">LOCATION (OPTIONAL)</label>
+                                <input 
+                                    value={location}
+                                    onChange={(e) => setLocation(e.target.value)}
+                                    className="w-full bg-gray-900 p-1.5 text-white border border-gray-700 rounded text-xs"
+                                    placeholder="e.g. Baton Rouge, LA"
+                                />
+                            </div>
+                        </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-                        {SCHOOLS_DATA.filter(s => careerPath === 'HS' ? s.type === 'High School' : s.type === 'College').map(school => (
-                            <div key={school.id} className="bg-slate-800 border-4 hover:border-white p-6 flex flex-col gap-4 shadow-lg transition-all group">
-                                <div className="h-32 w-full mb-2 relative overflow-hidden" style={{ backgroundColor: school.colors[0] }}>
-                                    <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
-                                    <div className="absolute bottom-0 right-0 p-4">
-                                        <div className="w-16 h-16 rounded-full border-4 border-white shadow-lg" style={{ backgroundColor: school.colors[1] }}></div>
+                    {/* School Cards Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
+                        {SCHOOLS_DATA
+                            .filter(s => careerPath === 'HS' ? s.type === 'High School' : s.type === 'College')
+                            .filter(s => {
+                                if (!schoolSearch.trim()) return true;
+                                const q = schoolSearch.toLowerCase();
+                                return s.name.toLowerCase().includes(q) ||
+                                       (s.bandName && s.bandName.toLowerCase().includes(q)) ||
+                                       (s.directorName && s.directorName.toLowerCase().includes(q)) ||
+                                       (s.mascot && s.mascot.toLowerCase().includes(q)) ||
+                                       (s.location && s.location.toLowerCase().includes(q));
+                            })
+                            .map(school => (
+                            <div key={school.id} className="bg-slate-800/90 border-2 border-gray-700 hover:border-yellow-400 rounded-lg overflow-hidden flex flex-col shadow-xl transition-all duration-200 hover:-translate-y-1 group">
+                                {/* School Colors Header Banner */}
+                                <div className="h-24 w-full relative overflow-hidden flex items-end p-3" style={{ backgroundColor: school.colors[0] }}>
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
+                                    <div className="absolute top-2 right-2 flex gap-1.5 items-center">
+                                        <div className="w-5 h-5 rounded-full border border-white shadow" style={{ backgroundColor: school.colors[0] }} title="Primary Color"></div>
+                                        <div className="w-5 h-5 rounded-full border border-white shadow" style={{ backgroundColor: school.colors[1] }} title="Secondary Color"></div>
+                                    </div>
+                                    <div className="relative z-10 w-full">
+                                        <div className="text-[10px] font-black uppercase tracking-wider text-yellow-300 drop-shadow">
+                                            {school.location || (school.type === 'College' ? 'University Campus' : 'District')}
+                                        </div>
+                                        <h2 className="text-xl font-black text-white leading-tight drop-shadow truncate">{school.name}</h2>
                                     </div>
                                 </div>
-                                <div>
-                                    <h2 className="text-2xl font-bold">{school.name}</h2>
-                                    <div className="flex gap-2 mb-2">
-                                        {[...Array(school.prestige)].map((_, i) => <span key={i} className="text-yellow-400">★</span>)}
+
+                                <div className="p-4 flex-grow flex flex-col justify-between gap-3">
+                                    {/* Band & Director Highlights */}
+                                    <div>
+                                        <div className="bg-black/60 px-2.5 py-1.5 rounded border border-yellow-500/30 mb-2">
+                                            <div className="text-[10px] font-bold text-gray-400 uppercase">Marching Band:</div>
+                                            <div className="text-sm font-black text-yellow-400 truncate">
+                                                {school.bandName || `${school.name} Band`}
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-2 text-xs mb-2">
+                                            <div className="bg-gray-900/60 p-1.5 rounded">
+                                                <span className="text-[9px] text-gray-500 block uppercase">Director</span>
+                                                <span className="font-bold text-gray-200 truncate block">{school.directorName || 'Dr. Director'}</span>
+                                            </div>
+                                            <div className="bg-gray-900/60 p-1.5 rounded">
+                                                <span className="text-[9px] text-gray-500 block uppercase">Mascot</span>
+                                                <span className="font-bold text-gray-200 truncate block">{school.mascot || 'Tigers'}</span>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <span className="text-[10px] text-gray-400 uppercase font-bold">Prestige:</span>
+                                            <div className="flex gap-0.5 text-yellow-400 text-xs">
+                                                {[...Array(school.prestige)].map((_, i) => <span key={i}>★</span>)}
+                                            </div>
+                                            <span className="text-[9px] text-gray-500 ml-auto uppercase font-mono font-bold bg-gray-900 px-1.5 py-0.5 rounded">
+                                                {school.style}
+                                            </span>
+                                        </div>
+
+                                        <p className="text-xs text-gray-300 line-clamp-3 leading-relaxed">{school.description}</p>
                                     </div>
-                                    <p className="text-sm text-gray-300 h-16">{school.description}</p>
-                                </div>
-                                <div className="mt-auto">
-                                    <div className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Band Style: <span className="text-white font-bold">{school.style}</span></div>
-                                    <Button onClick={() => handleSchoolSelect(school.id)} className="w-full" variant="success">SELECT SCHOOL</Button>
+
+                                    {/* Enroll Action */}
+                                    <div className="pt-2 border-t border-gray-700/60">
+                                        <Button 
+                                            onClick={() => handleSchoolSelect(school.id)} 
+                                            className="w-full text-xs font-black py-2.5 bg-yellow-500 hover:bg-yellow-400 text-black border-2 border-yellow-300 shadow-[2px_2px_0_0_#000] cursor-pointer"
+                                        >
+                                            AUDITION & ENROLL &rarr;
+                                        </Button>
+                                    </div>
                                 </div>
                             </div>
                         ))}
                     </div>
-                    <div className="mt-8 text-center">
-                        <Button onClick={() => setStep('CHARACTER')} variant="secondary">BACK</Button>
-                    </div>
-                </div>
-            )}
 
-            {step === 'SOCIAL' && (
-                <div className="flex-grow p-8 flex flex-col items-center justify-center">
-                    <h1 className="text-4xl text-center text-white mb-8">SELECT SOCIAL ORGANIZATION</h1>
-                    <p className="text-gray-400 mb-8 max-w-lg text-center">
-                        Joining a Fraternity or Sorority provides social buffs and networking, but requires time commitment.
-                    </p>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl">
-                        <div className="space-y-4">
-                            <h2 className="text-2xl font-bold text-center text-blue-400 border-b border-blue-500 pb-2">
-                                {gender === 'Female' ? 'SORORITIES' : 'FRATERNITIES'}
-                            </h2>
-                            <div className="space-y-2">
-                                {(gender === 'Female' ? GREEK_ORGS.SORORITIES : GREEK_ORGS.FRATERNITIES).map(org => (
-                                    <button 
-                                        key={org}
-                                        onClick={() => finalizeSetup(selectedSchoolId, org)}
-                                        className="w-full p-4 bg-slate-800 border-2 border-slate-600 hover:border-white hover:bg-slate-700 text-left transition-colors font-serif font-bold text-xl"
-                                    >
-                                        {org}
-                                    </button>
-                                ))}
-                            </div>
+                    {SCHOOLS_DATA.filter(s => careerPath === 'HS' ? s.type === 'High School' : s.type === 'College').filter(s => {
+                        if (!schoolSearch.trim()) return true;
+                        const q = schoolSearch.toLowerCase();
+                        return s.name.toLowerCase().includes(q) || (s.bandName && s.bandName.toLowerCase().includes(q));
+                    }).length === 0 && (
+                        <div className="text-center py-12 text-gray-400">
+                            <p className="text-lg">No schools matched "{schoolSearch}".</p>
+                            <button onClick={() => setSchoolSearch('')} className="mt-2 text-yellow-400 underline cursor-pointer text-sm">
+                                Clear search filter
+                            </button>
                         </div>
+                    )}
 
-                        <div className="space-y-4">
-                             <h2 className="text-2xl font-bold text-center text-purple-400 border-b border-purple-500 pb-2">
-                                BAND HONORARY
-                            </h2>
-                            <div className="space-y-2">
-                                {GREEK_ORGS.COED.map(org => (
-                                    <button 
-                                        key={org}
-                                        onClick={() => finalizeSetup(selectedSchoolId, org)}
-                                        className="w-full p-4 bg-slate-800 border-2 border-slate-600 hover:border-white hover:bg-slate-700 text-left transition-colors font-serif font-bold text-xl"
-                                    >
-                                        {org}
-                                    </button>
-                                ))}
-                                <button 
-                                    onClick={() => finalizeSetup(selectedSchoolId, '')}
-                                    className="w-full p-4 bg-gray-900 border-2 border-gray-700 hover:border-gray-500 text-left text-gray-400 mt-8"
-                                >
-                                    Skip Social Organization
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                     <div className="mt-8 text-center">
-                        <Button onClick={() => setStep('SCHOOL')} variant="secondary">BACK</Button>
+                    <div className="mt-8 text-center pb-8">
+                        <Button onClick={() => setStep('CHARACTER')} variant="secondary">BACK TO CHARACTER</Button>
                     </div>
                 </div>
             )}

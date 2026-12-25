@@ -27,7 +27,7 @@ export const AdvisorOffice: React.FC<AdvisorOfficeProps> = ({ careerState, onTak
         <div className="w-full h-full bg-[#fdf6e3] flex items-center justify-center p-8 font-mono text-black relative">
             <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/notebook.png')] opacity-50"></div>
             
-            <div className="z-10 w-full max-w-4xl bg-white border-4 border-[#8b4513] shadow-[10px_10px_0_rgba(0,0,0,0.2)] p-8 flex flex-col h-[600px]">
+            <div className="z-10 w-full max-w-4xl bg-white border-4 border-[#8b4513] shadow-[10px_10px_0_rgba(0,0,0,0.2)] p-8 flex flex-col h-full max-h-[640px]">
                 
                 {/* Header */}
                 <div className="flex justify-between items-center border-b-4 border-[#8b4513] pb-4 mb-4">
