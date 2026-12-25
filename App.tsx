@@ -89,83 +89,18 @@ const GameScaler: React.FC<{
     children: React.ReactNode, 
     gameState: GameState,
     activeTheme: UITheme,
+    showControls?: boolean,
     onSetDeviceMode?: (mode: 'PC' | 'MOBILE' | 'TABLET') => void,
     onSetUiScale?: (scale: number) => void
-}> = ({ children, gameState, activeTheme, onSetDeviceMode, onSetUiScale }) => {
-    const [scale, setScale] = useState(() => {
-        if (typeof window !== 'undefined' && window.innerWidth > 50 && window.innerHeight > 50) {
-            const initial = Math.min(window.innerWidth / 1280, window.innerHeight / 720) * 0.94;
-            return (Number.isFinite(initial) && initial > 0.05) ? initial : 1;
-        }
-        return 1;
-    });
+}> = ({ children, gameState, activeTheme, showControls = true, onSetDeviceMode, onSetUiScale }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const currentMode = (gameState.settings?.deviceMode || gameState.settings?.inputMode || 'PC') as 'PC' | 'MOBILE' | 'TABLET';
-    const uiScaleMultiplier = Math.max(0.65, Math.min(1.45, (gameState.settings?.uiScale || 100) / 100));
-
-    useEffect(() => {
-        const handleResize = () => {
-            const w = window.innerWidth || document.documentElement?.clientWidth || 1280;
-            const h = window.innerHeight || document.documentElement?.clientHeight || 720;
-            
-            if (w > 20 && h > 20) {
-                const scaleW = w / 1280;
-                const scaleH = h / 720;
-                const newScale = Math.min(scaleW, scaleH) * 0.94;
-                if (Number.isFinite(newScale) && newScale > 0.05) {
-                    setScale(newScale);
-                }
-            }
-        };
-
-        window.addEventListener('resize', handleResize);
-        handleResize();
-
-        // Extra checks for iframe layout stabilization
-        const raf = requestAnimationFrame(handleResize);
-        const t1 = setTimeout(handleResize, 60);
-        const t2 = setTimeout(handleResize, 250);
-
-        let ro: ResizeObserver | null = null;
-        if (typeof ResizeObserver !== 'undefined' && document.body) {
-            ro = new ResizeObserver(() => handleResize());
-            ro.observe(document.body);
-        }
-
-        return () => {
-            window.removeEventListener('resize', handleResize);
-            cancelAnimationFrame(raf);
-            clearTimeout(t1);
-            clearTimeout(t2);
-            if (ro) ro.disconnect();
-        };
-    }, []);
-
-    // Frame styling based on device mode
-    const getDeviceFrameClass = () => {
-        switch (currentMode) {
-            case 'MOBILE':
-                return 'rounded-[28px] border-4 border-[#18181b] shadow-[0_0_60px_rgba(0,0,0,0.95)] overflow-hidden';
-            case 'TABLET':
-                return 'rounded-[18px] border-4 border-[#222228] shadow-[0_0_60px_rgba(0,0,0,0.95)] overflow-hidden';
-            case 'PC':
-            default:
-                return 'rounded-none border-2 border-[#262626] shadow-[0_0_50px_rgba(0,0,0,0.85)] overflow-hidden';
-        }
-    };
-
-    const baseScale = (Number.isFinite(scale) && scale > 0.05) ? scale : 1;
-    const winW = typeof window !== 'undefined' ? (window.innerWidth || 1280) : 1280;
-    const winH = typeof window !== 'undefined' ? (window.innerHeight || 720) : 720;
-    const maxFitScale = Math.min(winW / 1280, winH / 720) * 0.98;
-    const rawEffective = Math.min(baseScale * uiScaleMultiplier, maxFitScale);
-    const effectiveScale = (Number.isFinite(rawEffective) && rawEffective > 0.05) ? rawEffective : 1;
-
+    const uiScalePercent = Math.max(70, Math.min(140, gameState.settings?.uiScale || 100));
     const themeCssVars = getThemeCssVars(activeTheme);
 
     return (
         <div
-            className={`w-full h-full min-h-screen flex items-center justify-center overflow-hidden bg-[#0a0a0c] relative themed-game-shell ${gameState.activeSkinId ? `skin-${gameState.activeSkinId}` : ''}`}
+            className={`w-screen h-[100dvh] overflow-hidden bg-[#0a0a0c] relative themed-game-shell ${gameState.activeSkinId ? `skin-${gameState.activeSkinId}` : ''}`}
             data-ui-theme={activeTheme.id}
             data-btn-shape={activeTheme.buttonShape}
             data-btn-style={activeTheme.buttonStyle}
@@ -175,77 +110,71 @@ const GameScaler: React.FC<{
         >
             <div 
                 ref={containerRef}
-                className={`${gameState.settings?.partyMode ? 'party-active' : ''} ${typeof gameState.activeCrazyFeature === 'string' ? gameState.activeCrazyFeature.toLowerCase().replace(/_/g, '-') : ''} ${getDeviceFrameClass()}`}
-                style={{ 
-                    width: '1280px', 
-                    height: '720px', 
-                    transform: `scale(${effectiveScale})`, 
-                    transformOrigin: 'center center',
-                    position: 'relative',
-                    transition: 'transform 0.15s ease-out',
-                    borderColor: activeTheme.colors.border
-                }}
+                className={`w-full h-full relative overflow-hidden ${gameState.settings?.partyMode ? 'party-active' : ''} ${typeof gameState.activeCrazyFeature === 'string' ? gameState.activeCrazyFeature.toLowerCase().replace(/_/g, '-') : ''}`}
+                style={
+                    uiScalePercent !== 100
+                        ? { zoom: `${uiScalePercent}%` } as React.CSSProperties
+                        : undefined
+                }
             >
-                {/* Simulated hardware elements for phone/tablet */}
-                {currentMode === 'MOBILE' && (
-                    <div className="absolute left-1 top-1/2 -translate-y-1/2 w-1 h-12 bg-black/80 rounded-full z-50 pointer-events-none border border-neutral-800"></div>
-                )}
-                {currentMode === 'TABLET' && (
-                    <div className="absolute top-1.5 left-1/2 -translate-x-1/2 w-2 h-2 bg-black rounded-full z-50 pointer-events-none border border-neutral-700"></div>
-                )}
                 {children}
             </div>
 
-            {/* Quick Device Switcher & UI Scale Pill in outer viewport */}
-            <div className="fixed bottom-2.5 right-3 z-[9999] bg-gray-900/90 hover:bg-gray-900 backdrop-blur-md border border-gray-700/80 px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-2xl text-[11px] select-none transition-all">
-                {onSetDeviceMode && (
-                    <>
-                        <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] mr-1 hidden sm:inline">Device:</span>
-                        {(['PC', 'MOBILE', 'TABLET'] as const).map(m => (
-                            <button
-                                key={m}
-                                type="button"
-                                onClick={() => onSetDeviceMode(m)}
-                                className={`px-2 py-0.5 rounded-full font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                                    currentMode === m 
-                                        ? 'bg-blue-600 text-white shadow-sm' 
-                                        : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
-                                }`}
-                                title={`Switch input & view to ${m} mode`}
-                            >
-                                <span>{m === 'PC' ? '🖥️' : m === 'MOBILE' ? '📱' : '📲'}</span>
-                                <span>{m}</span>
-                            </button>
-                        ))}
-                    </>
-                )}
+            {/* Quick Device Switcher & UI Scale Pill (hidden on loading/splash screens) */}
+            {showControls && (onSetDeviceMode || onSetUiScale) && (
+                <div
+                    className="fixed right-2.5 z-[9999] bg-gray-900/90 hover:bg-gray-900 backdrop-blur-md border border-gray-700/80 px-2 py-1 rounded-full flex items-center gap-1 shadow-2xl text-[10px] sm:text-[11px] select-none transition-all"
+                    style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+                >
+                    {onSetDeviceMode && (
+                        <>
+                            <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] mr-0.5 hidden sm:inline">Device:</span>
+                            {(['PC', 'MOBILE', 'TABLET'] as const).map(m => (
+                                <button
+                                    key={m}
+                                    type="button"
+                                    onClick={() => onSetDeviceMode(m)}
+                                    className={`px-1.5 sm:px-2 py-0.5 rounded-full font-bold transition-all flex items-center gap-0.5 cursor-pointer ${
+                                        currentMode === m 
+                                            ? 'bg-blue-600 text-white shadow-sm' 
+                                            : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
+                                    }`}
+                                    title={`Switch input mode to ${m}`}
+                                >
+                                    <span>{m === 'PC' ? '🖥️' : m === 'MOBILE' ? '📱' : '📲'}</span>
+                                    <span className="hidden xs:inline sm:inline">{m}</span>
+                                </button>
+                            ))}
+                        </>
+                    )}
 
-                {onSetUiScale && (
-                    <>
-                        <div className="h-3 w-px bg-gray-700 mx-1"></div>
-                        <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px]">UI:</span>
-                        <button
-                            type="button"
-                            onClick={() => onSetUiScale(Math.max(70, (gameState.settings?.uiScale || 100) - 10))}
-                            className="w-5 h-5 rounded flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-800 font-black cursor-pointer text-xs"
-                            title="Make UI Smaller (Zoom Out)"
-                        >
-                            -
-                        </button>
-                        <span className="text-blue-400 font-mono font-bold text-[10px] min-w-[32px] text-center">
-                            {gameState.settings?.uiScale || 100}%
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => onSetUiScale(Math.min(140, (gameState.settings?.uiScale || 100) + 10))}
-                            className="w-5 h-5 rounded flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-800 font-black cursor-pointer text-xs"
-                            title="Make UI Bigger (Zoom In)"
-                        >
-                            +
-                        </button>
-                    </>
-                )}
-            </div>
+                    {onSetUiScale && (
+                        <>
+                            <div className="h-3 w-px bg-gray-700 mx-0.5"></div>
+                            <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] hidden sm:inline">UI:</span>
+                            <button
+                                type="button"
+                                onClick={() => onSetUiScale(Math.max(70, uiScalePercent - 10))}
+                                className="w-5 h-5 rounded flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-800 font-black cursor-pointer text-xs"
+                                title="Make UI Smaller"
+                            >
+                                -
+                            </button>
+                            <span className="text-blue-400 font-mono font-bold text-[10px] min-w-[30px] text-center">
+                                {uiScalePercent}%
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => onSetUiScale(Math.min(140, uiScalePercent + 10))}
+                                className="w-5 h-5 rounded flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-800 font-black cursor-pointer text-xs"
+                                title="Make UI Bigger"
+                            >
+                                +
+                            </button>
+                        </>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
@@ -2585,6 +2514,7 @@ const App: React.FC = () => {
     <GameScaler 
         gameState={gameState}
         activeTheme={activeUiTheme}
+        showControls={bootStage === 'ready'}
         onSetDeviceMode={handleSetDeviceMode}
         onSetUiScale={(newScale) => setGameState(p => ({ ...p, settings: { ...p.settings, uiScale: newScale } }))}
     >
