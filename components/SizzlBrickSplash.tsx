@@ -190,7 +190,7 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
     const emberCtx = emberCanvas.getContext('2d');
     if (!fireCtx || !emberCtx) return;
 
-    const cellScale = 6;
+    const isMobileViewport = () => window.innerWidth < 768;
     let gridW = 1;
     let gridH = 1;
     let heat = new Uint8Array(1);
@@ -199,8 +199,9 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
     const resize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      gridW = Math.max(80, Math.ceil(w / cellScale));
-      gridH = Math.max(54, Math.ceil(h / cellScale));
+      const cellScale = w < 768 ? 10 : 6;
+      gridW = Math.max(40, Math.ceil(w / cellScale));
+      gridH = Math.max(48, Math.ceil(h / cellScale));
 
       fireCanvas.width = gridW;
       fireCanvas.height = gridH;
@@ -354,8 +355,10 @@ export const SizzlBrickSplash: React.FC<SizzlBrickSplashProps> = ({ onComplete }
         emberCtx.save();
         emberCtx.globalAlpha = Math.max(0, alpha);
         emberCtx.fillStyle = e.color;
-        emberCtx.shadowColor = e.color;
-        emberCtx.shadowBlur = e.spark ? 12 : 6;
+        if (!isMobileViewport()) {
+          emberCtx.shadowColor = e.color;
+          emberCtx.shadowBlur = e.spark ? 12 : 6;
+        }
         const s = Math.max(1, Math.round(e.size * (0.5 + alpha * 0.5)));
         emberCtx.fillRect(Math.round(e.x), Math.round(e.y), s, s);
         emberCtx.restore();

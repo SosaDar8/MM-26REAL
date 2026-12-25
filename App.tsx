@@ -100,7 +100,7 @@ const GameScaler: React.FC<{
 
     return (
         <div
-            className={`w-screen h-[100dvh] overflow-hidden bg-[#0a0a0c] relative themed-game-shell ${gameState.activeSkinId ? `skin-${gameState.activeSkinId}` : ''}`}
+            className={`fixed inset-0 w-full h-full overflow-hidden bg-[#0a0a0c] themed-game-shell ${gameState.activeSkinId ? `skin-${gameState.activeSkinId}` : ''}`}
             data-ui-theme={activeTheme.id}
             data-btn-shape={activeTheme.buttonShape}
             data-btn-style={activeTheme.buttonStyle}

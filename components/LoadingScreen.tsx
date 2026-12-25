@@ -39,7 +39,7 @@ const PREP_STAGES = [
   'READY TO MARCH!',
 ];
 
-const preloadImageWithTimeout = (src: string, timeoutMs = 4500): Promise<void> =>
+const preloadImageWithTimeout = (src: string, timeoutMs = 2500): Promise<void> =>
   new Promise((resolve) => {
     const img = new Image();
     let settled = false;
@@ -50,13 +50,7 @@ const preloadImageWithTimeout = (src: string, timeoutMs = 4500): Promise<void> =
       resolve();
     };
     const timer = window.setTimeout(done, timeoutMs);
-    img.onload = () => {
-      if (typeof img.decode === 'function') {
-        img.decode().then(done).catch(done);
-      } else {
-        done();
-      }
-    };
+    img.onload = done;
     img.onerror = done;
     img.src = src;
   });
@@ -95,32 +89,54 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
+  const finishNow = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setProgress(100);
+    setLoadedLabel(PREP_STAGES[PREP_STAGES.length - 1]);
+    setExiting(true);
+    window.setTimeout(() => {
+      onCompleteRef.current();
+    }, 220);
+  };
+
   useEffect(() => {
     let cancelled = false;
-    const startTime = performance.now();
-    const minDuration = mode === 'pregame' ? 2400 : 1400;
+    const startTime = Date.now();
+    const minDuration = mode === 'pregame' ? 2100 : 1200;
+    const hardMaxDuration = mode === 'pregame' ? 4200 : 2200;
 
     let completedUnits = 0;
     const totalUnits = mode === 'pregame' ? PRELOAD_ASSETS.length + 2 : 3;
     let targetRatio = 0;
     let displayProgress = 0;
 
+    const complete = () => {
+      if (cancelled || doneRef.current) return;
+      doneRef.current = true;
+      setProgress(100);
+      setLoadedLabel(PREP_STAGES[PREP_STAGES.length - 1]);
+      setExiting(true);
+      window.setTimeout(() => {
+        if (!cancelled) onCompleteRef.current();
+      }, 240);
+    };
+
     const markUnitDone = (label: string) => {
+      if (cancelled || doneRef.current) return;
       completedUnits++;
       targetRatio = Math.min(1, completedUnits / totalUnits);
-      if (!cancelled) {
-        setAssetSummary(label);
-      }
+      setAssetSummary(label);
     };
 
     const runTasks = async () => {
       if (mode === 'pregame') {
-        const fontPromise = waitFontsWithTimeout(2500).then(() =>
+        const fontPromise = waitFontsWithTimeout(1800).then(() =>
           markUnitDone('FONTS LOCKED IN')
         );
 
         const imagePromises = PRELOAD_ASSETS.map(({ label, src }) =>
-          preloadImageWithTimeout(src, 4500).then(() => {
+          preloadImageWithTimeout(src, 2200).then(() => {
             markUnitDone(`LOADED ${label}`);
           })
         );
@@ -130,16 +146,16 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
             const trackCount = Array.isArray(INITIAL_TRACKS) ? INITIAL_TRACKS.length : 0;
             markUnitDone(`${trackCount} CHARTS QUEUED`);
             resolve();
-          }, 260);
+          }, 220);
         });
 
         await Promise.all([fontPromise, ...imagePromises, chartPromise]);
       } else {
-        await new Promise<void>((r) => window.setTimeout(r, 250));
+        await new Promise<void>((r) => window.setTimeout(r, 220));
         markUnitDone('SETTING FORMATION...');
-        await new Promise<void>((r) => window.setTimeout(r, 320));
+        await new Promise<void>((r) => window.setTimeout(r, 280));
         markUnitDone('CUES LOCKED IN');
-        await new Promise<void>((r) => window.setTimeout(r, 250));
+        await new Promise<void>((r) => window.setTimeout(r, 220));
         markUnitDone('SHOWTIME!');
       }
     };
@@ -147,22 +163,23 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
     void runTasks();
 
     const tipTimer = window.setInterval(() => {
+      if (cancelled || doneRef.current) return;
       setTipIndex((prev) => (prev + 1) % Math.max(1, GAME_TIPS.length));
     }, 3200);
 
-    let rafId = 0;
-    const animate = () => {
+    // Lightweight 12 Hz progress ticker (never starves mobile Safari main thread)
+    const progressTimer = window.setInterval(() => {
       if (cancelled || doneRef.current) return;
-      const elapsed = performance.now() - startTime;
+      const elapsed = Date.now() - startTime;
       const timeRatio = Math.min(1, elapsed / minDuration);
 
-      const cappedTarget = Math.min(targetRatio, timeRatio) * 100;
-      const easedTarget =
+      const desired =
         targetRatio >= 1
-          ? Math.min(100, timeRatio * 100)
-          : Math.max(cappedTarget, Math.min(92, targetRatio * 100));
-      displayProgress += (easedTarget - displayProgress) * 0.14;
-      if (targetRatio >= 1 && timeRatio >= 1 && displayProgress > 99.1) {
+          ? Math.max(displayProgress, timeRatio * 100)
+          : Math.min(92, Math.max(Math.min(targetRatio, timeRatio) * 100, timeRatio * 88));
+
+      displayProgress += (desired - displayProgress) * 0.35;
+      if (targetRatio >= 1 && elapsed >= minDuration) {
         displayProgress = 100;
       }
 
@@ -176,23 +193,18 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       setLoadedLabel(rounded >= 100 ? PREP_STAGES[PREP_STAGES.length - 1] : PREP_STAGES[stageIdx]);
 
       if (rounded >= 100 && targetRatio >= 1 && elapsed >= minDuration) {
-        doneRef.current = true;
-        setExiting(true);
-        window.setTimeout(() => {
-          if (!cancelled) onCompleteRef.current();
-        }, 320);
-        return;
+        complete();
       }
+    }, 80);
 
-      rafId = window.requestAnimationFrame(animate);
-    };
-
-    rafId = window.requestAnimationFrame(animate);
+    // Hard failsafe so the loading screen can never hang on any device
+    const failsafeTimer = window.setTimeout(complete, hardMaxDuration);
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      window.clearInterval(progressTimer);
       window.clearInterval(tipTimer);
+      window.clearTimeout(failsafeTimer);
     };
   }, [mode]);
 
@@ -201,7 +213,11 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[1900] flex flex-col items-center justify-center overflow-hidden select-none bg-[#070506] text-white transition-opacity duration-300 ${
+      onClick={finishNow}
+      role="button"
+      tabIndex={0}
+      aria-label="Skip loading screen"
+      className={`fixed inset-0 z-[1900] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer bg-[#070506] text-white transition-opacity duration-300 ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
