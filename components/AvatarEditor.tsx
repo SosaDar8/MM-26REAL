@@ -5,6 +5,7 @@ import { Button } from './Button';
 import { COLORS, HAIR_STYLES_MALE, HAIR_STYLES_FEMALE, CLOTHING_OPTIONS, SHOP_ITEMS, FACE_OPTIONS } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
 import { PoseSelector } from './PoseSelector';
+import { getGreekOrgByTopId, getGreekTopId } from './GreekLifeMiniGame';
 
 interface AvatarEditorProps {
     director: Director;
@@ -202,9 +203,12 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
         else if (activeOutfit.hatId === 'hat_bowler') hatStyle = 'bowler';
         else if (activeOutfit.hatId === 'hat_pride') hatStyle = 'pride_hat';
 
+        const activeGreekTopOrg = getGreekOrgByTopId(activeOutfit.topId);
+
         let jacketStyle: any = 'tshirt';
         // Precise mapping for student and director tops
-        if (activeOutfit.topId === 'top_varsity') jacketStyle = 'varsity';
+        if (activeGreekTopOrg) jacketStyle = 'frat_jacket';
+        else if (activeOutfit.topId === 'top_varsity') jacketStyle = 'varsity';
         else if (activeOutfit.topId === 'top_hoodie' || activeOutfit.topId === 'top_campus_hoodie') jacketStyle = 'hoodie';
         else if (activeOutfit.topId === 'top_suit') jacketStyle = 'suit';
         else if (activeOutfit.topId === 'top_hbcu') jacketStyle = 'hbcu_heritage'; 
@@ -229,13 +233,13 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
 
         return {
             id: 'dir_preview',
-            name: 'Director Preview',
-            jacketColor: activeOutfit.topColor || '#fff',
+            name: activeGreekTopOrg ? activeGreekTopOrg.jacketName : 'Director Preview',
+            jacketColor: activeGreekTopOrg ? activeGreekTopOrg.colors.primary : (activeOutfit.topColor || '#fff'),
             pantsColor: activeOutfit.bottomColor || '#000',
             hatColor: activeOutfit.hatColor || activeOutfit.topColor || '#fff', 
-            plumeColor: activeOutfit.secondaryColor || activeOutfit.accentColor || 'transparent',
-            accentColor: activeOutfit.secondaryColor || activeOutfit.accentColor || '#fbbf24', 
-            tieColor: activeOutfit.secondaryColor || activeOutfit.accentColor || '#fbbf24',
+            plumeColor: activeGreekTopOrg ? activeGreekTopOrg.colors.secondary : (activeOutfit.secondaryColor || activeOutfit.accentColor || 'transparent'),
+            accentColor: activeGreekTopOrg ? activeGreekTopOrg.colors.secondary : (activeOutfit.secondaryColor || activeOutfit.accentColor || '#fbbf24'), 
+            tieColor: activeGreekTopOrg ? activeGreekTopOrg.colors.secondary : (activeOutfit.secondaryColor || activeOutfit.accentColor || '#fbbf24'),
             shoeColor: activeOutfit.shoeColor || '#111',
             hatStyle,
             jacketStyle,
@@ -243,7 +247,15 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
             topId: activeOutfit.topId,
             bottomId: activeOutfit.bottomId,
             hatId: activeOutfit.hatId,
-            logoPlacement: activeOutfit.logoPlacement
+            logoPlacement: activeGreekTopOrg ? {
+                enabled: true,
+                logoType: 'CUSTOM',
+                position: 'CHEST_CENTER',
+                size: 'MEDIUM',
+                applyTo: 'CASUAL',
+                customText: activeGreekTopOrg.greekLetters,
+                fontColor: activeGreekTopOrg.colors.secondary,
+            } : activeOutfit.logoPlacement
         } as Uniform;
     };
 
@@ -257,8 +269,15 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({ director, onSave, on
     const DIRECTOR_ALLOWED_BOTTOMS = ['bot_slacks', 'bot_jeans', 'bottom_pride_pants'];
     const DIRECTOR_ALLOWED_HATS = ['hat_fedora', 'hat_trilby', 'hat_bowler', 'hat_cap', 'hat_stetson', 'hat_pride'];
 
+    const unlockedGreekTopItems = outfits
+        .map(o => getGreekOrgByTopId(o.topId))
+        .filter((org): org is NonNullable<typeof org> => Boolean(org))
+        .filter((org, idx, arr) => arr.findIndex(x => x.id === org.id) === idx)
+        .map(org => ({ id: getGreekTopId(org.id), name: `${org.greekLetters} Line Jacket` }));
+
     const EXTENDED_CLOTHING = isStudentMode ? {
         TOPS: [
+            ...unlockedGreekTopItems,
             ...CLOTHING_OPTIONS.TOPS.filter(t => STUDENT_ALLOWED_TOPS.includes(t.id)),
             ...customAssets.filter(a => a.type === 'JACKET').map(a => ({ id: a.id, name: a.name }))
         ],

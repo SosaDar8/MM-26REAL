@@ -154,6 +154,13 @@ export const getGreekOrgByName = (name?: string): FraternityData | undefined => 
     return FRATERNITIES.find(f => f.name.toLowerCase() === name.toLowerCase());
 };
 
+export const getGreekTopId = (orgId: string): string => `top_greek_${orgId}`;
+
+export const getGreekOrgByTopId = (topId?: string): FraternityData | undefined => {
+    if (!topId || !topId.startsWith('top_greek_')) return undefined;
+    return getGreekOrgById(topId.slice('top_greek_'.length));
+};
+
 export const buildGreekLineJacket = (org: FraternityData): DirectorOutfit => ({
     id: `greek_jacket_${org.id}`,
     name: org.jacketName,
@@ -164,7 +171,7 @@ export const buildGreekLineJacket = (org: FraternityData): DirectorOutfit => ({
     hatColor: org.colors.primary,
     shoeColor: '#111827',
     style: 'casual',
-    topId: 'top_varsity',
+    topId: getGreekTopId(org.id),
     bottomId: 'bot_jeans',
     hatId: 'hat_cap',
     greekLetters: org.greekLetters,
@@ -189,6 +196,16 @@ export const ensureGreekJacketInOutfits = (
     const list = (existingOutfits && existingOutfits.length > 0 ? existingOutfits : baseDefaults).map(o => ({ ...o }));
     const existingIdx = list.findIndex(o => o.id === jacket.id);
     if (existingIdx >= 0) {
+        const existing = list[existingIdx];
+        if (existing.topId !== jacket.topId || existing.greekLetters !== org.greekLetters) {
+            list[existingIdx] = {
+                ...existing,
+                topId: jacket.topId,
+                greekLetters: org.greekLetters,
+                orgType: org.orgType,
+                logoPlacement: jacket.logoPlacement,
+            };
+        }
         return { outfits: list, jacket: list[existingIdx], added: false };
     }
     return { outfits: [jacket, ...list], jacket, added: true };
@@ -240,14 +257,18 @@ export const GreekLifeMiniGame: React.FC<GreekLifeMiniGameProps> = ({ careerStat
         const org = getGreekOrgById(careerState.pledgeOrg) || getGreekOrgByName(careerState.socialGroup);
         if (!org) return;
         const { outfits, jacket, added } = ensureGreekJacketInOutfits(careerState.outfits, org);
-        if (added) {
+        const expectedTopId = getGreekTopId(org.id);
+        const needsCasualUpgrade = careerState.casualOutfit?.id === jacket.id && careerState.casualOutfit.topId !== expectedTopId;
+        const needsListUpgrade = outfits.some((o, i) => o.id === jacket.id && careerState.outfits?.[i]?.topId !== expectedTopId);
+        if (added || needsListUpgrade || needsCasualUpgrade) {
             onUpdateCareer({
                 outfits,
                 pledgeOrg: org.id,
                 socialGroup: org.name,
+                ...(needsCasualUpgrade ? { casualOutfit: jacket } : {}),
             });
-            setWardrobeStatus('ADDED');
-        } else if (careerState.casualOutfit?.id === jacket.id) {
+            setWardrobeStatus(needsCasualUpgrade || careerState.casualOutfit?.id === jacket.id ? 'EQUIPPED' : 'ADDED');
+        } else if (careerState.casualOutfit?.id === jacket.id || careerState.casualOutfit?.topId === expectedTopId) {
             setWardrobeStatus('EQUIPPED');
         }
     }, [careerState.pledgeStage, careerState.pledgeOrg, careerState.socialGroup]);
@@ -270,7 +291,7 @@ export const GreekLifeMiniGame: React.FC<GreekLifeMiniGameProps> = ({ careerStat
         shoeColor: '#18181b',
         gloveColor: selectedFrat.colors.secondary,
         hatStyle: 'cap',
-        jacketStyle: 'varsity',
+        jacketStyle: 'frat_jacket',
         pantsStyle: 'regular',
         isDrumMajor: false,
         logoPlacement: {
@@ -429,7 +450,9 @@ export const GreekLifeMiniGame: React.FC<GreekLifeMiniGameProps> = ({ careerStat
         ? FRATERNITIES
         : FRATERNITIES.filter(f => f.orgType === orgFilter);
 
-    const isWearingJacket = careerState.casualOutfit?.id === `greek_jacket_${selectedFrat.id}`;
+    const isWearingJacket =
+        careerState.casualOutfit?.id === `greek_jacket_${selectedFrat.id}` ||
+        careerState.casualOutfit?.topId === getGreekTopId(selectedFrat.id);
 
     return (
         <div className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-1.5 sm:p-3 font-sans text-white select-none overflow-y-auto">
@@ -567,7 +590,7 @@ export const GreekLifeMiniGame: React.FC<GreekLifeMiniGameProps> = ({ careerStat
                                 <strong className="text-yellow-400">Pledge Task:</strong> Learn the 4 signature stroll moves and hit your beats during the Probate Showcase.
                             </div>
                             <div>
-                                <strong className="text-emerald-400">Crossing Rewards:</strong> Official <span className="text-white font-bold">{selectedFrat.jacketName}</span> added straight to your dorm wardrobe, official <span className="text-white font-bold">{selectedFrat.memberTitle}</span> status, and your choice of 3 custom line names!
+                                <strong className="text-emerald-400">Crossing Rewards:</strong> Official <span className="text-white font-bold">{selectedFrat.jacketName}</span> unlocked as a swappable Top in your dorm wardrobe, official <span className="text-white font-bold">{selectedFrat.memberTitle}</span> status, and your choice of 3 custom line names!
                             </div>
                         </div>
 

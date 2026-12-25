@@ -194,11 +194,13 @@ describe('INITIAL_TRACKS & musicSequencer', () => {
 });
 
 describe('Greek life jackets & line names', () => {
-  it('defines fraternities and sororities with 3 unique line names and builds idempotent wardrobe jackets', async () => {
+  it('defines fraternities and sororities with 3 unique line names and builds dedicated wardrobe top jackets', async () => {
     const {
       FRATERNITIES,
       buildGreekLineJacket,
       ensureGreekJacketInOutfits,
+      getGreekTopId,
+      getGreekOrgByTopId,
     } = await import('../components/GreekLifeMiniGame');
 
     const frats = FRATERNITIES.filter((o) => o.orgType === 'FRATERNITY');
@@ -212,8 +214,10 @@ describe('Greek life jackets & line names', () => {
       assert.ok(org.lineNameOptions.every((n) => n.trim().length > 0));
 
       const jacket = buildGreekLineJacket(org);
+      const expectedTopId = getGreekTopId(org.id);
       assert.equal(jacket.id, `greek_jacket_${org.id}`);
-      assert.equal(jacket.topId, 'top_varsity');
+      assert.equal(jacket.topId, expectedTopId);
+      assert.equal(getGreekOrgByTopId(jacket.topId)?.id, org.id);
       assert.equal(jacket.topColor, org.colors.primary);
       assert.equal(jacket.greekLetters, org.greekLetters);
       assert.equal(jacket.orgType, org.orgType);
@@ -225,6 +229,52 @@ describe('Greek life jackets & line names', () => {
       const second = ensureGreekJacketInOutfits(first.outfits, org);
       assert.equal(second.added, false);
       assert.equal(second.outfits.filter((o) => o.id === jacket.id).length, 1);
+
+      // Legacy saved jacket using top_varsity upgrades automatically to dedicated Greek topId
+      const legacy = [{ ...jacket, topId: 'top_varsity' }];
+      const upgraded = ensureGreekJacketInOutfits(legacy, org);
+      assert.equal(upgraded.added, false);
+      assert.equal(upgraded.jacket.topId, expectedTopId);
+    }
+  });
+});
+
+describe('Fictional career colleges', () => {
+  it('uses only fictional college names in SCHOOLS_DATA', async () => {
+    const { SCHOOLS_DATA } = await import('../constants');
+    const bannedRealColleges = [
+      'Southern University',
+      'Southern A&M',
+      'Florida A&M',
+      'Jackson State',
+      'Bethune-Cookman',
+      'North Carolina A&T',
+      'Grambling State',
+      'Tennessee State',
+      'Alabama State',
+      'Norfolk State',
+      'Prairie View A&M',
+      'Texas Southern',
+      'Howard University',
+      'Hampton University',
+      'Albany State',
+      'Miles College',
+      'Morehouse College',
+      'Alcorn State',
+      'Tuskegee University',
+      'South Carolina State',
+      'Clark Atlanta',
+      'Morgan State',
+    ];
+    const colleges = SCHOOLS_DATA.filter((s) => s.type === 'College');
+    assert.ok(colleges.length >= 20);
+    for (const college of colleges) {
+      for (const realName of bannedRealColleges) {
+        assert.ok(
+          !college.name.toLowerCase().includes(realName.toLowerCase()),
+          `College "${college.name}" should not contain real school name "${realName}"`
+        );
+      }
     }
   });
 });

@@ -222,7 +222,7 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                                 value={schoolSearch}
                                 onChange={(e) => setSchoolSearch(e.target.value)}
                                 className="w-full bg-gray-900 px-3 py-2 text-white border border-gray-600 rounded text-sm placeholder-gray-500 focus:border-yellow-400 focus:outline-none"
-                                placeholder="Search e.g. Southern, FAMU, Jackson, Human Jukebox, Marching 100..."
+                                placeholder="Search e.g. Bayou Crest, Suncoast, Magnolia, Brass Hurricane, Marching 120..."
                             />
                         </div>
 

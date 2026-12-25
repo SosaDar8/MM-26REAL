@@ -8,7 +8,7 @@ import { BandMemberVisual } from './BandMemberVisual';
 import { StandBattle } from './StandBattle';
 import { CampusMap } from './CampusMap';
 import { DateCutsceneModal } from './DateCutsceneModal';
-import { GreekLifeMiniGame, getGreekOrgById, getGreekOrgByName, ensureGreekJacketInOutfits } from './GreekLifeMiniGame';
+import { GreekLifeMiniGame, getGreekOrgById, getGreekOrgByName, getGreekTopId, getGreekOrgByTopId, ensureGreekJacketInOutfits } from './GreekLifeMiniGame';
 import { AcademicCutsceneModal } from './AcademicCutsceneModal';
 import { CAMPUS_JOBS, DATE_SCENARIOS, DateScenario, advanceCareerTime, INITIAL_TIME_STATE, getCampusLocationsForSchool } from '../services/campusMapData';
 import { SECTION_CULTURAL_SPOTLIGHTS, campusQuadArt, drumlineCloseupArt } from '../services/artAssets';
@@ -124,10 +124,15 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
         if (career.pledgeStage === 'CROSSED') {
             const greekOrg = getGreekOrgById(career.pledgeOrg) || getGreekOrgByName(career.socialGroup);
             if (greekOrg) {
-                const { outfits: withJacket, added } = ensureGreekJacketInOutfits(workingOutfits, greekOrg);
-                if (added) {
+                const { outfits: withJacket, jacket, added } = ensureGreekJacketInOutfits(workingOutfits, greekOrg);
+                const expectedTopId = getGreekTopId(greekOrg.id);
+                const listUpgraded = withJacket.some((o, i) => o.id === jacket.id && workingOutfits[i]?.topId !== expectedTopId);
+                if (added || listUpgraded) {
                     updates.outfits = withJacket;
                     workingOutfits = withJacket;
+                }
+                if (career.casualOutfit?.id === jacket.id && career.casualOutfit.topId !== expectedTopId) {
+                    updates.casualOutfit = jacket;
                 }
             }
         }
@@ -496,7 +501,34 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
 
     const handleUpdateActiveOutfitClothing = (field: 'topId' | 'bottomId' | 'hatId', value: string) => {
         const current = career.casualOutfit || DEFAULT_STUDENT_OUTFITS[0];
-        const updated = { ...current, [field]: value };
+        let updated: DirectorOutfit = { ...current, [field]: value };
+        if (field === 'topId') {
+            const greekOrg = getGreekOrgByTopId(value);
+            if (greekOrg) {
+                updated = {
+                    ...updated,
+                    greekLetters: greekOrg.greekLetters,
+                    orgType: greekOrg.orgType,
+                    logoPlacement: {
+                        enabled: true,
+                        logoType: 'CUSTOM',
+                        position: 'CHEST_CENTER',
+                        size: 'MEDIUM',
+                        applyTo: 'CASUAL',
+                        customText: greekOrg.greekLetters,
+                        fontColor: greekOrg.colors.secondary,
+                    },
+                };
+            } else {
+                const { greekLetters: _g, orgType: _o, ...rest } = updated;
+                updated = {
+                    ...rest,
+                    logoPlacement: updated.logoPlacement?.logoType === 'CUSTOM' && updated.logoPlacement.applyTo === 'CASUAL'
+                        ? undefined
+                        : updated.logoPlacement,
+                };
+            }
+        }
         const newOutfits = (career.outfits || DEFAULT_STUDENT_OUTFITS).map(o => o.id === current.id ? updated : o);
         updateCareerState({ casualOutfit: updated, outfits: newOutfits });
     };
@@ -598,6 +630,32 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
         const activeGreekOrg = career.pledgeStage === 'CROSSED'
             ? (getGreekOrgById(career.pledgeOrg) || getGreekOrgByName(career.socialGroup))
             : undefined;
+
+        const unlockedGreekTops: { id: string; name: string; greekLetters: string; primaryColor: string; secondaryColor: string }[] = [];
+        const seenGreekTopIds = new Set<string>();
+        const pushGreekOrg = (org?: ReturnType<typeof getGreekOrgById>) => {
+            if (!org) return;
+            const tid = getGreekTopId(org.id);
+            if (seenGreekTopIds.has(tid)) return;
+            seenGreekTopIds.add(tid);
+            unlockedGreekTops.push({
+                id: tid,
+                name: `${org.greekLetters} Line Jacket`,
+                greekLetters: org.greekLetters,
+                primaryColor: org.colors.primary,
+                secondaryColor: org.colors.secondary,
+            });
+        };
+        pushGreekOrg(activeGreekOrg);
+        for (const o of (career.outfits || [])) {
+            const fromTop = getGreekOrgByTopId(o.topId);
+            if (fromTop) pushGreekOrg(fromTop);
+            else if (o.id.startsWith('greek_jacket_')) {
+                pushGreekOrg(getGreekOrgById(o.id.slice('greek_jacket_'.length)));
+            }
+        }
+
+        const activeGreekTopOrg = getGreekOrgByTopId(activeFit.topId);
 
         return (
             <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 h-full overflow-y-auto lg:overflow-hidden pb-20 lg:pb-0">
@@ -813,29 +871,29 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                                     instrument={career.instrument}
                                     uniform={{
                                         id: 'u_student_dorm',
-                                        name: activeFit.name || 'Casual Student Fit',
-                                        jacketColor: activeFit.topColor || '#3b82f6',
+                                        name: activeGreekTopOrg ? activeGreekTopOrg.jacketName : (activeFit.name || 'Casual Student Fit'),
+                                        jacketColor: activeGreekTopOrg ? activeGreekTopOrg.colors.primary : (activeFit.topColor || '#3b82f6'),
                                         pantsColor: activeFit.bottomColor || '#1e293b',
                                         hatColor: activeFit.hatColor || activeFit.topColor || '#3b82f6',
-                                        plumeColor: activeFit.secondaryColor || activeFit.accentColor || '#fbbf24',
-                                        accentColor: activeFit.secondaryColor || activeFit.accentColor || '#fbbf24',
-                                        tieColor: activeFit.secondaryColor || activeFit.accentColor || '#fbbf24',
+                                        plumeColor: activeGreekTopOrg ? activeGreekTopOrg.colors.secondary : (activeFit.secondaryColor || activeFit.accentColor || '#fbbf24'),
+                                        accentColor: activeGreekTopOrg ? activeGreekTopOrg.colors.secondary : (activeFit.secondaryColor || activeFit.accentColor || '#fbbf24'),
+                                        tieColor: activeGreekTopOrg ? activeGreekTopOrg.colors.secondary : (activeFit.secondaryColor || activeFit.accentColor || '#fbbf24'),
                                         shoeColor: activeFit.shoeColor || '#111',
                                         hatStyle: activeFit.hatId === 'hat_snapback' || activeFit.hatId === 'hat_cap' ? 'cap' : (activeFit.hatId === 'hat_beanie' ? 'beret' : (activeFit.hatId === 'hat_bucket' ? 'bucket' : (activeFit.hatId === 'hat_shako' ? 'shako' : (activeFit.hatId === 'hat_pride' ? 'pride_hat' : 'none')))),
-                                        jacketStyle: (activeFit.topId === 'top_hoodie' || activeFit.topId === 'top_campus_hoodie') ? 'hoodie' : (activeFit.topId === 'top_section_windbreaker' ? 'windbreaker' : (activeFit.topId === 'top_rehearsal_tank' ? 'tank_top' : (activeFit.topId === 'top_varsity' ? 'varsity' : (activeFit.topId === 'top_pride_shirt' ? 'pride_shirt' : 'tshirt')))),
+                                        jacketStyle: activeGreekTopOrg ? 'frat_jacket' : ((activeFit.topId === 'top_hoodie' || activeFit.topId === 'top_campus_hoodie') ? 'hoodie' : (activeFit.topId === 'top_section_windbreaker' ? 'windbreaker' : (activeFit.topId === 'top_rehearsal_tank' ? 'tank_top' : (activeFit.topId === 'top_varsity' ? 'varsity' : (activeFit.topId === 'top_pride_shirt' ? 'pride_shirt' : 'tshirt'))))),
                                         pantsStyle: (activeFit.bottomId === 'bot_shorts' || activeFit.bottomId === 'bot_rehearsal_shorts') ? 'shorts' : ((activeFit.bottomId === 'bot_student_joggers' || activeFit.bottomId === 'bot_track_pants') ? 'sweatpants' : (activeFit.bottomId === 'bot_jeans' ? 'jeans' : 'regular')),
                                         topId: activeFit.topId,
                                         bottomId: activeFit.bottomId,
                                         hatId: activeFit.hatId,
-                                        logoPlacement: activeFit.logoPlacement || (activeFit.greekLetters ? {
+                                        logoPlacement: activeGreekTopOrg ? {
                                             enabled: true,
                                             logoType: 'CUSTOM',
                                             position: 'CHEST_CENTER',
                                             size: 'MEDIUM',
                                             applyTo: 'CASUAL',
-                                            customText: activeFit.greekLetters,
-                                            fontColor: activeFit.secondaryColor || activeFit.accentColor || '#ffffff',
-                                        } : undefined)
+                                            customText: activeGreekTopOrg.greekLetters,
+                                            fontColor: activeGreekTopOrg.colors.secondary,
+                                        } : activeFit.logoPlacement
                                     }}
                                 />
                             </div>
@@ -873,13 +931,13 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                                 <span className="text-[9px] sm:text-[10px] text-gray-400 hidden sm:inline">Equip jackets, shirts &amp; caps</span>
                             </div>
 
-                            {/* Preset Student Fits (includes unlocked Greek line jackets!) */}
+                            {/* Preset Student Fits */}
                             <div>
-                                <label className="text-[10px] font-bold text-gray-400 block mb-1 uppercase">OUTFITS &amp; GREEK LINE JACKETS</label>
+                                <label className="text-[10px] font-bold text-gray-400 block mb-1 uppercase">SAVED OUTFITS</label>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                                     {(career.outfits || DEFAULT_STUDENT_OUTFITS).map((outfit) => {
                                         const isActive = activeFit.id === outfit.id;
-                                        const isGreek = Boolean(outfit.greekLetters || outfit.id.startsWith('greek_jacket_'));
+                                        const isGreek = Boolean(outfit.greekLetters || outfit.id.startsWith('greek_jacket_') || outfit.topId?.startsWith('top_greek_'));
                                         return (
                                             <button
                                                 key={outfit.id}
@@ -911,10 +969,28 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                                 </div>
                             </div>
 
-                            {/* Tops Selector */}
+                            {/* Tops Selector (includes unlocked Frat/Sorority Line Jacket tops!) */}
                             <div>
-                                <label className="text-[10px] font-bold text-gray-400 block mb-1 uppercase">STUDENT TOPS & JERSEYS</label>
-                                <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                                <label className="text-[10px] font-bold text-gray-400 block mb-1 uppercase">STUDENT TOPS, JACKETS &amp; JERSEYS</label>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">
+                                    {unlockedGreekTops.map(gt => {
+                                        const isSelected = activeFit.topId === gt.id;
+                                        return (
+                                            <button
+                                                key={gt.id}
+                                                onClick={() => handleUpdateActiveOutfitClothing('topId', gt.id)}
+                                                className={`p-1.5 rounded text-[11px] font-black border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                                                    isSelected
+                                                        ? 'bg-yellow-500 text-black border-white shadow-md'
+                                                        : 'text-white border-yellow-400/80 hover:brightness-110'
+                                                }`}
+                                                style={!isSelected ? { backgroundColor: gt.primaryColor } : undefined}
+                                            >
+                                                <span>🧥</span>
+                                                <span className="truncate">{gt.name}</span>
+                                            </button>
+                                        );
+                                    })}
                                     {studentTops.map(t => (
                                         <button
                                             key={t.id}

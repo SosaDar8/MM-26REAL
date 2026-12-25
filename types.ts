@@ -247,7 +247,7 @@ export interface Uniform {
     shoeColor?: string;
     gloveColor?: string;
     hatStyle: 'shako' | 'stetson' | 'beret' | 'cap' | 'none' | 'tall_shako' | 'bearskin' | 'bowler' | 'fedora' | 'trilby' | 'pride_hat' | 'bucket'; 
-    jacketStyle: 'classic' | 'sash' | 'vest' | 'military' | 'tracksuit' | 'tshirt' | 'suit' | 'polo' | 'hoodie' | 'varsity' | 'hbcu_heritage' | 'windbreaker' | 'bodysuit' | 'bodysuit_no_sleeves' | 'dress' | 'tunic' | 'unitard' | 'tuxedo' | 'blazer' | 'sweater' | 'tank_top' | 'crop_top' | 'pride_shirt';
+    jacketStyle: 'classic' | 'sash' | 'vest' | 'military' | 'tracksuit' | 'tshirt' | 'suit' | 'polo' | 'hoodie' | 'varsity' | 'frat_jacket' | 'hbcu_heritage' | 'windbreaker' | 'bodysuit' | 'bodysuit_no_sleeves' | 'dress' | 'tunic' | 'unitard' | 'tuxedo' | 'blazer' | 'sweater' | 'tank_top' | 'crop_top' | 'pride_shirt';
     pantsStyle: 'regular' | 'shorts' | 'slacks' | 'bibbers' | 'leggings' | 'leggings_transparent' | 'sweatpants' | 'jeans' | 'skirt' | 'kilt' | 'pride_pants';
     styleId?: number; 
     logoPlacement?: LogoPlacement; 

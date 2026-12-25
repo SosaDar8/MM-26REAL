@@ -27,49 +27,49 @@ const FEATURED_COMMUNITY_BANDS = [
     },
     {
         id: 'comm_band_2',
-        bandName: 'Human Jukebox Legacy',
+        bandName: 'Brass Hurricane Legacy',
         directorName: 'Maestro Beats',
         reputation: 9500,
         fans: 132000,
         style: 'SHOW',
         bandData: JSON.stringify({
-            identity: { schoolName: 'Southern Heritage', primaryColor: '#eab308', secondaryColor: '#000000' },
+            identity: { schoolName: 'Bayou Crest University', primaryColor: '#eab308', secondaryColor: '#000000' },
             members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
         })
     },
     {
         id: 'comm_band_3',
-        bandName: 'Marching 100 Alumni',
+        bandName: 'Marching 120 Alumni',
         directorName: 'Dr. Highstep',
         reputation: 9200,
         fans: 118000,
         style: 'SHOW',
         bandData: JSON.stringify({
-            identity: { schoolName: 'Florida A&M Alumni', primaryColor: '#f97316', secondaryColor: '#22c55e' },
+            identity: { schoolName: 'Suncoast A&M Alumni', primaryColor: '#f97316', secondaryColor: '#22c55e' },
             members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
         })
     },
     {
         id: 'comm_band_4',
-        bandName: 'Aristocrat Sound Machine',
+        bandName: 'Crown Jewel Sound Machine',
         directorName: 'Prof. Cadence',
         reputation: 8900,
         fans: 95000,
         style: 'MILITARY',
         bandData: JSON.stringify({
-            identity: { schoolName: 'Tennessee State Sound', primaryColor: '#3b82f6', secondaryColor: '#ffffff' },
+            identity: { schoolName: 'Cumberland State Sound', primaryColor: '#3b82f6', secondaryColor: '#ffffff' },
             members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
         })
     },
     {
         id: 'comm_band_5',
-        bandName: 'Spartan Thunder Corps',
+        bandName: 'Emerald Legion Corps',
         directorName: 'Chief Rhythm',
         reputation: 8700,
         fans: 88000,
         style: 'SHOW',
         bandData: JSON.stringify({
-            identity: { schoolName: 'Norfolk Spartan Legion', primaryColor: '#15803d', secondaryColor: '#f59e0b' },
+            identity: { schoolName: 'Tidewater State Legion', primaryColor: '#15803d', secondaryColor: '#f59e0b' },
             members: Array(10).fill(null).map(() => ({ appearance: getRandomAppearance() }))
         })
     }

@@ -900,6 +900,43 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                 )}
                             </div>
                         )}
+                        {jacketStyle === 'frat_jacket' && (
+                            <div className="absolute inset-0 flex flex-col items-center overflow-hidden">
+                                {/* Satin highlight sheen */}
+                                <div
+                                    className="absolute inset-0 opacity-25 pointer-events-none"
+                                    style={{ background: 'linear-gradient(115deg, transparent 20%, rgba(255,255,255,0.6) 40%, transparent 55%)' }}
+                                />
+                                {/* Striped ribbed stand collar */}
+                                <div className="absolute top-0 inset-x-0 h-2 border-b border-black/40 flex flex-col justify-between" style={{ backgroundColor: secondaryColor }}>
+                                    <div className="w-full h-[1px] opacity-60" style={{ backgroundColor: jacketColor }} />
+                                </div>
+                                {/* Center snap-button jacket placket */}
+                                <div className="h-full w-3.5 bg-black/20 border-x border-white/25 flex flex-col items-center justify-center gap-2 pt-2 pb-2">
+                                    <div className="w-1.5 h-1.5 rounded-full border border-black/40 shadow-sm" style={{ backgroundColor: secondaryColor }} />
+                                    <div className="w-1.5 h-1.5 rounded-full border border-black/40 shadow-sm" style={{ backgroundColor: secondaryColor }} />
+                                    <div className="w-1.5 h-1.5 rounded-full border border-black/40 shadow-sm" style={{ backgroundColor: secondaryColor }} />
+                                </div>
+                                {/* Left chest Greek crest patch */}
+                                <div
+                                    className="absolute top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-sm border text-[7.5px] font-black tracking-wider leading-none whitespace-nowrap shadow-md"
+                                    style={{
+                                        color: uniform.logoPlacement?.fontColor || secondaryColor,
+                                        backgroundColor: 'rgba(0,0,0,0.62)',
+                                        borderColor: secondaryColor,
+                                    }}
+                                >
+                                    {uniform.logoPlacement?.customText || 'ΑΩΝ'}
+                                </div>
+                                {/* Diagonal welt pocket trim */}
+                                <div className="absolute bottom-3 left-1 w-2 h-[2px] -rotate-45 opacity-80" style={{ backgroundColor: secondaryColor }} />
+                                <div className="absolute bottom-3 right-1 w-2 h-[2px] rotate-45 opacity-80" style={{ backgroundColor: secondaryColor }} />
+                                {/* Striped ribbed bottom jacket hem */}
+                                <div className="absolute bottom-0 inset-x-0 h-2 border-t border-black/40 flex items-center" style={{ backgroundColor: secondaryColor }}>
+                                    <div className="w-full h-[2px]" style={{ backgroundColor: jacketColor }} />
+                                </div>
+                            </div>
+                        )}
                         {jacketStyle === 'hbcu_heritage' && (
                             <div className="absolute inset-0">
                                 <div 
@@ -1980,9 +2017,10 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                         ? '-rotate-[58deg] -translate-y-2'
                                         : effectiveIsPlaying ? 'animate-arm-drum-left' : '-rotate-[38deg]'
                             }`}
-                            style={{ width: `${sideArmBackWidth}px`, height: `${sideArmBackHeight}px`, backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) }}
+                            style={{ width: `${sideArmBackWidth}px`, height: `${sideArmBackHeight}px`, backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : ((jacketStyle === 'varsity' || jacketStyle === 'frat_jacket') ? secondaryColor : jacketColor) }}
                         >
-                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-3.5 border-t border-black/30" style={{ backgroundColor: gloveColor }}></div>}
+                            {jacketStyle === 'frat_jacket' && <div className="w-full h-1 mt-1" style={{ backgroundColor: jacketColor }}></div>}
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-3.5 border-t border-black/30" style={{ backgroundColor: jacketStyle === 'frat_jacket' ? jacketColor : gloveColor }}></div>}
                         </div>
                         {/* Near/Front Side Arm Reaching Forward to Drum */}
                         <div
@@ -1993,10 +2031,11 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                         ? '-rotate-[28deg]'
                                         : effectiveIsPlaying ? 'animate-arm-drum-right' : '-rotate-[46deg]'
                             }`}
-                            style={{ width: `${sideArmFrontWidth}px`, height: `${sideArmFrontHeight}px`, backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) }}
+                            style={{ width: `${sideArmFrontWidth}px`, height: `${sideArmFrontHeight}px`, backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : ((jacketStyle === 'varsity' || jacketStyle === 'frat_jacket') ? secondaryColor : jacketColor) }}
                         >
                             {isShortSleeve && <div className="absolute top-0 w-full h-3.5 border-b border-black/10" style={{ backgroundColor: jacketColor }}></div>}
-                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 border-t border-black/30" style={{ backgroundColor: gloveColor }}></div>}
+                            {jacketStyle === 'frat_jacket' && <div className="w-full h-1 mt-1" style={{ backgroundColor: jacketColor }}></div>}
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 border-t border-black/30" style={{ backgroundColor: jacketStyle === 'frat_jacket' ? jacketColor : gloveColor }}></div>}
                             {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-3.5 border-t border-black/30" style={{ backgroundColor: secondaryColor }}></div>}
                         </div>
                     </div>
@@ -2013,7 +2052,7 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                             style={{ 
                                 width: `${armWidth}px`, 
                                 height: `${armHeight}px`,
-                                backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) 
+                                backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : ((jacketStyle === 'varsity' || jacketStyle === 'frat_jacket') ? secondaryColor : jacketColor) 
                             }}
                         >
                             {uniform.hasShoulderCords && (
@@ -2022,8 +2061,14 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                     <div className="absolute top-1 left-0 w-5 h-9 border-3 border-t-0 rounded-b-full" style={{ borderColor: uniform.shoulderCordColor || '#FFD700', transform: 'rotate(10deg)' }}></div>
                                 </div>
                             )}
+                            {jacketStyle === 'frat_jacket' && (
+                                <div className="absolute top-2 inset-x-0 flex flex-col gap-0.5 pointer-events-none">
+                                    <div className="w-full h-1" style={{ backgroundColor: jacketColor }}></div>
+                                    <div className="w-full h-0.5 opacity-80" style={{ backgroundColor: jacketColor }}></div>
+                                </div>
+                            )}
                             {isShortSleeve && <div className="absolute top-0 w-full h-4 bg-white border-b border-black/10" style={{backgroundColor: jacketColor}}></div>}
-                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: gloveColor}}></div>}
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: jacketStyle === 'frat_jacket' ? jacketColor : gloveColor}}></div>}
                             {jacketStyle === 'suit' && <div className="absolute bottom-0 w-full h-2 bg-white border-t border-black/30"></div>}
                             {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: secondaryColor}}></div>}
                             {jacketStyle === 'tracksuit' && <div className="absolute left-1 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}
@@ -2033,7 +2078,7 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                             style={{ 
                                 width: `${armWidth}px`, 
                                 height: `${armHeight}px`,
-                                backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : (jacketStyle === 'varsity' ? secondaryColor : jacketColor) 
+                                backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : ((jacketStyle === 'varsity' || jacketStyle === 'frat_jacket') ? secondaryColor : jacketColor) 
                             }}
                         >
                             {uniform.hasShoulderCords && (
@@ -2042,8 +2087,14 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                     <div className="absolute top-1 right-0 w-5 h-9 border-3 border-t-0 rounded-b-full" style={{ borderColor: uniform.shoulderCordColor || '#FFD700', transform: 'rotate(-10deg)' }}></div>
                                 </div>
                             )}
+                            {jacketStyle === 'frat_jacket' && (
+                                <div className="absolute top-2 inset-x-0 flex flex-col gap-0.5 pointer-events-none">
+                                    <div className="w-full h-1" style={{ backgroundColor: jacketColor }}></div>
+                                    <div className="w-full h-0.5 opacity-80" style={{ backgroundColor: jacketColor }}></div>
+                                </div>
+                            )}
                             {isShortSleeve && <div className="absolute top-0 w-full h-4 bg-white border-b border-black/10" style={{backgroundColor: jacketColor}}></div>}
-                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: gloveColor}}></div>}
+                            {!isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-0 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: jacketStyle === 'frat_jacket' ? jacketColor : gloveColor}}></div>}
                             {jacketStyle === 'suit' && <div className="absolute bottom-0 w-full h-2 bg-white border-t border-black/30"></div>}
                             {uniform.hasGauntlets && !isShortSleeve && !isNoSleeve && jacketStyle !== 'suit' && <div className="absolute bottom-4 w-full h-4 bg-white border-t border-black/30" style={{backgroundColor: secondaryColor}}></div>}
                             {jacketStyle === 'tracksuit' && <div className="absolute right-1 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}

@@ -593,7 +593,7 @@ const App: React.FC = () => {
   const [activeCelebration, setActiveCelebration] = useState<CelebrationPayload | null>(null);
   const [appToast, setAppToast] = useState<{ id: number; title: string; subtitle?: string; tone: 'info' | 'warn' | 'success' } | null>(null);
   const [difficulty, setDifficulty] = useState<'NORMAL' | 'HARD' | 'HACKER'>('NORMAL');
-  const [arcadeOpponent, setArcadeOpponent] = useState<string>('Southern Jaguar Force');
+  const [arcadeOpponent, setArcadeOpponent] = useState<string>('Bayou Crest Panthers');
   const [arcadeBattleType, setArcadeBattleType] = useState<'STAND_BATTLE' | 'DRUMLINE'>('STAND_BATTLE');
 
   const showToast = (title: string, subtitle?: string, tone: 'info' | 'warn' | 'success' = 'info') => {
@@ -1214,16 +1214,16 @@ const App: React.FC = () => {
   const handleStartGame = (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => {
       if (mode === 'QUICK_PLAY') {
           const rivals = [
-              'Southern Jaguar Force',
-              'Florida Rattler Strike',
-              'Jackson State Tiger Pride',
-              'NC A&T Blue Thunder',
-              'Grambling Tiger Sound',
-              'Bethune-Cookman Wildcats',
-              'Tennessee State Aristocrats',
-              'Norfolk State Spartans',
-              'Prairie View Marching Storm',
-              'Alabama State Bama Wave'
+              'Bayou Crest Brass Hurricane',
+              'Suncoast Viper Strike',
+              'Magnolia Delta Thunder',
+              'Piedmont Royal Sound',
+              'Red River Golden Sound',
+              'Coral Ridge Tideway',
+              'Cumberland Crown Jewel',
+              'Tidewater Emerald Legion',
+              'Brazos Lightning Storm',
+              'Blackbelt Golden Hornets'
           ];
           const randomRival = rivals[Math.floor(Math.random() * rivals.length)];
           setArcadeOpponent(randomRival);
@@ -1466,11 +1466,11 @@ const App: React.FC = () => {
       };
 
       // Clean rival tailored to this school
-      const rivalSchoolName = identity.schoolName.includes('Southern') 
-          ? 'Grambling State University' 
-          : (identity.schoolName.includes('FAMU') || identity.schoolName.includes('Florida A&M') 
-              ? 'Bethune-Cookman University' 
-              : (identity.schoolType === 'High School' ? 'Metro Arts Academy' : 'Southern University'));
+      const rivalSchoolName = identity.schoolName.includes('Bayou') 
+          ? 'Red River State University' 
+          : (identity.schoolName.includes('Suncoast') 
+              ? 'Coral Ridge University' 
+              : (identity.schoolType === 'High School' ? 'Metro Arts Academy' : 'Bayou Crest University'));
       const rivalData = generateOpponentIdentity(rivalSchoolName);
       
       setGameState(prev => ({ 

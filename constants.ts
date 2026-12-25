@@ -113,7 +113,7 @@ export const TRAIT_DESCRIPTIONS = {
   [DirectorTrait.DISCIPLINED]: "Strict adherence to tradition. Cleanest sound on the yard."
 };
 
-export const SCHOOL_PREFIXES = ["Southern", "North Carolina", "Florida", "Virginia", "Texas", "Alabama", "Tennessee", "Georgia", "Mississippi", "Louisiana", "Prairie", "Hampton"];
+export const SCHOOL_PREFIXES = ["Bayou", "Magnolia", "Cypress", "Crestview", "Pinecrest", "Redwood", "Suncoast", "Ironwood", "Silverton", "Oakridge", "Harborview", "Ridgeway"];
 export const SCHOOL_NOUNS = ["A&M", "State", "University", "Tech", "College", "Institute"];
 export const BAND_ADJECTIVES = ["Marching", "Fighting", "Golden", "Sonic", "Thunder", "Iron", "Royal", "Scarlet", "Blue", "Mighty", "Elite", "Legendary", "Funk", "Soul"];
 export const BAND_NOUNS = ["Storm", "Legion", "Force", "Sound", "Brigade", "Machine", "Wave", "Vanguard", "Regiment", "Brass", "Corps", "Empire", "Explosion", "Thunder"];
@@ -246,9 +246,9 @@ export const BASE_HS_SCHEDULE: ScheduleEvent[] = [
 export const BASE_COLLEGE_SCHEDULE: ScheduleEvent[] = [
     // --- FOOTBALL SEASON ---
     { id: 'col_fb_1', type: EventType.FOOTBALL_GAME, name: 'Labor Day Classic Kickoff', opponent: 'State U', date: 1, reward: 1200, completed: false, isHome: true, level: 'COLLEGE', seasonPhase: 'FOOTBALL' },
-    { id: 'col_fb_2', type: EventType.BATTLE, name: 'Stadium Battle of the Bands', opponent: 'Southern A&M', date: 4, reward: 2200, completed: false, level: 'COLLEGE', seasonPhase: 'FOOTBALL' },
+    { id: 'col_fb_2', type: EventType.BATTLE, name: 'Stadium Battle of the Bands', opponent: 'Bayou Crest', date: 4, reward: 2200, completed: false, level: 'COLLEGE', seasonPhase: 'FOOTBALL' },
     { id: 'col_fb_3', type: EventType.HOMECOMING, name: 'HOMECOMING MEGA BOWL', opponent: 'Tech State', date: 7, reward: 3500, completed: false, isHome: true, level: 'COLLEGE', seasonPhase: 'FOOTBALL' },
-    { id: 'col_fb_4', type: EventType.FOOTBALL_GAME, name: 'Bayou Classic Gridiron Clash', opponent: 'Grambling State', date: 10, reward: 3000, completed: false, isHome: false, level: 'COLLEGE', seasonPhase: 'FOOTBALL' },
+    { id: 'col_fb_4', type: EventType.FOOTBALL_GAME, name: 'River Classic Gridiron Clash', opponent: 'Red River State', date: 10, reward: 3000, completed: false, isHome: false, level: 'COLLEGE', seasonPhase: 'FOOTBALL' },
     { id: 'col_fb_5', type: EventType.BATTLE, name: 'NATIONAL CHAMPIONSHIP BATTLE', opponent: 'Grand Valley', date: 12, reward: 10000, completed: false, level: 'COLLEGE', seasonPhase: 'FOOTBALL' },
     
     // --- OFF-SEASON: BASKETBALL, CONCERT BAND, COMMUNITY EVENTS ---
@@ -258,7 +258,7 @@ export const BASE_COLLEGE_SCHEDULE: ScheduleEvent[] = [
     { id: 'col_off_4', type: EventType.BASKETBALL_GAME, name: 'Conference Tournament Quarterfinals', opponent: 'Tech State', date: 20, reward: 1800, completed: false, isHome: false, level: 'COLLEGE', seasonPhase: 'OFF_SEASON' },
     { id: 'col_off_5', type: EventType.COMMUNITY, name: 'Mayor’s Youth Arts Showcase & Exhibition', date: 22, reward: 1600, completed: false, level: 'COLLEGE', seasonPhase: 'OFF_SEASON' },
     { id: 'col_off_6', type: EventType.CONCERT, name: 'Spring Symphony Hall Masterworks Gala', date: 24, reward: 2800, completed: false, level: 'COLLEGE', seasonPhase: 'OFF_SEASON' },
-    { id: 'col_off_7', type: EventType.BASKETBALL_GAME, name: 'March Madness Conference Championship', opponent: 'Southern A&M', date: 26, reward: 3500, completed: false, isHome: true, level: 'COLLEGE', seasonPhase: 'OFF_SEASON' }
+    { id: 'col_off_7', type: EventType.BASKETBALL_GAME, name: 'March Madness Conference Championship', opponent: 'Bayou Crest', date: 26, reward: 3500, completed: false, isHome: true, level: 'COLLEGE', seasonPhase: 'OFF_SEASON' }
 ];
 
 export const generateRandomSchedule = (level: 'HS' | 'COLLEGE'): ScheduleEvent[] => {
@@ -736,292 +736,292 @@ export const INITIAL_TRACKS: MusicTrack[] = [
 
 // Data
 export const SCHOOLS_DATA: School[] = [
-    // COLLEGES & UNIVERSITIES (HBCU Classics & Powerhouses)
+    // COLLEGES & UNIVERSITIES (Fictional HBCU Classics & Powerhouses)
     { 
         id: 'col_southern', 
-        name: 'Southern University', 
-        bandName: 'Human Jukebox', 
-        directorName: 'Dr. Kedric Taylor', 
-        mascot: 'Jaguars', 
-        location: 'Baton Rouge, LA', 
+        name: 'Bayou Crest University', 
+        bandName: 'The Brass Hurricane', 
+        directorName: 'Dr. Malik Vance', 
+        mascot: 'Panthers', 
+        location: 'Cypress Bend, LA', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#2563eb', '#f59e0b'], 
-        description: "The legendary 'Human Jukebox' and Dancing Dolls. Renowned for thunderous brass power, precision drills, and iconic halftime showstoppers." 
+        description: "The legendary 'Brass Hurricane' and Velvet Dolls. Renowned for thunderous horn power, razor-sharp drills, and iconic halftime showstoppers." 
     },
     { 
         id: 'col_famu', 
-        name: 'Florida A&M University', 
-        bandName: 'The Marching 100', 
-        directorName: 'Dr. Shelby Chipman', 
-        mascot: 'Rattlers', 
-        location: 'Tallahassee, FL', 
+        name: 'Suncoast A&M University', 
+        bandName: 'The Marching 120', 
+        directorName: 'Dr. Denise Mercer', 
+        mascot: 'Vipers', 
+        location: 'Palmetto Bay, FL', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#ea580c', '#15803d'], 
-        description: "The world-famous 'Marching 100'. Pioneer of show style marching band technique, rapid-tempo high steps, and GRAMMY-winning excellence." 
+        description: "The renowned 'Marching 120'. Pioneers of rapid-tempo high steps, dazzling field choreography, and championship brass balance." 
     },
     { 
         id: 'col_jsu', 
-        name: 'Jackson State University', 
-        bandName: 'Sonic Boom of the South', 
-        directorName: 'Dr. Roderick Little', 
-        mascot: 'Tigers', 
-        location: 'Jackson, MS', 
+        name: 'Magnolia State University', 
+        bandName: 'Thunder of the Delta', 
+        directorName: 'Dr. Marcus Holloway', 
+        mascot: 'Lions', 
+        location: 'Delta Crossing, MS', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#ffffff'], 
-        description: "The 'Sonic Boom of the South' featuring the Prancing J-Settes. Electrifying sound, relentless drive, and earth-shaking drum cadences." 
+        description: "The 'Thunder of the Delta' featuring the Royal M-Settes. Electrifying stadium drive, bold fanfares, and earth-shaking drum cadences." 
     },
     { 
         id: 'col_bcu', 
-        name: 'Bethune-Cookman University', 
-        bandName: 'Marching Wildcats', 
-        directorName: 'Donovan Wells', 
-        mascot: 'Wildcats', 
-        location: 'Daytona Beach, FL', 
+        name: 'Coral Ridge University', 
+        bandName: 'Crimson Tideway Band', 
+        directorName: 'Devon Brooks', 
+        mascot: 'Bobcats', 
+        location: 'Coral Haven, FL', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#881337', '#eab308'], 
-        description: "The 'Pride of Daytona'. High-octane field energy, dynamic pageantry, and showmanship known across the nation." 
+        description: "The 'Pride of Coral Haven'. High-octane field energy, coastal pageantry, and showmanship known across every classic." 
     },
     { 
         id: 'col_ncat', 
-        name: 'North Carolina A&T State University', 
-        bandName: 'Blue and Gold Marching Machine', 
-        directorName: 'Dr. Kenneth Ruff', 
-        mascot: 'Aggies', 
-        location: 'Greensboro, NC', 
+        name: 'Piedmont A&T State University', 
+        bandName: 'Royal Blue Sound Machine', 
+        directorName: 'Dr. Kendra Bell', 
+        mascot: 'Rams', 
+        location: 'Oakridge, NC', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#1d4ed8', '#fbbf24'], 
-        description: "The BGMM! Nation's highest-tier halftime powerhouse, legendary drumline groove, and immaculate drill formations." 
+        description: "The RBSM! Highest-tier halftime powerhouse with unstoppable drumline groove and immaculate diamond drill formations." 
     },
     { 
         id: 'col_grambling', 
-        name: 'Grambling State University', 
-        bandName: 'World Famed Tiger Marching Band', 
-        directorName: 'Dr. Nikole Roebuck', 
-        mascot: 'Tigers', 
-        location: 'Grambling, LA', 
+        name: 'Red River State University', 
+        bandName: 'World Class Golden Sound', 
+        directorName: 'Dr. Renee Carter', 
+        mascot: 'Jaguars', 
+        location: 'Red River, LA', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#18181b', '#d97706'], 
-        description: "The 'World Famed' Tiger Marching Band. Historic ambassadors of HBCU marching tradition, presidential inaugurations, and Hollywood films." 
+        description: "The 'World Class Golden Sound'. Historic ambassadors of collegiate show-style marching, national bowls, and headline parades." 
     },
     { 
         id: 'col_tsu', 
-        name: 'Tennessee State University', 
-        bandName: 'Aristocrat of Bands', 
-        directorName: 'Dr. Reginald McDonald', 
+        name: 'Cumberland State University', 
+        bandName: 'Crown Jewel of Bands', 
+        directorName: 'Dr. Anthony Grant', 
         mascot: 'Tigers', 
-        location: 'Nashville, TN', 
+        location: 'Music Ridge, TN', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#2563eb', '#ffffff'], 
-        description: "The 'Aristocrat of Bands' (AOB). The first marching band to win a GRAMMY, fusing classical poise with contemporary urban hits." 
+        description: "The 'Crown Jewel of Bands'. Famed for blending symphonic brass poise with chart-topping fifth-quarter arrangements." 
     },
     { 
         id: 'col_asu', 
-        name: 'Alabama State University', 
-        bandName: 'Mighty Marching Hornets', 
-        directorName: 'Dr. James Oliver', 
+        name: 'Blackbelt State University', 
+        bandName: 'Mighty Golden Hornets', 
+        directorName: 'Dr. Darius Cole', 
         mascot: 'Hornets', 
-        location: 'Montgomery, AL', 
+        location: 'River Bend, AL', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#ca8a04', '#09090b'], 
-        description: "The 'Mighty Marching Hornets' and the Sensational Stingettes. Daring showmanship, stadium-rocking horn bursts, and viral stand battles." 
+        description: "The 'Mighty Golden Hornets' and the Golden Sting. Daring showmanship, stadium-rocking horn bursts, and viral stand battles." 
     },
     { 
         id: 'col_nsu', 
-        name: 'Norfolk State University', 
-        bandName: 'Spartan Legion', 
-        directorName: 'William Beathea', 
-        mascot: 'Spartans', 
-        location: 'Norfolk, VA', 
+        name: 'Tidewater State University', 
+        bandName: 'Emerald Legion', 
+        directorName: 'Gregory Dawson', 
+        mascot: 'Sentinels', 
+        location: 'Harborview, VA', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#166534', '#eab308'], 
-        description: "The 'Spartan Legion'. Precision high-step marching, massive tubas, and thunderous military-to-show transitions." 
+        description: "The 'Emerald Legion'. Precision high-step marching, massive sousaphone wall, and thunderous military-to-show transitions." 
     },
     { 
         id: 'col_pvam', 
-        name: 'Prairie View A&M University', 
-        bandName: 'Marching Storm', 
-        directorName: 'Dr. Tim Zachery', 
-        mascot: 'Panthers', 
-        location: 'Prairie View, TX', 
+        name: 'Brazos Valley A&M University', 
+        bandName: 'Lightning Storm', 
+        directorName: 'Dr. Terrell Hayes', 
+        mascot: 'Wolves', 
+        location: 'Brazos Plains, TX', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#6b21a8', '#f59e0b'], 
-        description: "The 'Marching Storm' and Black Foxes. Known for relentless tempos, blazing trumpet sections, and Texas-sized sound." 
+        description: "The 'Lightning Storm' and Velvet Foxes. Known for relentless tempos, blazing trumpet screamers, and booming low brass." 
     },
     { 
         id: 'col_tsou', 
-        name: 'Texas Southern University', 
-        bandName: 'Ocean of Soul', 
-        directorName: 'Darryl Singleton', 
-        mascot: 'Tigers', 
-        location: 'Houston, TX', 
+        name: 'Lone Star Gulf University', 
+        bandName: 'Wave of Sound', 
+        directorName: 'Derrick Monroe', 
+        mascot: 'Sharks', 
+        location: 'Gulfport City, TX', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#881337', '#9ca3af'], 
-        description: "The 'Ocean of Soul' and Motion of the Ocean. Deep, resonant soundscapes and crowd-igniting drum cadences in Houston." 
+        description: "The 'Wave of Sound'. Deep, resonant chords and crowd-igniting drumline breaks along the Gulf Coast." 
     },
     { 
         id: 'col_howard', 
-        name: 'Howard University', 
-        bandName: 'Showtime Marching Band', 
-        directorName: 'Kelvin Washington', 
+        name: 'Capital Hill University', 
+        bandName: 'Prime Time Marching Band', 
+        directorName: 'Kelvin Mercer', 
         mascot: 'Bison', 
-        location: 'Washington, DC', 
+        location: 'Potomac District', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#dc2626'], 
-        description: "Howard's 'Showtime' Marching Band. Cosmopolitan elegance, crisp modern drill design, and proud D.C. capital pageantry." 
+        description: "The 'Prime Time' Marching Band. Cosmopolitan elegance, crisp modern drill design, and capital-city pageantry." 
     },
     { 
         id: 'col_hampton', 
-        name: 'Hampton University', 
-        bandName: 'The Marching Force', 
-        directorName: 'Dr. Thomas L. Jones', 
-        mascot: 'Pirates', 
-        location: 'Hampton, VA', 
+        name: 'Chesapeake Bay University', 
+        bandName: 'The Harbor Force', 
+        directorName: 'Dr. Thomas Reed', 
+        mascot: 'Mariners', 
+        location: 'Bayshore, VA', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1d4ed8', '#f8fafc'], 
-        description: "The 'Marching Force'. Elite musicianship, sharp high-stepping rank files, and pristine sound balancing by the bay." 
+        description: "The 'Harbor Force'. Elite musicianship, sharp high-stepping rank files, and pristine sound balance by the bay." 
     },
     { 
         id: 'col_asurams', 
-        name: 'Albany State University', 
-        bandName: 'Golden Rams Marching Band', 
-        directorName: 'Dr. Michael Poitevint', 
-        mascot: 'Golden Rams', 
-        location: 'Albany, GA', 
+        name: 'Pinewood State University', 
+        bandName: 'Golden Fleece Marching Band', 
+        directorName: 'Dr. Michael Rivers', 
+        mascot: 'Rams', 
+        location: 'Pinewood, GA', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#eab308'], 
-        description: "The 'Marching Rams' of southwest Georgia. Renowned for rich brass arrangements, electric dance routines, and high-energy stand presence." 
+        description: "The 'Golden Fleece' of Pinewood. Renowned for rich brass arrangements, electric dance routines, and high-energy stand presence." 
     },
     { 
         id: 'col_miles', 
-        name: 'Miles College', 
-        bandName: 'Purple Marching Machine', 
-        directorName: 'Willie Snipes Jr.', 
-        mascot: 'Golden Bears', 
-        location: 'Fairfield, AL', 
+        name: 'Iron City College', 
+        bandName: 'Purple Thunder Machine', 
+        directorName: 'Willie Harper Jr.', 
+        mascot: 'Bears', 
+        location: 'Iron Valley, AL', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#581c87', '#fbbf24'], 
-        description: "The 'Purple Marching Machine' (PMM)! Renowned for explosive stadium power, high-stepping 90-degree lift, and earth-rattling stand battles." 
+        description: "The 'Purple Thunder Machine' (PTM)! Explosive stadium power, crisp 90-degree lift, and earth-rattling stand battles." 
     },
     { 
         id: 'col_morehouse', 
-        name: 'Morehouse College', 
-        bandName: 'House of Funk Marching Band', 
-        directorName: 'Dr. Chad Hughes', 
-        mascot: 'Maroon Tigers', 
-        location: 'Atlanta, GA', 
+        name: "Peachtree Men's College", 
+        bandName: 'House of Brass', 
+        directorName: 'Dr. Chad Lawson', 
+        mascot: 'Stallions', 
+        location: 'Peachtree City, GA', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#881337', '#ffffff'], 
-        description: "The 'House of Funk' Marching Band. Historic brotherhood, sophisticated modern arrangements, and soul-stirring Atlanta pageantry." 
+        description: "The 'House of Brass'. Storied brotherhood, sophisticated modern arrangements, and soul-stirring halftime pageantry." 
     },
     { 
         id: 'col_alcorn', 
-        name: 'Alcorn State University', 
-        bandName: 'Sounds of Dyn-O-Mite', 
-        directorName: 'Dr. Everson Martin', 
-        mascot: 'Braves', 
-        location: 'Lorman, MS', 
+        name: 'Natchez Bluff University', 
+        bandName: 'Sounds of Dynamite', 
+        directorName: 'Dr. Everson Banks', 
+        mascot: 'Falcons', 
+        location: 'Bluff Creek, MS', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#4c1d95', '#fbbf24'], 
-        description: "The 'Sounds of Dyn-O-Mite' (SOD) and Golden Girls. Raw acoustic energy, thunderous sousaphone basslines, and nonstop high-velocity dance routines." 
+        description: "The 'Sounds of Dynamite' and Golden Gems. Raw acoustic energy, thunderous sousaphone basslines, and nonstop high-velocity dance routines." 
     },
     { 
         id: 'col_tuskegee', 
-        name: 'Tuskegee University', 
-        bandName: 'Crimson Pipers Marching Band', 
-        directorName: 'Dr. Warren Duncan', 
-        mascot: 'Golden Tigers', 
-        location: 'Tuskegee, AL', 
+        name: 'Red Clay Institute', 
+        bandName: 'Crimson Brass Corps', 
+        directorName: 'Dr. Warren Fields', 
+        mascot: 'Hawks', 
+        location: 'Red Clay, AL', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#991b1b', '#fbbf24'], 
-        description: "The historic 'Crimson Pipers'. Rich black college marching legacy, crisp militaristic alignment, and soaring trumpet fanfares." 
+        description: "The historic 'Crimson Brass Corps'. Rich collegiate marching legacy, crisp militaristic alignment, and soaring trumpet fanfares." 
     },
     { 
         id: 'col_scsu', 
-        name: 'South Carolina State University', 
-        bandName: 'The Marching 101', 
-        directorName: 'Dr. Patrick Moore', 
+        name: 'Palmetto State University', 
+        bandName: 'The Marching 108', 
+        directorName: 'Dr. Patrick Ellis', 
         mascot: 'Bulldogs', 
-        location: 'Orangeburg, SC', 
+        location: 'Sweetgrass, SC', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#991b1b', '#1e3a8a'], 
-        description: "The world-renowned 'Marching 101'. Famous for intricate field pictures, thunderous horn chords, and relentless high-step drive." 
+        description: "The renowned 'Marching 108'. Famous for intricate field pictures, thunderous horn chords, and relentless high-step drive." 
     },
     { 
         id: 'col_cau', 
-        name: 'Clark Atlanta University', 
-        bandName: 'Mighty Marching Panthers', 
-        directorName: 'Phil Davis', 
+        name: 'Midtown Metro University', 
+        bandName: 'Mighty Metro Panthers', 
+        directorName: 'Phil Sanders', 
         mascot: 'Panthers', 
-        location: 'Atlanta, GA', 
+        location: 'Midtown, GA', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#dc2626', '#09090b'], 
-        description: "The 'Mighty Marching Panthers' and Silver Breeze. High-octane urban showmanship right in the heart of the Atlanta University Center." 
+        description: "The 'Mighty Metro Panthers' and Silver Spark. High-octane urban showmanship right in the heart of Midtown." 
     },
     { 
         id: 'col_morgan', 
-        name: 'Morgan State University', 
-        bandName: 'Magnificent Marching Machine', 
-        directorName: 'Melvin Miles', 
-        mascot: 'Bears', 
-        location: 'Baltimore, MD', 
+        name: 'Harborcrest State University', 
+        bandName: 'Magnificent Sound Machine', 
+        directorName: 'Melvin Brooks', 
+        mascot: 'Grizzlies', 
+        location: 'Harborcrest, MD', 
         type: 'College', 
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e40af', '#ea580c'], 
-        description: "The 'Magnificent Marching Machine' (M3). Legendary precision, Macy's Thanksgiving Day Parade headliners, and infectious east-coast groove." 
+        description: "The 'Magnificent Sound Machine'. Precision drills, holiday parade headliners, and infectious east-coast groove." 
     },
     { 
         id: 'col2', 
-        name: 'Southern A&M', 
-        bandName: 'Human Jukebox', 
-        directorName: 'Dr. Kedric Taylor', 
-        mascot: 'Jaguars', 
-        location: 'Baton Rouge, LA', 
+        name: 'Cypress Tech University', 
+        bandName: 'Platinum Jukebox', 
+        directorName: 'Dr. Cedric Lane', 
+        mascot: 'Gators', 
+        location: 'Willow Creek, LA', 
         type: 'College', 
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#2563eb', '#f59e0b'], 
-        description: "Home of the loudest brass in the south and the iconic Human Jukebox." 
+        description: "Home of the loudest brass in the bayou and the iconic Platinum Jukebox." 
     },
     { 
         id: 'col1', 
@@ -1354,13 +1354,13 @@ export const GREEK_ORGS = { FRATERNITIES: ['Kappa Kappa Psi', 'Phi Mu Alpha', 'A
 export const PREWRITTEN_SPEECHES = { AGGRESSIVE: ["Make them regret stepping on our field!", "No mercy on the downbeat!", "Play loud, play proud!"], INSPIRING: ["Look at the person next to you. Play for them.", "Music is emotion. Make them feel it.", "Be great today."], TECHNICAL: ["Watch your intervals.", "Clean attacks, clean releases.", "Focus on the conductor."] };
 export const BOOSTER_REQUESTS = [ { id: 1, text: "The alumni want more TRADITIONAL marches. Play 'Stars & Stripes'?", effect: { funds: 300, hype: -10 } }, { id: 2, text: "A donor demands we cut the trumpet solo. It's too flashy.", effect: { funds: 150, hype: -5 } }, { id: 3, text: "Can we get the mascot to dance more? The kids love it.", effect: { funds: 200, hype: 5 } }, { id: 4, text: "The stadium hot dogs are cold. Fix it or no donation!", effect: { funds: -50, hype: 0 } }, { id: 5, text: "Play louder! We want to hear you from the parking lot!", effect: { funds: 100, hype: 10 } } ];
 export const GAME_TIPS = [
-    "FAMU's Marching 100 was the first HBCU band to win the Sudler Trophy.",
-    "Southern University's Human Jukebox is known for their powerful sound and precision.",
-    "Tennessee State's Aristocrat of Bands was the first HBCU band to play at a presidential inauguration.",
-    "Jackson State's Sonic Boom of the South made the Motown & 5th Quarter Tiger Run-On world famous.",
-    "Bethune-Cookman's Marching Wildcats helped pioneer rapid high-step parade drills in Florida Classics.",
-    "North Carolina A&T's Blue & Gold Marching Machine brings championship precision to Greensboro.",
-    "Grambling State's World Famed Tiger Marching Band performed at Super Bowl I & historic Classics worldwide.",
+    "Suncoast A&M's Marching 120 is famed for blazing high-step tempos and balanced brass chords.",
+    "Bayou Crest University's Brass Hurricane dominates classic halftime battles with roaring horns.",
+    "Cumberland State's Crown Jewel of Bands blends concert-hall tone with fifth-quarter energy.",
+    "Magnolia State's Thunder of the Delta is legendary for its explosive fifth-quarter run-ons.",
+    "Coral Ridge's Crimson Tideway Band brings fearless percussion breaks to every coastal classic.",
+    "Piedmont A&T's Royal Blue Sound Machine turns halftime into a precision geometry showcase.",
+    "Red River State's World Class Golden Sound has headlined national bowls and civic parades.",
     "Visit High Schools on the map to find fresh talent.",
     "Custom section names give your trumpet screamers, snares, and majorettes true campus identity.",
     "Check your phone for messages from the Dean."
@@ -1811,11 +1811,11 @@ export const generateProceduralLogo = (primary: string, secondary: string, text:
 };
 
 export const SCHOOL_PRESETS = [ 
-    { name: 'Southern A&M', mascot: 'Jaguars', primary: '#fbbf24', secondary: '#000000', band: 'The Human Jukebox', type: 'College' as const, logo: generateProceduralLogo('#fbbf24', '#000000', 'SU') }, 
-    { name: 'Florida Tech', mascot: 'Rattlers', primary: '#f97316', secondary: '#22c55e', band: 'The Marching 100', type: 'College' as const, logo: generateProceduralLogo('#f97316', '#22c55e', 'FT') }, 
-    { name: 'North Carolina State', mascot: 'Spartans', primary: '#22c55e', secondary: '#fbbf24', band: 'The Legion', type: 'College' as const, logo: generateProceduralLogo('#22c55e', '#fbbf24', 'NC') }, 
-    { name: 'Prairie Valley', mascot: 'Panthers', primary: '#a855f7', secondary: '#fbbf24', band: 'The Storm', type: 'College' as const, logo: generateProceduralLogo('#a855f7', '#fbbf24', 'PV') }, 
-    { name: 'Tennessee A&I', mascot: 'Tigers', primary: '#3b82f6', secondary: '#ffffff', band: 'Aristocrat of Bands', type: 'College' as const, logo: generateProceduralLogo('#3b82f6', '#ffffff', 'TN') } 
+    { name: 'Bayou Crest University', mascot: 'Panthers', primary: '#fbbf24', secondary: '#000000', band: 'The Brass Hurricane', type: 'College' as const, logo: generateProceduralLogo('#fbbf24', '#000000', 'BC') }, 
+    { name: 'Suncoast A&M', mascot: 'Vipers', primary: '#f97316', secondary: '#22c55e', band: 'The Marching 120', type: 'College' as const, logo: generateProceduralLogo('#f97316', '#22c55e', 'SC') }, 
+    { name: 'Tidewater State', mascot: 'Sentinels', primary: '#22c55e', secondary: '#fbbf24', band: 'Emerald Legion', type: 'College' as const, logo: generateProceduralLogo('#22c55e', '#fbbf24', 'TW') }, 
+    { name: 'Brazos Valley A&M', mascot: 'Wolves', primary: '#a855f7', secondary: '#fbbf24', band: 'Lightning Storm', type: 'College' as const, logo: generateProceduralLogo('#a855f7', '#fbbf24', 'BV') }, 
+    { name: 'Cumberland State', mascot: 'Tigers', primary: '#3b82f6', secondary: '#ffffff', band: 'Crown Jewel of Bands', type: 'College' as const, logo: generateProceduralLogo('#3b82f6', '#ffffff', 'CS') } 
 ];
 export const generateOpponentIdentity = (name: string): { identity: BandIdentity, uniform: Uniform } => { let hash = 0; for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash); const colorIndex1 = Math.abs(hash) % COLORS.length; const colorIndex2 = Math.abs(hash >> 3) % COLORS.length; const primary = COLORS[colorIndex1].hex; const secondary = COLORS[colorIndex2 === colorIndex1 ? (colorIndex1 + 1) % COLORS.length : colorIndex2].hex; const hatStyles = ['shako', 'stetson', 'beret', 'cap']; const hatStyle = hatStyles[Math.abs(hash) % hatStyles.length] as any; const mascot = MASCOTS[Math.abs(hash) % MASCOTS.length]; return { identity: { schoolName: name, schoolType: 'High School', mascot: mascot, primaryColor: primary, secondaryColor: secondary, useSchoolLogo: true, schoolLogo: Array(100).fill(null).map((_, i) => (i % 2 === 0 ? primary : secondary)) }, uniform: { id: `opp_${name}`, name: name, jacketColor: primary, pantsColor: Math.abs(hash) % 2 === 0 ? '#ffffff' : '#000000', hatColor: primary, plumeColor: secondary, accentColor: secondary, hatStyle: hatStyle, jacketStyle: 'classic', pantsStyle: 'regular', isDrumMajor: false } }; };
 export const VIDEO_TITLES = [ "INSANE DRUMLINE BATTLE VS {rivalName}", "{bandName} FULL SHOW 2024 (HIGH CAM)", "TRUMPET SCREAMER COMPILATION", "Band Director Reacts to {bandName}", "Day in the Life: Marching Band", "Why {bandName} is UNDEFEATED" ];

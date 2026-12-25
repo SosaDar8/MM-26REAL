@@ -423,7 +423,7 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
 
              <div>
               <label className="block text-yellow-400 mb-2 font-bold uppercase text-xs">CUSTOM BAND NAME</label>
-              <input type="text" value={bandName} onChange={(e) => setBandName(e.target.value)} className="w-full bg-black border-2 border-yellow-500 p-2 text-xl outline-none" placeholder="The Sonic Boom" />
+              <input type="text" value={bandName} onChange={(e) => setBandName(e.target.value)} className="w-full bg-black border-2 border-yellow-500 p-2 text-xl outline-none" placeholder="The Brass Hurricane" />
             </div>
 
             <div>

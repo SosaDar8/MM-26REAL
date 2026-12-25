@@ -109,7 +109,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
 
 
   const newsItems = [
-      "BREAKING: Jackson State's 'Sonic Boom' announces surprise tour!",
+      "BREAKING: Magnolia State's 'Thunder of the Delta' announces surprise tour!",
       `HERITAGE: "${ICONIC_HBCU_QUOTES[0].quote}" — ${ICONIC_HBCU_QUOTES[0].attribution}`,
       `WEATHER: ${gameState.settings.difficulty === 'HARD' ? 'Storm warning in effect' : 'Clear skies expected for Friday night game'}`,
       "BLACK EXCELLENCE: High-step precision & polyrhythmic percussion echo across HBCU quads nationwide!",

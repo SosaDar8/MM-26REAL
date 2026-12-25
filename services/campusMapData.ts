@@ -68,7 +68,7 @@ export const CAMPUS_JOBS: Job[] = [
 
 export const getCampusLocationsForSchool = (schoolId: string, schoolInfo?: School): CampusLocation[] => {
     const defaultSchool = SCHOOLS_DATA.find(s => s.id === schoolId) || schoolInfo || SCHOOLS_DATA[0];
-    const isHBCU = schoolId === 'col2' || defaultSchool.name.toLowerCase().includes('southern') || defaultSchool.name.toLowerCase().includes('a&m');
+    const isHBCU = schoolId === 'col2' || schoolId.startsWith('col_') || defaultSchool.name.toLowerCase().includes('bayou') || defaultSchool.name.toLowerCase().includes('a&m');
     const isMetro = schoolId === 'hs2' || defaultSchool.name.toLowerCase().includes('metro') || defaultSchool.name.toLowerCase().includes('arts');
     const isCollege = defaultSchool.type === 'College';
 
@@ -103,9 +103,9 @@ export const getCampusLocationsForSchool = (schoolId: string, schoolInfo?: Schoo
     }
 
     if (isHBCU) {
-        // Southern A&M Campus
+        // Fictional HBCU Campus
         return [
-            { id: 'DORM', name: 'Heritage Quad Dorms', buildingName: 'Marching 100 Residential Hall', x: 16, y: 78, icon: '🏛️', isOpen: true, color: 'bg-amber-600', description: 'Dorm closet, mini-fridge, bed, and trophy shelf.', category: 'REST' },
+            { id: 'DORM', name: 'Heritage Quad Dorms', buildingName: 'Soundwave Residential Hall', x: 16, y: 78, icon: '🏛️', isOpen: true, color: 'bg-amber-600', description: 'Dorm closet, mini-fridge, bed, and trophy shelf.', category: 'REST' },
             { id: 'BAND_HALL', name: 'The Sound Factory', buildingName: 'Famous Brass & Percussion Hall', x: 48, y: 50, icon: '🎺', isOpen: true, color: 'bg-yellow-600', description: 'Sectionals, rhythm battle trainer, and chair challenges.', category: 'BAND' },
             { id: 'FIELD', name: 'The Asphalt & Turf Lot', buildingName: 'Bragg Memorial Rehearsal Grid', x: 80, y: 54, icon: '🥁', isOpen: true, color: 'bg-orange-700', description: 'High-knees drill block and fifth-quarter rehearsal.', category: 'BAND' },
             { id: 'STADIUM', name: 'The Thunderdome Stadium', buildingName: 'Colosseum of Sound', x: 82, y: 20, icon: '🏟️', isOpen: true, color: 'bg-yellow-500', description: 'Gameday stand battle turf and 5th quarter showdowns.', category: 'SOCIAL' },
