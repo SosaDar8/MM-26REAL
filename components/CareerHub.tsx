@@ -10,6 +10,7 @@ import { CampusMap } from './CampusMap';
 import { DateCutsceneModal } from './DateCutsceneModal';
 import { GreekLifeMiniGame, getGreekOrgById, getGreekOrgByName, getGreekTopId, getGreekOrgByTopId, ensureGreekJacketInOutfits } from './GreekLifeMiniGame';
 import { AcademicCutsceneModal } from './AcademicCutsceneModal';
+import { CareerIntroCutscene, CareerIntroResult } from './CareerIntroCutscene';
 import { CAMPUS_JOBS, DATE_SCENARIOS, DateScenario, advanceCareerTime, INITIAL_TIME_STATE, getCampusLocationsForSchool } from '../services/campusMapData';
 import { SECTION_CULTURAL_SPOTLIGHTS, campusQuadArt, drumlineCloseupArt } from '../services/artAssets';
 import { generateAccomplishmentCelebration, getPlayerRankFromPoll } from '../services/worldSimEngine';
@@ -75,7 +76,12 @@ const CampusFeed: React.FC<{ schoolName: string }> = ({ schoolName }) => {
 export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onStartEvent, updateCareerState, setGameState }) => {
     const career = gameState.career;
     const [currentCutscene, setCurrentCutscene] = useState<CutsceneData | null>(null);
-    const [activeTab, setActiveTab] = useState<'DORM' | 'MAP' | 'PRACTICE' | 'SECTION' | 'DATES' | 'JOBS' | 'ACADEMICS' | 'PERKS' | 'GREEK'>('DORM');
+    const [activeTab, setActiveTab] = useState<'DORM' | 'MAP' | 'PRACTICE' | 'SECTION' | 'DATES' | 'JOBS' | 'ACADEMICS' | 'PERKS' | 'GREEK'>(
+        () => (career?.startingHubTab || 'DORM')
+    );
+    const [introCutsceneMode, setIntroCutsceneMode] = useState<'FULL_INTRO' | 'POST_SCHOOL_INTRO' | 'BAND_CAMP_ONLY' | null>(
+        () => (career?.hasCompletedOnboarding === false ? 'POST_SCHOOL_INTRO' : null)
+    );
     const [challengeActive, setChallengeActive] = useState(false);
     const [showCloset, setShowCloset] = useState(false);
     const [activeDateScenario, setActiveDateScenario] = useState<DateScenario | null>(null);
@@ -86,6 +92,16 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
     // Study & Class Interactive Cutscene State
     const [academicCutsceneOpen, setAcademicCutsceneOpen] = useState(false);
     const [academicCutsceneType, setAcademicCutsceneType] = useState<'CLASS' | 'STUDY'>('STUDY');
+
+    const handleIntroCutsceneComplete = (result: CareerIntroResult) => {
+        const wasFullIntro = introCutsceneMode === 'FULL_INTRO' || introCutsceneMode === 'POST_SCHOOL_INTRO';
+        setIntroCutsceneMode(null);
+        updateCareerState(result.updates);
+        if (wasFullIntro) {
+            setActiveTab(result.destinationTab);
+        }
+        showHubToast(result.summaryText, 'success');
+    };
 
     // Practice Room Interactive Rhythm Game State
     const [isPracticing, setIsPracticing] = useState(false);
@@ -1300,8 +1316,16 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                     </div>
                 </div>
 
-                <div className="mt-4 bg-yellow-950/30 p-3 rounded border border-yellow-500/40 text-[11px] text-yellow-200">
-                    💡 <strong>Director's Tip:</strong> Students with high practice consistency are 3x more likely to be promoted to 1st Chair Soloist!
+                <div className="mt-4 space-y-2.5">
+                    <div className="bg-yellow-950/30 p-3 rounded border border-yellow-500/40 text-[11px] text-yellow-200">
+                        💡 <strong>Director's Tip:</strong> Students with high practice consistency are 3x more likely to be promoted to 1st Chair Soloist!
+                    </div>
+                    <Button
+                        onClick={() => setIntroCutsceneMode('BAND_CAMP_ONLY')}
+                        className="w-full !text-xs !py-2.5 !bg-emerald-700 hover:!bg-emerald-600 border border-emerald-400 cursor-pointer"
+                    >
+                        🎺 {career.hasCompletedBandCamp ? 'REPLAY BAND CAMP DRILL' : 'START BAND CAMP'}
+                    </Button>
                 </div>
             </div>
         </div>
@@ -1646,6 +1670,16 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                     careerState={career} 
                     onUpdateCareer={updateCareerState} 
                     onClose={() => setShowGreekLife(false)} 
+                />
+            )}
+
+            {/* Family Departure, Move-In & Interactive Band Camp Cutscene */}
+            {introCutsceneMode && (
+                <CareerIntroCutscene
+                    gameState={gameState}
+                    career={career}
+                    mode={introCutsceneMode}
+                    onComplete={handleIntroCutsceneComplete}
                 />
             )}
 

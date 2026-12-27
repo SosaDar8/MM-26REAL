@@ -178,6 +178,43 @@ describe('gradeEvaluator', () => {
     assert.equal(result.isVictory, false);
     assert.equal(result.standingOvation, false);
   });
+
+  it('awards A (not B/C/F) when accuracy is strong even if crowd energy stays moderate on short songs', () => {
+    const result = evaluatePerformance({
+      score: 2200,
+      crowdEnergy: 58,
+      accuracy: 0.92,
+      totalNotes: 12,
+      hitNotes: 11,
+      missCount: 1,
+      maxCombo: 9,
+      isCareerSolo: true,
+      playerName: 'Jordan',
+      sectionName: 'Snare Line',
+    });
+
+    assert.equal(result.letterGrade, 'A');
+    assert.equal(result.isVictory, true);
+    assert.match(result.judgeCommentary, /Jordan/);
+    assert.match(result.judgeCommentary, /Snare Line/);
+    assert.doesNotMatch(result.judgeCommentary, /entire ensemble/i);
+  });
+
+  it('normalizes percentage accuracy values above 1', () => {
+    const result = evaluatePerformance({
+      score: 4000,
+      crowdEnergy: 60,
+      accuracy: 91,
+      totalNotes: 30,
+      hitNotes: 27,
+      missCount: 3,
+      maxCombo: 15,
+    });
+
+    assert.equal(result.accuracy, 0.91);
+    assert.equal(result.letterGrade, 'A');
+    assert.equal(result.isVictory, true);
+  });
 });
 
 describe('INITIAL_TRACKS & musicSequencer', () => {

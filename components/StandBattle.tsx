@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { RhythmGame } from './RhythmGame';
+import { RhythmGame, RhythmPerformanceStats } from './RhythmGame';
 import { Button } from './Button';
 import { generateAnnouncerCommentary } from '../services/geminiService';
 import { DirectorTrait, Uniform, BandIdentity, BattleMove, BattleMoveType, BandMember, InstrumentType, GameState, MusicTrack } from '../types';
@@ -83,6 +83,33 @@ export const StandBattle: React.FC<StandBattleProps> = ({
   const opponentTurnTimerRef = React.useRef<any>(null);
   const theftOpenTimerRef = React.useRef<any>(null);
   const finalScoreRef = React.useRef<{ player: number; opp: number }>({ player: 0, opp: 0 });
+  const battleStatsRef = React.useRef<{
+      runs: number;
+      crowdEnergySum: number;
+      hitNotes: number;
+      totalNotes: number;
+      maxCombo: number;
+      perfectHits: number;
+      greatHits: number;
+      goodHits: number;
+      missCount: number;
+      earlyHits: number;
+      lateHits: number;
+      crankHits: number;
+  }>({
+      runs: 0,
+      crowdEnergySum: 0,
+      hitNotes: 0,
+      totalNotes: 0,
+      maxCombo: 0,
+      perfectHits: 0,
+      greatHits: 0,
+      goodHits: 0,
+      missCount: 0,
+      earlyHits: 0,
+      lateHits: 0,
+      crankHits: 0
+  });
 
   const opponentData = useMemo(() => {
       if (gameState?.rivalIdentity && gameState?.activeEventId?.startsWith('COMMUNITY_BATTLE')) {
@@ -158,7 +185,22 @@ export const StandBattle: React.FC<StandBattleProps> = ({
       }, 3000);
   };
 
-  const handleRhythmComplete = (score: number, energy: number, accuracy?: number, track?: MusicTrack) => {
+  const handleRhythmComplete = (score: number, energy: number, accuracy?: number, track?: MusicTrack, stats?: RhythmPerformanceStats) => {
+      if (stats && stats.totalNotes > 0) {
+          const agg = battleStatsRef.current;
+          agg.runs += 1;
+          agg.crowdEnergySum += stats.crowdEnergy;
+          agg.hitNotes += stats.hitNotes;
+          agg.totalNotes += stats.totalNotes;
+          agg.maxCombo = Math.max(agg.maxCombo, stats.maxCombo);
+          agg.perfectHits += stats.perfectHits;
+          agg.greatHits += stats.greatHits;
+          agg.goodHits += stats.goodHits;
+          agg.missCount += stats.missCount;
+          agg.earlyHits += stats.earlyHits;
+          agg.lateHits += stats.lateHits;
+          agg.crankHits += stats.crankHits;
+      }
       // Calculate final score based on RPG outcome
       const finalPlayerScore = Math.floor(score * multiplier * (directorTrait === DirectorTrait.SHOWMAN ? 1.1 : 1.0));
       
@@ -279,20 +321,35 @@ export const StandBattle: React.FC<StandBattleProps> = ({
               }));
 
               setBattleWinState(isWin);
+              const agg = battleStatsRef.current;
+              const hasRealStats = agg.runs > 0 && agg.totalNotes > 0;
+              const isCareerSoloResult = gameState?.mode === 'CAREER' && Boolean(gameState?.career);
+              const careerSection = isCareerSoloResult && gameState?.career
+                  ? getSectionDisplayName(gameState, gameState.career.instrument)
+                  : undefined;
               const evalData = evaluatePerformance({
                   score: playerScore + finalPlayerScore,
                   opponentScore: opponentScore + finalOppScore,
                   opponentName: opponentData.identity.schoolName,
-                  crowdEnergy: isWin ? 85 : 35,
-                  accuracy: isWin ? 0.88 : 0.62,
-                  totalNotes: 120,
-                  hitNotes: isWin ? 106 : 74,
-                  maxCombo: isWin ? 35 : 14,
-                  crankHits: isWin ? 12 : 3,
+                  crowdEnergy: hasRealStats ? Math.round(agg.crowdEnergySum / agg.runs) : (isWin ? 85 : 35),
+                  accuracy: hasRealStats ? Math.min(1, agg.hitNotes / agg.totalNotes) : (isWin ? 0.88 : 0.62),
+                  totalNotes: hasRealStats ? agg.totalNotes : 120,
+                  hitNotes: hasRealStats ? agg.hitNotes : (isWin ? 106 : 74),
+                  maxCombo: hasRealStats ? agg.maxCombo : (isWin ? 35 : 14),
+                  perfectHits: hasRealStats ? agg.perfectHits : undefined,
+                  greatHits: hasRealStats ? agg.greatHits : undefined,
+                  goodHits: hasRealStats ? agg.goodHits : undefined,
+                  missCount: hasRealStats ? agg.missCount : undefined,
+                  earlyHits: hasRealStats ? agg.earlyHits : undefined,
+                  lateHits: hasRealStats ? agg.lateHits : undefined,
+                  crankHits: hasRealStats ? agg.crankHits : (isWin ? 12 : 3),
                   directorName: gameState?.director?.name || 'DR. MARCUS PAYNE',
                   directorTitle: 'DIRECTOR OF BANDS',
                   trackTitle: playedTracks.length > 0 ? (playedTracks[playedTracks.length - 1]?.title || 'STAND BATTLE CADENCE') : 'STAND BATTLE CADENCE',
-                  performanceType: prefix
+                  performanceType: prefix,
+                  isCareerSolo: isCareerSoloResult,
+                  playerName: gameState?.career?.playerName,
+                  sectionName: careerSection
               });
               setBattleEvaluation(evalData);
           } else {

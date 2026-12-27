@@ -4,6 +4,7 @@ import { SCHOOLS_DATA, DEFAULT_APPEARANCE, GREEK_ORGS, generateProceduralLogo, D
 import { INITIAL_CAREER_MESSAGES } from '../services/messageGenerator';
 import { CareerState, InstrumentType, Appearance, Director, DirectorTrait, DirectorOutfit } from '../types';
 import { AvatarEditor } from './AvatarEditor';
+import { CareerIntroCutscene, CareerIntroRewards } from './CareerIntroCutscene';
 
 interface CareerSetupProps {
     onComplete: (careerState: CareerState, identity: any) => void;
@@ -11,8 +12,9 @@ interface CareerSetupProps {
 }
 
 export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) => {
-    const [step, setStep] = useState<'PATH' | 'CHARACTER' | 'SCHOOL'>('PATH');
+    const [step, setStep] = useState<'PATH' | 'CHARACTER' | 'FAMILY_ASK' | 'SCHOOL'>('PATH');
     const [careerPath, setCareerPath] = useState<'HS' | 'COLLEGE'>('HS');
+    const [familyBonuses, setFamilyBonuses] = useState<CareerIntroRewards | null>(null);
     
     // Character State
     const [name, setName] = useState('Player One');
@@ -41,7 +43,7 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
         setAppearance(d.appearance);
         const active = d.outfits.find(o => o.id === d.currentOutfitId) || d.outfits[0] || DEFAULT_STUDENT_OUTFITS[0];
         setStudentOutfit(active);
-        setStep('SCHOOL');
+        setStep('FAMILY_ASK');
     };
 
     const handleSchoolSelect = (schoolId: string) => {
@@ -61,6 +63,26 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
             { id: 'sec-4', name: 'Alex', rank: 'P3 (RESERVE)', instrument: instrument, chemistry: 55, avatarColor: '#8b5cf6', bio: 'Junior alternate working hard to regain starter chair.' }
         ];
 
+        const bonusWallet = familyBonuses?.wallet || 0;
+        const baseSkill = careerPath === 'HS' ? 30 : 50;
+        const initialHistory = [`Enrolled at ${school.name} as a ${instrument} marcher.`];
+        if (familyBonuses) {
+            initialHistory.push(`Said goodbye to Mom, Dad, Maya, and Nana before picking ${school.name}.`);
+        }
+        const initialTransactions = [
+            { id: `tx-init-${Date.now()}`, date: 'Today', type: 'INCOME' as const, category: 'PERFORMANCE' as const, amount: 50, description: 'Freshman Band Stipend' }
+        ];
+        if (bonusWallet > 0) {
+            initialTransactions.unshift({
+                id: `tx-family-sendoff-${Date.now()}`,
+                date: 'Send-Off',
+                type: 'INCOME',
+                category: 'PERFORMANCE',
+                amount: bonusWallet,
+                description: 'Nana & Family Send-Off Gift',
+            });
+        }
+
         const initialState: CareerState = {
             playerName: name,
             gender: gender,
@@ -69,30 +91,30 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
             instrument: instrument,
             level: careerPath === 'HS' ? 'Freshman' : 'Freshman',
             schoolId: school.id,
-            energy: 100,
-            academics: 85,
-            skill: careerPath === 'HS' ? 30 : 50,
-            xp: 0,
-            directorTrust: 50,
-            sectionHype: 50,
+            energy: Math.max(25, Math.min(100, 100 + (familyBonuses?.energy || 0))),
+            academics: Math.max(0, Math.min(100, 85 + (familyBonuses?.academics || 0))),
+            skill: Math.max(0, Math.min(100, baseSkill + (familyBonuses?.skill || 0))),
+            xp: familyBonuses?.xp || 0,
+            directorTrust: Math.max(0, Math.min(100, 50 + (familyBonuses?.directorTrust || 0))),
+            sectionHype: Math.max(0, Math.min(100, 50 + (familyBonuses?.sectionHype || 0))),
             rank: 'P4 (ALTERNATE)',
             rankIndex: 0, // Start as P4 Alternate
             week: 1,
             timeSlots: 5,
             seenTutorial: false,
+            hasCompletedOnboarding: false,
+            hasCompletedBandCamp: false,
             casualOutfit: { ...studentOutfit },
             outfits: DEFAULT_STUDENT_OUTFITS.map(o => o.id === studentOutfit.id ? { ...studentOutfit } : { ...o }),
             messages: INITIAL_CAREER_MESSAGES.map(m => ({ ...m })),
             unlockedItems: ['item_freshman_tee'],
             dormDecor: ['item_dorm_poster'],
-            transactions: [
-                { id: `tx-init-${Date.now()}`, date: 'Today', type: 'INCOME', category: 'PERFORMANCE', amount: 50, description: 'Freshman Band Stipend' }
-            ],
+            transactions: initialTransactions,
             currentLocation: 'DORM',
-            wallet: 50,
+            wallet: 50 + bonusWallet,
             perks: [], // Will be inited in Hub
             skillPoints: 1,
-            history: [`Enrolled at ${school.name} as a ${instrument} marcher.`],
+            history: initialHistory,
             practiceStats: {
                 totalSessions: 0,
                 highScore: 0,
@@ -203,6 +225,48 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                         />
                     </div>
                 </div>
+            )}
+
+            {step === 'FAMILY_ASK' && (
+                <CareerIntroCutscene
+                    mode="FAMILY_ASK"
+                    careerPath={careerPath}
+                    career={{
+                        playerName: name || 'Player One',
+                        gender,
+                        playerAppearance: appearance,
+                        instrument,
+                        level: 'Freshman',
+                        schoolId: '',
+                        energy: 100,
+                        academics: 85,
+                        skill: careerPath === 'HS' ? 30 : 50,
+                        xp: 0,
+                        directorTrust: 50,
+                        sectionHype: 50,
+                        rank: 'P4 (ALTERNATE)',
+                        rankIndex: 0,
+                        week: 1,
+                        timeSlots: 5,
+                        seenTutorial: false,
+                        casualOutfit: { ...studentOutfit },
+                        outfits: DEFAULT_STUDENT_OUTFITS.map(o => ({ ...o })),
+                        messages: [],
+                        unlockedItems: [],
+                        dormDecor: [],
+                        transactions: [],
+                        currentLocation: 'DORM',
+                        wallet: 50,
+                        perks: [],
+                        skillPoints: 1,
+                        history: [],
+                    }}
+                    onFamilyAskComplete={(bonuses) => {
+                        setFamilyBonuses(bonuses);
+                        setStep('SCHOOL');
+                    }}
+                    onComplete={() => setStep('SCHOOL')}
+                />
             )}
 
             {step === 'SCHOOL' && (

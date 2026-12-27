@@ -625,6 +625,9 @@ export interface CareerState {
     timeOfDay?: CareerTimeState;
 
     seenTutorial: boolean;
+    hasCompletedOnboarding?: boolean;
+    hasCompletedBandCamp?: boolean;
+    startingHubTab?: 'DORM' | 'MAP' | 'PRACTICE' | 'SECTION' | 'DATES' | 'JOBS' | 'ACADEMICS' | 'PERKS' | 'GREEK';
     
     casualOutfit: DirectorOutfit; // Current active student outfit
     outfits?: DirectorOutfit[]; // Student's personal wardrobe

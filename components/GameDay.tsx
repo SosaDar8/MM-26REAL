@@ -1,11 +1,11 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Button } from './Button';
-import { RhythmGame } from './RhythmGame';
+import { RhythmGame, RhythmPerformanceStats } from './RhythmGame';
 import { GameState, EventType, InstrumentType, BandMember, WeatherCondition, MusicTrack, BandIdentity } from '../types';
 import { soundManager } from '../services/soundManager';
 import { BandMemberVisual } from './BandMemberVisual';
-import { DEFAULT_UNIFORMS, getSchoolSongs, getRandomAppearance, generateOpponentIdentity, RIVAL_CHANTS, GRID_SIZE, SCHOOL_PREFIXES, SCHOOL_NOUNS } from '../constants';
+import { DEFAULT_UNIFORMS, getSchoolSongs, getRandomAppearance, generateOpponentIdentity, RIVAL_CHANTS, GRID_SIZE, SCHOOL_PREFIXES, SCHOOL_NOUNS, getSectionDisplayName } from '../constants';
 import { StandBattle } from './StandBattle';
 import { HackerMenu } from './HackerMenu';
 import { PerformanceGradeOverview } from './PerformanceGradeOverview';
@@ -160,6 +160,35 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         cueMessage: string;
         isReady: boolean;
     } | null>(null);
+    const rhythmStatsRef = useRef<{
+        runs: number;
+        score: number;
+        crowdEnergySum: number;
+        hitNotes: number;
+        totalNotes: number;
+        maxCombo: number;
+        perfectHits: number;
+        greatHits: number;
+        goodHits: number;
+        missCount: number;
+        earlyHits: number;
+        lateHits: number;
+        crankHits: number;
+    }>({
+        runs: 0,
+        score: 0,
+        crowdEnergySum: 0,
+        hitNotes: 0,
+        totalNotes: 0,
+        maxCombo: 0,
+        perfectHits: 0,
+        greatHits: 0,
+        goodHits: 0,
+        missCount: 0,
+        earlyHits: 0,
+        lateHits: 0,
+        crankHits: 0
+    });
 
     const opponentData = useMemo(() => {
         if (gameState.rivalIdentity && currentEvent.id.startsWith('COMMUNITY_BATTLE')) {
@@ -997,7 +1026,23 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         soundManager.playError();
     };
 
-    const handleRhythmComplete = (score: number, crowdEnergy?: number, accuracy?: number, track?: MusicTrack) => {
+    const handleRhythmComplete = (score: number, crowdEnergy?: number, accuracy?: number, track?: MusicTrack, stats?: RhythmPerformanceStats) => {
+        if (stats && stats.totalNotes > 0) {
+            const agg = rhythmStatsRef.current;
+            agg.runs += 1;
+            agg.score += stats.score;
+            agg.crowdEnergySum += stats.crowdEnergy;
+            agg.hitNotes += stats.hitNotes;
+            agg.totalNotes += stats.totalNotes;
+            agg.maxCombo = Math.max(agg.maxCombo, stats.maxCombo);
+            agg.perfectHits += stats.perfectHits;
+            agg.greatHits += stats.greatHits;
+            agg.goodHits += stats.goodHits;
+            agg.missCount += stats.missCount;
+            agg.earlyHits += stats.earlyHits;
+            agg.lateHits += stats.lateHits;
+            agg.crankHits += stats.crankHits;
+        }
         if (track) {
             setPlayedTracks(prev => [...prev, track]);
         }
@@ -1048,7 +1093,16 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
         setActiveForcedTrack(null);
         setCareerDirectorTune(null);
         if (isCareerMode) {
-            addLog(`📢 ${schoolDirectorName}: "Great execution on that run! Horns down, stay locked in for the next down!"`);
+            const acc = accuracy ?? (stats && stats.totalNotes > 0 ? stats.hitNotes / stats.totalNotes : 0.75);
+            if (acc >= 0.86) {
+                addLog(`📢 ${schoolDirectorName}: "Outstanding work on your part! Razor-sharp timing — keep that energy rolling!"`);
+            } else if (acc >= 0.70) {
+                addLog(`📢 ${schoolDirectorName}: "Solid run! Keep your eyes up on the ladder and stay locked in the pocket."`);
+            } else if (acc >= 0.45) {
+                addLog(`📢 ${schoolDirectorName}: "A little shaky on that cue — tighten up your timing for the next call!"`);
+            } else {
+                addLog(`📢 ${schoolDirectorName}: "Tough rep — shake it off, watch the ictus, and lock back in!"`);
+            }
         }
         
         // Gain a band clip
@@ -2405,20 +2459,41 @@ export const GameDay: React.FC<GameDayProps> = ({ gameState, onEndGame, setGameS
 
                  {phase === 'RESULTS' && !isPlayingTune && (() => {
                      const isWin = isGame ? (homeScore > awayScore) : true;
+                     const agg = rhythmStatsRef.current;
+                     const hasRealStats = agg.runs > 0 && agg.totalNotes > 0;
+                     const realAccuracy = hasRealStats ? Math.min(1, agg.hitNotes / agg.totalNotes) : (isWin ? 0.88 : 0.65);
+                     const realCrowdEnergy = hasRealStats
+                         ? Math.round(agg.crowdEnergySum / agg.runs)
+                         : (isWin ? Math.min(100, Math.floor(55 + momentum * 0.45)) : Math.max(25, Math.floor(momentum * 0.5)));
+                     const isCareerSoloResult = isCareerMode && Boolean(gameState?.career);
+                     const careerSection = isCareerSoloResult && gameState?.career
+                         ? getSectionDisplayName(gameState, gameState.career.instrument)
+                         : undefined;
                      const evalData = evaluatePerformance({
-                         score: homeScore,
-                         opponentScore: awayScore,
+                         score: isCareerSoloResult && hasRealStats ? agg.score : homeScore,
+                         opponentScore: isCareerSoloResult ? 0 : awayScore,
                          opponentName: opponentData.identity.schoolName,
-                         crowdEnergy: isWin ? Math.min(100, Math.floor(55 + momentum * 0.45)) : Math.max(25, Math.floor(momentum * 0.5)),
-                         accuracy: isWin ? 0.88 : 0.65,
-                         totalNotes: (playedTracks.length || 1) * 60,
-                         hitNotes: isWin ? Math.floor((playedTracks.length || 1) * 52) : Math.floor((playedTracks.length || 1) * 38),
-                         maxCombo: isWin ? 32 : 12,
-                         crankHits: isWin ? 10 : 2,
+                         crowdEnergy: realCrowdEnergy,
+                         accuracy: realAccuracy,
+                         totalNotes: hasRealStats ? agg.totalNotes : (playedTracks.length || 1) * 60,
+                         hitNotes: hasRealStats ? agg.hitNotes : (isWin ? Math.floor((playedTracks.length || 1) * 52) : Math.floor((playedTracks.length || 1) * 38)),
+                         maxCombo: hasRealStats ? agg.maxCombo : (isWin ? 32 : 12),
+                         perfectHits: hasRealStats ? agg.perfectHits : undefined,
+                         greatHits: hasRealStats ? agg.greatHits : undefined,
+                         goodHits: hasRealStats ? agg.goodHits : undefined,
+                         missCount: hasRealStats ? agg.missCount : undefined,
+                         earlyHits: hasRealStats ? agg.earlyHits : undefined,
+                         lateHits: hasRealStats ? agg.lateHits : undefined,
+                         crankHits: hasRealStats ? agg.crankHits : (isWin ? 10 : 2),
                          directorName: gameState?.director?.name || 'DR. MARCUS PAYNE',
                          directorTitle: schoolDirectorName ? 'DIRECTOR OF BANDS' : 'HEAD BAND DIRECTOR',
                          trackTitle: playedTracks.length > 0 ? playedTracks.map(t => t.title).join(' / ') : (isGame ? 'HALFTIME FIELD SHOW' : 'GAME DAY PERFORMANCE'),
-                         performanceType: isBattle ? 'STAND BATTLE' : (isConcert ? 'CONCERT FESTIVAL' : (isParade ? 'PARADE SHOWCASE' : 'GAME DAY CLASSIC'))
+                         performanceType: isCareerSoloResult
+                             ? `${(careerSection || 'SECTION').toUpperCase()} GRADE`
+                             : (isBattle ? 'STAND BATTLE' : (isConcert ? 'CONCERT FESTIVAL' : (isParade ? 'PARADE SHOWCASE' : 'GAME DAY CLASSIC'))),
+                         isCareerSolo: isCareerSoloResult,
+                         playerName: gameState?.career?.playerName,
+                         sectionName: careerSection
                      });
 
                      return (

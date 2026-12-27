@@ -39,8 +39,60 @@ export type CameraAngle =
   | 'GUARD'
   | 'CROWD';
 
+export interface RhythmPerformanceStats {
+  score: number;
+  crowdEnergy: number;
+  accuracy: number;
+  totalNotes: number;
+  hitNotes: number;
+  maxCombo: number;
+  perfectHits: number;
+  greatHits: number;
+  goodHits: number;
+  missCount: number;
+  earlyHits: number;
+  lateHits: number;
+  crankHits: number;
+}
+
+const getSectionCameraAngle = (inst?: InstrumentType): CameraAngle => {
+  switch (inst) {
+    case InstrumentType.SNARE:
+      return 'SNARE';
+    case InstrumentType.TENOR_QUADS:
+    case InstrumentType.TENOR_CHEST:
+    case InstrumentType.TENOR_WAIST:
+      return 'TENOR';
+    case InstrumentType.BASS:
+    case InstrumentType.CYMBAL:
+      return 'DRUMLINE';
+    case InstrumentType.TRUMPET:
+      return 'TRUMPET';
+    case InstrumentType.TROMBONE:
+      return 'TROMBONE';
+    case InstrumentType.MELLOPHONE:
+    case InstrumentType.BARITONE:
+      return 'BRASS';
+    case InstrumentType.TUBA:
+      return 'TUBA';
+    case InstrumentType.PICCOLO:
+    case InstrumentType.FLUTE:
+    case InstrumentType.CLARINET:
+    case InstrumentType.SAX:
+      return 'WOODWINDS';
+    case InstrumentType.MACE:
+      return 'DRUM_MAJOR';
+    case InstrumentType.MAJORETTE:
+      return 'MAJORETTES';
+    case InstrumentType.GUARD:
+      return 'GUARD';
+    default:
+      return 'BRASS';
+  }
+};
+
 interface RhythmGameProps {
-  onComplete: (score: number, crowdEnergy: number, accuracy?: number, playedTrack?: MusicTrack) => void;
+  onComplete: (score: number, crowdEnergy: number, accuracy?: number, playedTrack?: MusicTrack, stats?: RhythmPerformanceStats) => void;
   onCaptureMoment?: (moment: Moment) => void;
   difficulty: 'easy' | 'medium' | 'hard';
   uniform?: Uniform;
@@ -239,18 +291,33 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     const [crankHits, setCrankHits] = useState(0);
     const [evaluationData, setEvaluationData] = useState<PerformanceGradeOverviewData | null>(null);
 
+    // Career Solo Mode Detection (player plays for themselves, camera locked on their section)
+    const isCareerStudent = gameState?.mode === 'CAREER';
+    const isCareerSolo = isCareerStudent && Boolean(gameState?.career) && !autoPlay;
+    const careerPlayerInstrument = gameState?.career?.instrument;
+    const careerSectionAngle = getSectionCameraAngle(careerPlayerInstrument);
+
     // Camera & Student POV Cam State
-    const [cameraAngle, setCameraAngle] = useState<CameraAngle>('WIDE');
-    const [manualCameraLock, setManualCameraLock] = useState(false);
+    const [cameraAngle, setCameraAngle] = useState<CameraAngle>(() => (isCareerSolo ? careerSectionAngle : 'WIDE'));
+    const [manualCameraLock, setManualCameraLock] = useState<boolean>(() => isCareerSolo);
+    const [sectionFocusMode, setSectionFocusMode] = useState<boolean>(() => isCareerSolo);
     const [showCameraMenu, setShowCameraMenu] = useState(false);
     const [isStudentCam, setIsStudentCam] = useState(false);
     const [studentCamSection, setStudentCamSection] = useState<string>('');
     const [studentCamMemberId, setStudentCamMemberId] = useState<string>('');
 
+    useEffect(() => {
+        if (isCareerSolo && !forcedCameraAngle) {
+            setCameraAngle(careerSectionAngle);
+            setManualCameraLock(true);
+            setSectionFocusMode(true);
+        }
+    }, [isCareerSolo, careerSectionAngle, forcedCameraAngle]);
+
     const effectiveCameraAngle: CameraAngle = forcedCameraAngle || cameraAngle;
 
     useEffect(() => {
-        if (isPaused || manualCameraLock || forcedCameraAngle || isStudentCam) return;
+        if (isPaused || manualCameraLock || forcedCameraAngle || isStudentCam || sectionFocusMode || isCareerSolo) return;
         
         const angles: CameraAngle[] = [
             'WIDE',
@@ -270,13 +337,22 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
             setCameraAngle(angles[angleIdx]);
         }, 7000);
         return () => clearInterval(interval);
-    }, [isPaused, manualCameraLock, forcedCameraAngle, isStudentCam]);
+    }, [isPaused, manualCameraLock, forcedCameraAngle, isStudentCam, sectionFocusMode, isCareerSolo]);
 
     const handleSelectCamera = (angle: CameraAngle) => {
         setIsStudentCam(false);
+        setSectionFocusMode(false);
         setCameraAngle(angle);
         setManualCameraLock(angle !== 'WIDE');
         if (onCameraAngleChange) onCameraAngleChange(angle);
+    };
+
+    const handleEnableSectionFocus = () => {
+        setIsStudentCam(false);
+        setSectionFocusMode(true);
+        setCameraAngle(careerSectionAngle);
+        setManualCameraLock(true);
+        setShowCameraMenu(false);
     };
 
     const getCameraTransform = () => {
@@ -340,6 +416,11 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     const pauseTimeRef = useRef<number>(0); 
     const totalPauseDurationRef = useRef<number>(0); 
     const lastNoteTime = useRef<number>(0);
+    const timeLeftRef = useRef<number>(environment === 'PARADE' ? 120 : 60);
+
+    useEffect(() => {
+        timeLeftRef.current = timeLeft;
+    }, [timeLeft]);
     
     const statsRef = useRef({ 
         score, 
@@ -536,11 +617,21 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     }, [activeCamMembers, studentCamMemberId]);
     const activeCamMember: BandMember | null = activeCamMembers[activeCamMemberIndex] || null;
 
-    // Audio Mix Priority: Student Cam makes selected member's instrument loudest; manual broadcast cam gently focuses section; auto-cam stays balanced full-band
+    const careerSectionGroup = useMemo(() => {
+        if (!isCareerSolo || !gameState?.career) return null;
+        const playerMeta = getCamSectionMeta(gameState.career.instrument);
+        return studentCamSections.find(s => s.key === playerMeta.key) || studentCamSections[0] || null;
+    }, [isCareerSolo, gameState?.career, studentCamSections, gameState?.sectionNames, gameState?.identity?.sectionNames]);
+
+    const careerSectionLabel = careerSectionGroup?.label || (careerPlayerInstrument ? getSectionDisplayName(gameState, careerSectionAngle) : 'Your Section');
+
+    // Audio Mix Priority: Career Solo & Student Cam make your instrument loudest; manual broadcast cam gently focuses section; auto-cam stays balanced full-band
     useEffect(() => {
         if (playState === 'PLAYING' && !isPaused) {
             if (isStudentCam && activeCamMember) {
                 soundManager.setStudentCamFocus(activeCamMember.instrument);
+            } else if (isCareerSolo && sectionFocusMode && careerPlayerInstrument) {
+                soundManager.setStudentCamFocus(careerPlayerInstrument);
             } else if (manualCameraLock || forcedCameraAngle) {
                 soundManager.setFocusedSection(effectiveCameraAngle, false);
             } else {
@@ -552,7 +643,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         return () => {
             soundManager.setFocusedSection(null, false);
         };
-    }, [effectiveCameraAngle, manualCameraLock, forcedCameraAngle, playState, isPaused, isStudentCam, activeCamMember]);
+    }, [effectiveCameraAngle, manualCameraLock, forcedCameraAngle, playState, isPaused, isStudentCam, activeCamMember, isCareerSolo, sectionFocusMode, careerPlayerInstrument]);
 
     const enableStudentCam = () => {
         if (studentCamSections.length === 0) return;
@@ -570,6 +661,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
             targetMember = targetSec.members.find(m => m.id === studentCamMemberId) || targetSec.members[0];
         }
 
+        setSectionFocusMode(false);
         setStudentCamSection(targetSec.key);
         if (targetMember) setStudentCamMemberId(targetMember.id);
         setIsStudentCam(true);
@@ -666,7 +758,35 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         }
 
         hasCompletedRef.current = false;
-        setTimeLeft(environment === 'PARADE' ? 120 : 60);
+        const initialTime = environment === 'PARADE' ? 120 : 60;
+        timeLeftRef.current = initialTime;
+        setTimeLeft(initialTime);
+
+        lastNoteTime.current = 0;
+        totalPauseDurationRef.current = 0;
+        pauseTimeRef.current = 0;
+        crankMeterRef.current = 0;
+        isCrankingRef.current = false;
+        lastSyncedCrankRef.current = 0;
+        setCrankMeter(0);
+        setIsCranking(false);
+        setHealth(50);
+        setIsPaused(false);
+        setHitFeedbacks([]);
+        statsRef.current = {
+            score: 0,
+            crowdEnergy: 50,
+            hitNotes: 0,
+            totalNotes: 0,
+            maxCombo: 0,
+            perfectHits: 0,
+            greatHits: 0,
+            goodHits: 0,
+            missCount: 0,
+            earlyHits: 0,
+            lateHits: 0,
+            crankHits: 0
+        };
 
         setScore(0);
         setCombo(0);
@@ -692,7 +812,9 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
             if (track.duration) {
                 const [mins, secs] = track.duration.split(':').map(Number);
                 if (!isNaN(mins) && !isNaN(secs)) {
-                    setTimeLeft(mins * 60 + secs);
+                    const dur = Math.max(10, mins * 60 + secs);
+                    timeLeftRef.current = dur;
+                    setTimeLeft(dur);
                 }
             }
             if (track.audioUrl && track.audioUrl.trim() !== '') {
@@ -700,10 +822,13 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 audioRef.current.volume = isCrankingRef.current ? 1.0 : 0.5;
                 audioRef.current.addEventListener('loadedmetadata', () => {
                     if (audioRef.current && !isNaN(audioRef.current.duration)) {
-                        setTimeLeft(Math.ceil(audioRef.current.duration));
+                        const dur = Math.max(1, Math.ceil(audioRef.current.duration));
+                        timeLeftRef.current = dur;
+                        setTimeLeft(dur);
                     }
                 });
                 audioRef.current.addEventListener('ended', () => {
+                    timeLeftRef.current = 0;
                     setTimeLeft(0);
                 });
                 audioRef.current.addEventListener('error', (e) => {
@@ -760,20 +885,23 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
 
         const noteTravelTime = 1500; 
 
-        // Note Spawner
+        // Note Spawner (stops spawning in final ~2s so notes never finish unreachable)
         const spawnInterval = setInterval(() => {
             if (isPaused) return;
+            if (timeLeftRef.current <= 2) return;
 
             const time = Date.now() - startTimeRef.current - totalPauseDurationRef.current;
             
             if (time - lastNoteTime.current > spawnRate) {
                 const lane = Math.floor(Math.random() * 4);
                 spawnNote(time + noteTravelTime, lane);
+                statsRef.current.totalNotes += 1;
                 setTotalNotes(prev => prev + 1); 
                 
                 if (difficulty !== 'easy' && Math.random() > 0.8) {
                     const lane2 = (lane + Math.floor(Math.random() * 3) + 1) % 4;
                     spawnNote(time + noteTravelTime, lane2);
+                    statsRef.current.totalNotes += 1;
                     setTotalNotes(prev => prev + 1);
                 }
                 lastNoteTime.current = time;
@@ -786,9 +914,15 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
 
             // Use audio duration to set time left if it is an audio file
             if (audioRef.current && !isNaN(audioRef.current.duration)) {
-                setTimeLeft(Math.max(0, Math.ceil(audioRef.current.duration - audioRef.current.currentTime)));
+                const nextTime = Math.max(0, Math.ceil(audioRef.current.duration - audioRef.current.currentTime));
+                timeLeftRef.current = nextTime;
+                setTimeLeft(nextTime);
             } else {
-                 setTimeLeft(prev => Math.max(0, prev - 1));
+                setTimeLeft(prev => {
+                    const nextTime = Math.max(0, prev - 1);
+                    timeLeftRef.current = nextTime;
+                    return nextTime;
+                });
             }
         }, 1000);
 
@@ -815,7 +949,6 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 score, 
                 crowdEnergy, 
                 hitNotes, 
-                totalNotes,
                 maxCombo,
                 perfectHits,
                 greatHits,
@@ -825,39 +958,48 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 lateHits,
                 crankHits
             } = statsRef.current;
-            const accuracy = totalNotes > 0 ? (hitNotes / totalNotes) : 0;
+            const judgedNotes = hitNotes + missCount;
+            const accuracy = judgedNotes > 0 ? Math.min(1, hitNotes / judgedNotes) : 0;
+            const perfStats: RhythmPerformanceStats = {
+                score,
+                crowdEnergy,
+                accuracy,
+                totalNotes: judgedNotes,
+                hitNotes,
+                maxCombo,
+                perfectHits,
+                greatHits,
+                goodHits,
+                missCount,
+                earlyHits,
+                lateHits,
+                crankHits
+            };
             
             if (autoPlay) {
                 // When automatically observing other bands, bypass player report card
                 const timeout = setTimeout(() => {
-                    onComplete(score, crowdEnergy, accuracy, currentTrack || undefined);
+                    onComplete(score, crowdEnergy, accuracy, currentTrack || undefined, perfStats);
                 }, 0);
                 return () => clearTimeout(timeout);
             } else {
                 // Compute comprehensive grade overview
                 const evalData = evaluatePerformance({
-                    score,
-                    crowdEnergy,
-                    accuracy,
-                    totalNotes,
-                    hitNotes,
-                    maxCombo,
-                    perfectHits,
-                    greatHits,
-                    goodHits,
-                    missCount,
-                    earlyHits,
-                    lateHits,
-                    crankHits,
+                    ...perfStats,
                     trackTitle: currentTrack?.title || (tuneType === 'FIELD_SHOW' ? 'HALFTIME FIELD SHOW' : 'STAND PERFORMANCE'),
                     directorName: director?.name || gameState?.director?.name || 'DR. MARCUS PAYNE',
                     directorTitle: 'DIRECTOR OF BANDS',
-                    performanceType: tuneType === 'FIELD_SHOW' ? 'FIELD SHOW' : (isMarching ? 'MARCHING' : 'STAND PERFORMANCE')
+                    performanceType: isCareerSolo
+                        ? `${careerSectionLabel.toUpperCase()} CHECK`
+                        : (tuneType === 'FIELD_SHOW' ? 'FIELD SHOW' : (isMarching ? 'MARCHING' : 'STAND PERFORMANCE')),
+                    isCareerSolo,
+                    playerName: gameState?.career?.playerName,
+                    sectionName: careerSectionLabel
                 });
                 setEvaluationData(evalData);
             }
         }
-    }, [timeLeft, playState, onComplete, autoPlay, currentTrack, director, gameState?.director?.name, isMarching, tuneType]);
+    }, [timeLeft, playState, onComplete, autoPlay, currentTrack, director, gameState?.director?.name, gameState?.career?.playerName, isMarching, tuneType, isCareerSolo, careerSectionLabel]);
 
     // Juice: Shake & Impact Decay
     useEffect(() => {
@@ -1104,6 +1246,8 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     const handleMiss = (count: number) => {
         if (isAutopilotRef.current) return;
         setCombo(0);
+        statsRef.current.missCount += count;
+        statsRef.current.crowdEnergy = Math.max(0, statsRef.current.crowdEnergy - (isCrankingRef.current ? 5 : 2));
         setMissCount(m => m + count);
         const penalty = isCrankingRef.current ? 10 : 5; // Higher penalty for cranking
         setHealth(h => Math.max(0, h - (penalty * count)));
@@ -1209,9 +1353,22 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 setCrankMeter(c => Math.min(100, c + (points > 100 ? 5 : 2)));
             }
 
-            setScore(s => s + Math.floor(points * scoreMultiplier));
+            const gainedScore = Math.floor(points * scoreMultiplier);
+            const energyGain = points > 100 ? 2 : 1;
+            statsRef.current.score += gainedScore;
+            statsRef.current.hitNotes += 1;
+            statsRef.current.crowdEnergy = Math.min(100, statsRef.current.crowdEnergy + energyGain);
+            if (points === 200) statsRef.current.perfectHits += 1;
+            else if (points === 100) statsRef.current.greatHits += 1;
+            else statsRef.current.goodHits += 1;
+            if (note.timestamp > currentTime + 25) statsRef.current.earlyHits += 1;
+            else if (note.timestamp < currentTime - 25) statsRef.current.lateHits += 1;
+            if (isCrankingRef.current) statsRef.current.crankHits += 1;
+
+            setScore(s => s + gainedScore);
             setCombo(c => {
                 const next = c + 1;
+                statsRef.current.maxCombo = Math.max(statsRef.current.maxCombo, next);
                 setMaxCombo(m => Math.max(m, next));
                 // Dynamic Crowd Roar Swell at combo milestones (10, 25, 50, 75, 100+)
                 if (next === 10 || next === 25 || next === 50 || next === 75 || next === 100 || (next > 100 && next % 50 === 0)) {
@@ -1223,7 +1380,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 return next;
             });
             setHitNotes(h => h + 1);
-            setCrowdEnergy(e => Math.min(100, e + (points > 100 ? 2 : 1)));
+            setCrowdEnergy(e => Math.min(100, e + energyGain));
             setHealth(h => Math.min(100, h + 1));
             addHitFeedback(text, color, lane);
             
@@ -1292,7 +1449,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     };
 
 
-    const isCareerStudent = gameState?.mode === 'CAREER';
+    // (isCareerStudent declared above near camera state)
 
     // In Career Mode, the school director calls the tune automatically based on performance type
     const careerSelectedTrack = useMemo(() => {
@@ -1348,13 +1505,17 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                         </div>
                         
                         <blockquote className="text-lg sm:text-2xl font-black text-white mb-4 italic tracking-wide">
-                            "BAND! ATTENTION! WE ARE RUNNING: <span className="text-yellow-400 underline decoration-yellow-500">{careerSelectedTrack.title}</span>!"
+                            "{careerSelectedTrack.title}!" — <span className="text-yellow-400">{gameState?.career?.playerName ? `${gameState.career.playerName}, ` : ''}you're up on {careerPlayerInstrument || 'your horn'}!</span>
                         </blockquote>
 
                         <div className="bg-black/60 p-3 rounded-lg border border-gray-700 flex flex-wrap justify-around items-center gap-2 text-xs mb-4">
                             <div>
-                                <span className="text-gray-400 uppercase text-[10px] block">Artist</span>
-                                <span className="font-bold text-gray-200">{careerSelectedTrack.artist}</span>
+                                <span className="text-gray-400 uppercase text-[10px] block">Your Part</span>
+                                <span className="font-bold text-emerald-400">{careerPlayerInstrument || 'Student'}</span>
+                            </div>
+                            <div>
+                                <span className="text-gray-400 uppercase text-[10px] block">Section</span>
+                                <span className="font-bold text-yellow-300">{careerSectionLabel}</span>
                             </div>
                             <div>
                                 <span className="text-gray-400 uppercase text-[10px] block">Tempo</span>
@@ -1367,7 +1528,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                         </div>
 
                         <p className="text-xs text-gray-300 font-bold uppercase tracking-wider mb-2">
-                            "Count-off in 4! Hold your horn steady and watch the ictus!"
+                            "Camera's locked on {careerSectionLabel}. Play YOUR part clean and stay in the pocket!"
                         </p>
                     </div>
 
@@ -1614,6 +1775,12 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
 
                 {/* HUD Elements */}
                 <div className="absolute top-4 left-4 z-20 pointer-events-none">
+                    {isCareerSolo && (
+                        <div className="mb-1.5 inline-flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-400/80 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                            <span>🎯</span>
+                            <span>YOUR PART · {careerSectionLabel}</span>
+                        </div>
+                    )}
                     <div className="text-4xl font-pixel text-white italic drop-shadow-md">
                         SCORE <span className="text-yellow-400">{score}</span>
                     </div>
@@ -1682,7 +1849,14 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                      )}
                      <button
                          type="button"
-                         onClick={() => isStudentCam ? setIsStudentCam(false) : enableStudentCam()}
+                         onClick={() => {
+                             if (isStudentCam) {
+                                 setIsStudentCam(false);
+                                 if (isCareerSolo) setSectionFocusMode(true);
+                             } else {
+                                 enableStudentCam();
+                             }
+                         }}
                          className={`h-12 px-3 border-2 font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[2px_2px_0_0_#000] transition-colors cursor-pointer ${
                              isStudentCam
                                  ? 'bg-emerald-500 text-black border-white'
@@ -1708,7 +1882,20 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                  🎥
                              </button>
                              {showCameraMenu && (
-                                 <div className="absolute right-0 top-14 w-48 bg-black/95 border-2 border-white/40 p-1.5 shadow-2xl flex flex-col gap-1 z-50 max-h-72 overflow-y-auto">
+                                 <div className="absolute right-0 top-14 w-52 bg-black/95 border-2 border-white/40 p-1.5 shadow-2xl flex flex-col gap-1 z-50 max-h-72 overflow-y-auto">
+                                     {isCareerSolo && (
+                                         <button
+                                             type="button"
+                                             onClick={handleEnableSectionFocus}
+                                             className={`px-2 py-1.5 text-left text-[10px] font-black uppercase tracking-wider cursor-pointer border-b border-white/15 ${
+                                                 sectionFocusMode && !isStudentCam
+                                                     ? 'bg-amber-400 text-black'
+                                                     : 'text-amber-300 hover:bg-white/10'
+                                             }`}
+                                         >
+                                             🎯 My Section ({careerSectionLabel})
+                                         </button>
+                                     )}
                                      <button
                                          type="button"
                                          onClick={() => isStudentCam ? setIsStudentCam(false) : enableStudentCam()}
@@ -1718,7 +1905,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                  : 'text-emerald-300 hover:bg-white/10'
                                          }`}
                                      >
-                                         👤 Student Cam (Member POV)
+                                         👤 Student Cam (Solo POV)
                                      </button>
                                      {([
                                          { id: 'WIDE', label: 'Auto Camera' },
@@ -1738,7 +1925,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                              type="button"
                                              onClick={() => { handleSelectCamera(cam.id); setShowCameraMenu(false); }}
                                              className={`px-2 py-1 text-left text-[10px] font-bold uppercase tracking-wider cursor-pointer ${
-                                                 !isStudentCam && effectiveCameraAngle === cam.id
+                                                 !isStudentCam && !sectionFocusMode && effectiveCameraAngle === cam.id
                                                      ? 'bg-amber-400 text-black'
                                                      : 'text-gray-200 hover:bg-white/10'
                                              }`}
@@ -1765,7 +1952,10 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                              </div>
                              <button
                                  type="button"
-                                 onClick={() => setIsStudentCam(false)}
+                                 onClick={() => {
+                                     setIsStudentCam(false);
+                                     if (isCareerSolo) setSectionFocusMode(true);
+                                 }}
                                  className="text-[10px] font-bold text-slate-300 hover:text-white uppercase cursor-pointer"
                              >
                                  Exit POV
@@ -1925,6 +2115,88 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    ) : isCareerSolo && sectionFocusMode && !forcedCameraAngle && careerSectionGroup ? (
+                        <div className="relative w-full h-full flex flex-col items-center justify-center overflow-hidden">
+                            {/* Section Spotlight Glow */}
+                            <div
+                                className="absolute inset-0 pointer-events-none"
+                                style={{
+                                    background: `radial-gradient(circle at 50% 52%, ${gameState?.identity?.secondaryColor || '#f59e0b'}28 0%, ${gameState?.identity?.primaryColor || '#1e3a8a'}30 42%, rgba(0,0,0,0.82) 78%)`
+                                }}
+                            />
+                            {/* Zoomed-in Section Label */}
+                            <div className="absolute top-3 left-3 z-30 bg-black/85 border border-amber-400/70 px-3 py-1.5 shadow-lg pointer-events-none">
+                                <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                                    <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse inline-block" />
+                                    <span>SECTION CAM · {careerSectionLabel}</span>
+                                </div>
+                                <div className="text-[9px] font-mono text-gray-300 uppercase mt-0.5">
+                                    {gameState?.career?.playerName || 'You'} · {careerPlayerInstrument} LOUDEST
+                                </div>
+                            </div>
+                            {/* Turf / Riser Floor Highlight */}
+                            <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/70 via-black/25 to-transparent pointer-events-none" />
+                            {/* Zoomed Section Lineup with YOU Centered */}
+                            {(() => {
+                                const secMembers = careerSectionGroup.members.slice(0, 5);
+                                const youMember = secMembers.find(m => m.id === 'career-player-pov') || careerSectionGroup.members.find(m => m.id === 'career-player-pov');
+                                const others = secMembers.filter(m => m.id !== youMember?.id).slice(0, 4);
+                                const leftCount = Math.floor(others.length / 2);
+                                const orderedSection = youMember
+                                    ? [...others.slice(0, leftCount), youMember, ...others.slice(leftCount)]
+                                    : secMembers;
+                                const memberCount = orderedSection.length;
+                                const sectionScale = memberCount <= 2 ? 1.38 : memberCount === 3 ? 1.25 : 1.08;
+                                return (
+                                    <div className="relative z-20 flex flex-col items-center justify-center w-full px-2 mt-8">
+                                        <div className="flex items-end justify-center gap-2 sm:gap-5 transform scale-105 sm:scale-110 transition-transform duration-500">
+                                            {orderedSection.map((member) => {
+                                                const isYou = member.id === 'career-player-pov' || (!!gameState?.career?.playerName && member.name.toLowerCase().includes(gameState.career.playerName.toLowerCase()));
+                                                const memberUniform = member.instrument === InstrumentType.MACE
+                                                    ? (dmUniform || uniform || DEFAULT_UNIFORMS[0])
+                                                    : member.instrument === InstrumentType.MAJORETTE
+                                                        ? (majoretteUniform || uniform || DEFAULT_UNIFORMS[0])
+                                                        : member.instrument === InstrumentType.GUARD
+                                                            ? (guardUniform || uniform || DEFAULT_UNIFORMS[0])
+                                                            : (uniform || DEFAULT_UNIFORMS[0]);
+                                                return (
+                                                    <div
+                                                        key={member.id}
+                                                        className={`relative flex flex-col items-center transition-transform duration-150 ${isYou ? 'z-30' : 'opacity-90 z-10'}`}
+                                                        style={{ transform: `scale(${isYou ? (combo > 15 ? 1.12 : 1.06) : 0.94})` }}
+                                                    >
+                                                        {isYou && (
+                                                            <div className="mb-1.5 px-2 py-0.5 bg-amber-400 text-black text-[10px] font-black uppercase tracking-wider border border-white shadow-[0_0_12px_rgba(251,191,36,0.9)] animate-bounce">
+                                                                ▼ YOU
+                                                            </div>
+                                                        )}
+                                                        <BandMemberVisual
+                                                            instrument={member.instrument}
+                                                            uniform={memberUniform}
+                                                            appearance={member.appearance}
+                                                            isPlaying={!isPaused}
+                                                            isMarching={isMarchingNow}
+                                                            pose={getMemberRhythmPose(member.instrument)}
+                                                            inStands={!isMarchingNow && !activeDrill && (environment === 'STADIUM' || environment === 'ARENA' || tuneType === 'STAND' || tuneType === 'STANDS' || tuneType === 'BATTLE')}
+                                                            scale={sectionScale}
+                                                            instrumentConfig={getInstrumentConfig(member.instrument)}
+                                                            maceConfig={instrumentDesigns?.mace}
+                                                            logoGrid={logoGrid}
+                                                            isCranking={isCranking && isYou}
+                                                            bandIdentity={gameState?.identity}
+                                                            customAssets={gameState?.customAssets}
+                                                        />
+                                                        {isYou && (
+                                                            <div className="mt-1 w-16 h-2.5 rounded-full bg-amber-400/50 blur-[2px] border border-amber-300/80" />
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
                         </div>
                     ) : activeDrill && drillFrameIndex !== undefined ? (
                         <div className="relative w-full h-full bg-green-800 border-4 border-white overflow-hidden">
@@ -2326,16 +2598,43 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 <PerformanceGradeOverview
                     data={evaluationData}
                     onContinue={() => {
-                        const { score, crowdEnergy, hitNotes, totalNotes } = statsRef.current;
-                        const accuracy = totalNotes > 0 ? (hitNotes / totalNotes) : 0;
+                        const {
+                            score,
+                            crowdEnergy,
+                            hitNotes,
+                            maxCombo,
+                            perfectHits,
+                            greatHits,
+                            goodHits,
+                            missCount,
+                            earlyHits,
+                            lateHits,
+                            crankHits
+                        } = statsRef.current;
+                        const judgedNotes = hitNotes + missCount;
+                        const accuracy = judgedNotes > 0 ? Math.min(1, hitNotes / judgedNotes) : 0;
                         setEvaluationData(null);
-                        onComplete(score, crowdEnergy, accuracy, currentTrack || undefined);
+                        onComplete(score, crowdEnergy, accuracy, currentTrack || undefined, {
+                            score,
+                            crowdEnergy,
+                            accuracy,
+                            totalNotes: judgedNotes,
+                            hitNotes,
+                            maxCombo,
+                            perfectHits,
+                            greatHits,
+                            goodHits,
+                            missCount,
+                            earlyHits,
+                            lateHits,
+                            crankHits
+                        });
                     }}
                     onRetry={() => {
                         setEvaluationData(null);
                         startGame(currentTrack || undefined);
                     }}
-                    performanceType={tuneType === 'FIELD_SHOW' ? 'FIELD SHOW' : (isMarching ? 'MARCHING' : 'STAND PERFORMANCE')}
+                    performanceType={isCareerSolo ? `${careerSectionLabel.toUpperCase()} CHECK` : (tuneType === 'FIELD_SHOW' ? 'FIELD SHOW' : (isMarching ? 'MARCHING' : 'STAND PERFORMANCE'))}
                     schoolColors={{ 
                         primary: gameState?.identity?.primaryColor || '#1e3a8a', 
                         secondary: gameState?.identity?.secondaryColor || '#f59e0b' 
