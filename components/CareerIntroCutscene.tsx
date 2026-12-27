@@ -3,6 +3,19 @@ import { Appearance, CareerState, GameState, InstrumentType, Uniform, CampusLoca
 import { DEFAULT_UNIFORMS, getSectionDisplayName } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
 import { soundManager } from '../services/soundManager';
+import homePorchImg from '../src/assets/images/cutscene_home_porch_1798415358694.jpg';
+import campusMoveInImg from '../src/assets/images/cutscene_campus_movein_1798415358538.jpg';
+import dormRoomImg from '../src/assets/images/cutscene_dorm_room_1798415358812.jpg';
+import bandCampFieldImg from '../src/assets/images/cutscene_band_camp_field_1798415359806.jpg';
+import bandCampLightsImg from '../src/assets/images/cutscene_band_camp_lights_1798415360496.jpg';
+
+const CUTSCENE_IMAGES = [
+    homePorchImg,
+    campusMoveInImg,
+    dormRoomImg,
+    bandCampFieldImg,
+    bandCampLightsImg,
+];
 
 export type CareerStartTab = 'DORM' | 'MAP' | 'PRACTICE' | 'SECTION';
 
@@ -779,35 +792,126 @@ export const CareerIntroCutscene: React.FC<CareerIntroCutsceneProps> = ({
                           { id: 'SEND_OFF', label: 'Campus', icon: '🎓' },
                       ];
 
-    // Background styling by chapter
-    const getSceneBg = () => {
-        switch (currentStep.chapter) {
-            case 'HOME':
-                return 'from-orange-950 via-amber-900 to-slate-950';
-            case 'MOVE_IN':
-                return 'from-sky-950 via-slate-900 to-slate-950';
-            case 'BAND_CAMP':
-                return 'from-emerald-950 via-slate-900 to-amber-950';
-            case 'SEND_OFF':
-            default:
-                return 'from-indigo-950 via-slate-900 to-amber-950';
+    // Preload all cutscene backdrops so scene transitions are instant
+    useEffect(() => {
+        CUTSCENE_IMAGES.forEach((src) => {
+            const img = new Image();
+            img.src = src;
+        });
+    }, []);
+
+    const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+    const sceneVisual = useMemo(() => {
+        const id = currentStep.id;
+        if (currentStep.chapter === 'HOME') {
+            return {
+                key: 'home_porch',
+                image: homePorchImg,
+                alt: 'Family brick house front porch with a packed SUV loaded with suitcases, boxes, and an instrument case',
+                fallbackBg: 'from-orange-950 via-amber-900 to-slate-950',
+                objectPos: 'object-[55%_55%] sm:object-[50%_58%]',
+                locationLabel: 'Home Front Porch · Packed & Ready',
+                accentGlow: 'rgba(251, 191, 36, 0.25)',
+                scrim: 'from-black/55 via-black/10 to-black/75',
+                kenBurns: id === 'home_ask_school' ? 'scale-[1.05]' : id === 'home_5' ? 'scale-[1.04] translate-x-[1%]' : 'scale-100',
+            };
         }
-    };
+        if (currentStep.chapter === 'MOVE_IN') {
+            if (id === 'move_3' || id === 'move_4' || id === 'move_choice') {
+                return {
+                    key: 'dorm_room',
+                    image: dormRoomImg,
+                    alt: 'Sunlit freshman dorm room with lofted bed, wooden desk, mini-fridge, closet, and half-unpacked moving boxes',
+                    fallbackBg: 'from-amber-950 via-stone-900 to-slate-950',
+                    objectPos: 'object-[50%_52%]',
+                    locationLabel: `${schoolName} · Freshman Dorm`,
+                    accentGlow: 'rgba(253, 224, 71, 0.22)',
+                    scrim: 'from-black/50 via-black/10 to-black/75',
+                    kenBurns: id === 'move_choice' ? 'scale-[1.04]' : 'scale-100',
+                };
+            }
+            return {
+                key: 'campus_movein',
+                image: campusMoveInImg,
+                alt: 'Historic brick university campus quad with welcome pennants, moving cart, and the packed family SUV parked by the dorm',
+                fallbackBg: 'from-sky-950 via-slate-900 to-slate-950',
+                objectPos: 'object-[64%_60%] sm:object-[50%_58%]',
+                locationLabel: `${schoolName} · Campus Move-In`,
+                accentGlow: 'rgba(56, 189, 248, 0.2)',
+                scrim: 'from-black/50 via-black/10 to-black/75',
+                kenBurns: id === 'move_bye' ? 'scale-[1.04] -translate-x-[1%]' : 'scale-100',
+            };
+        }
+        if (id === 'camp_choice_2' || currentStep.chapter === 'SEND_OFF') {
+            return {
+                key: 'stadium_lights',
+                image: bandCampLightsImg,
+                alt: 'College football stadium at twilight under blazing floodlights with brick arches and bright turf yard lines',
+                fallbackBg: 'from-indigo-950 via-slate-900 to-amber-950',
+                objectPos: 'object-[50%_45%]',
+                locationLabel: currentStep.chapter === 'SEND_OFF' ? `${schoolName} Stadium · Send-Off` : `${schoolName} Stadium · Camp Finale`,
+                accentGlow: 'rgba(251, 146, 60, 0.26)',
+                scrim: 'from-black/50 via-black/10 to-black/78',
+                kenBurns: currentStep.chapter === 'SEND_OFF' ? 'scale-[1.05]' : 'scale-100',
+            };
+        }
+        return {
+            key: 'band_camp_field',
+            image: bandCampFieldImg,
+            alt: 'Sunrise marching band practice field with yard lines, bleachers, water coolers, cones, drum and brass horn cases',
+            fallbackBg: 'from-emerald-950 via-slate-900 to-amber-950',
+            objectPos: 'object-[42%_60%] sm:object-[50%_58%]',
+            locationLabel: `Band Camp Field · 6:00 AM`,
+            accentGlow: 'rgba(251, 191, 36, 0.25)',
+            scrim: 'from-black/48 via-black/10 to-black/75',
+            kenBurns: currentStep.isDrill ? 'scale-[1.06]' : 'scale-100',
+        };
+    }, [currentStep.id, currentStep.chapter, currentStep.isDrill, schoolName]);
 
     const activeActor = currentStep.activeActor;
     const isBandCamp = currentStep.chapter === 'BAND_CAMP';
+    const hasInteractivePanel = Boolean(
+        currentStep.isDestinationPicker || currentStep.isDrill || (currentStep.choices && !choiceReply)
+    );
 
     const actorClass = (actor: SceneStep['activeActor']) =>
         activeActor === actor || activeActor === 'FAMILY'
-            ? 'scale-105 opacity-100 drop-shadow-[0_0_16px_rgba(251,191,36,0.55)] z-20'
-            : 'scale-90 opacity-60 z-10';
+            ? 'scale-[1.04] -translate-y-1 opacity-100 drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)] z-20'
+            : 'scale-[0.88] translate-y-0.5 opacity-80 drop-shadow-[0_4px_8px_rgba(0,0,0,0.55)] z-10';
 
     const rewardSummaryBadge = formatRewards(earned);
 
+    const renderActorSpot = (
+        key: SceneStep['activeActor'],
+        label: string,
+        labelClass: string,
+        node: React.ReactNode
+    ) => {
+        const isLit = activeActor === key || activeActor === 'FAMILY';
+        return (
+            <div className={`relative flex flex-col items-center transition-all duration-300 ease-out ${actorClass(key)}`}>
+                {isLit && (
+                    <div
+                        className="absolute -bottom-1 w-14 sm:w-20 h-4 rounded-full blur-md pointer-events-none"
+                        style={{ backgroundColor: 'rgba(251, 191, 36, 0.45)' }}
+                    />
+                )}
+                <div className="relative z-10 flex flex-col items-center">
+                    {node}
+                    <div className="w-10 sm:w-14 h-2 -mt-1.5 rounded-full bg-black/55 blur-[2px] pointer-events-none" />
+                </div>
+                <span className={`relative z-10 text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 mt-0.5 whitespace-nowrap tracking-wide border shadow-md ${labelClass}`}>
+                    {label}
+                </span>
+            </div>
+        );
+    };
+
     return (
         <div className="fixed inset-0 z-[120] bg-black flex flex-col font-mono text-white overflow-hidden">
-            {/* Top Header & Chapter Progress */}
-            <div className="bg-slate-950/95 border-b-2 border-yellow-500/60 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+            {/* Compact Top Header & Chapter Progress */}
+            <div className="bg-slate-950/95 border-b border-yellow-500/50 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto min-w-0">
                     {chapters.map((ch, idx) => {
                         const isActive = currentStep.chapter === ch.id;
@@ -846,108 +950,155 @@ export const CareerIntroCutscene: React.FC<CareerIntroCutsceneProps> = ({
                 </div>
             </div>
 
-            {/* Scene Stage */}
-            <div className={`relative flex-1 min-h-0 flex flex-col justify-between bg-gradient-to-b ${getSceneBg()} overflow-hidden`}>
-                {/* Environmental Backdrop Accents */}
+            {/* Scene Stage — Full-Bleed Illustrated Pixel Art Backdrop */}
+            <div className={`relative flex-1 min-h-0 flex flex-col justify-between bg-gradient-to-b ${sceneVisual.fallbackBg} overflow-hidden`}>
+                {/* Background Image with crossfade & gentle Ken Burns motion */}
+                {!failedImages[sceneVisual.key] && (
+                    <img
+                        key={sceneVisual.key}
+                        src={sceneVisual.image}
+                        alt={sceneVisual.alt}
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedImages(prev => ({ ...prev, [sceneVisual.key]: true }))}
+                        className={`absolute inset-0 w-full h-full object-cover transition-transform duration-[1800ms] ease-out motion-reduce:transition-none ${sceneVisual.objectPos} ${sceneVisual.kenBurns}`}
+                        style={{ imageRendering: 'pixelated' }}
+                    />
+                )}
+
+                {/* Atmospheric tint & contrast scrim so characters & scene captions pop */}
                 <div
-                    className="absolute inset-0 opacity-20 pointer-events-none"
+                    className={`absolute inset-0 bg-gradient-to-b ${sceneVisual.scrim} pointer-events-none`}
+                />
+                <div
+                    className="absolute inset-0 pointer-events-none"
                     style={{
-                        backgroundImage: isBandCamp
-                            ? 'repeating-linear-gradient(90deg, rgba(255,255,255,0.22) 0, rgba(255,255,255,0.22) 2px, transparent 2px, transparent 70px)'
-                            : `radial-gradient(circle at 50% 28%, ${secondaryColor}66 0%, transparent 60%)`,
+                        background: `radial-gradient(circle at 50% 65%, ${sceneVisual.accentGlow} 0%, transparent 58%)`,
                     }}
                 />
                 {isBandCamp && (
-                    <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-emerald-900/70 to-transparent pointer-events-none" />
+                    <div
+                        className="absolute inset-0 pointer-events-none opacity-[0.07]"
+                        style={{
+                            backgroundImage: 'repeating-linear-gradient(0deg, #000 0px, #000 1px, transparent 1px, transparent 3px)',
+                        }}
+                    />
                 )}
 
-                {/* Scene Title Pill */}
-                <div className="relative z-20 flex flex-col items-center pt-3 sm:pt-5 px-3">
-                    {currentStep.banner && (
-                        <div
-                            className="px-3 py-1 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] border-2 shadow-lg mb-1"
-                            style={{ backgroundColor: primaryColor, borderColor: secondaryColor, color: '#fff' }}
-                        >
-                            {currentStep.banner}
+                {/* Subtle Scene Location Header */}
+                <div className="relative z-20 flex items-start justify-between gap-2 pt-2.5 sm:pt-4 px-3 sm:px-5 pointer-events-none">
+                    <div className="min-w-0">
+                        {currentStep.banner && (
+                            <div
+                                className="inline-block px-2.5 py-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] border shadow-lg mb-1"
+                                style={{ backgroundColor: primaryColor, borderColor: secondaryColor, color: '#fff' }}
+                            >
+                                {currentStep.banner}
+                            </div>
+                        )}
+                        <div className="text-[11px] sm:text-xs text-white/95 font-bold tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] flex items-center gap-1.5 flex-wrap">
+                            <span>{sceneVisual.locationLabel}</span>
+                            <span aria-hidden="true" className="text-yellow-300">·</span>
+                            <span className="text-yellow-200">{currentStep.role}</span>
                         </div>
-                    )}
-                    <div className="text-[11px] sm:text-xs text-gray-300 font-bold uppercase tracking-wider text-center">
-                        {currentStep.role}
                     </div>
                 </div>
 
-                {/* Cast Lineup Stage */}
-                <div className="relative z-10 flex-1 min-h-0 flex items-end justify-center px-2 pb-2 sm:pb-4 overflow-hidden">
+                {/* Cast Lineup Stage grounded on the foreground */}
+                <div className="relative z-10 flex-1 min-h-0 flex items-end justify-center px-1 sm:px-4 pb-2 sm:pb-4 overflow-hidden">
                     {currentStep.chapter === 'HOME' || currentStep.chapter === 'SEND_OFF' ? (
-                        <div className="flex items-end justify-center gap-0.5 sm:gap-4 max-w-full">
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('NANA')}`}>
-                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.nanaOutfit} appearance={castAppearances.nanaApp} scale={0.72} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-black/75 px-1.5 py-0.5 border border-white/20 mt-0.5">NANA</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('MOM')}`}>
-                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.momOutfit} appearance={castAppearances.momApp} scale={0.78} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-black/75 px-1.5 py-0.5 border border-white/20 mt-0.5">MOM</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('PLAYER')}`}>
+                        <div className="flex items-end justify-center -space-x-2 sm:space-x-0 sm:gap-4 max-w-full">
+                            {renderActorSpot(
+                                'NANA',
+                                'NANA',
+                                'bg-black/80 text-white border-white/30',
+                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.nanaOutfit} appearance={castAppearances.nanaApp} scale={0.68} isPlaying={false} />
+                            )}
+                            {renderActorSpot(
+                                'MOM',
+                                'MOM',
+                                'bg-black/80 text-white border-white/30',
+                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.momOutfit} appearance={castAppearances.momApp} scale={0.74} isPlaying={false} />
+                            )}
+                            {renderActorSpot(
+                                'PLAYER',
+                                'YOU',
+                                'bg-yellow-400 text-black border-white',
                                 <BandMemberVisual
                                     instrument={career.instrument}
                                     showInstrument={currentStep.chapter === 'SEND_OFF'}
                                     uniform={currentStep.chapter === 'SEND_OFF' ? uniforms.bandUniform : uniforms.playerCasual}
                                     appearance={castAppearances.playerApp}
-                                    scale={0.86}
+                                    scale={0.82}
                                     isPlaying={currentStep.chapter === 'SEND_OFF'}
                                     bandIdentity={gameState?.identity}
                                 />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-yellow-400 text-black px-1.5 py-0.5 border border-white mt-0.5">YOU</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('DAD')}`}>
-                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.dadOutfit} appearance={castAppearances.dadApp} scale={0.8} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-black/75 px-1.5 py-0.5 border border-white/20 mt-0.5">DAD</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('SISTER')}`}>
-                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.sisterOutfit} appearance={castAppearances.sisterApp} scale={0.7} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-black/75 px-1.5 py-0.5 border border-white/20 mt-0.5">MAYA</span>
-                            </div>
+                            )}
+                            {renderActorSpot(
+                                'DAD',
+                                'DAD',
+                                'bg-black/80 text-white border-white/30',
+                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.dadOutfit} appearance={castAppearances.dadApp} scale={0.76} isPlaying={false} />
+                            )}
+                            {renderActorSpot(
+                                'SISTER',
+                                'MAYA',
+                                'bg-black/80 text-white border-white/30',
+                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.sisterOutfit} appearance={castAppearances.sisterApp} scale={0.66} isPlaying={false} />
+                            )}
                         </div>
                     ) : currentStep.chapter === 'MOVE_IN' ? (
-                        <div className="flex items-end justify-center gap-1 sm:gap-5 max-w-full">
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('MOM')}`}>
-                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.momOutfit} appearance={castAppearances.momApp} scale={0.78} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-black/75 px-1.5 py-0.5 border border-white/20 mt-0.5">MOM</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('DAD')}`}>
-                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.dadOutfit} appearance={castAppearances.dadApp} scale={0.8} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-black/75 px-1.5 py-0.5 border border-white/20 mt-0.5">DAD</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('PLAYER')}`}>
-                                <BandMemberVisual instrument={career.instrument} showInstrument={false} uniform={uniforms.playerCasual} appearance={castAppearances.playerApp} scale={0.88} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-yellow-400 text-black px-1.5 py-0.5 border border-white mt-0.5">YOU</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('JAY')}`}>
-                                <BandMemberVisual instrument={career.instrument} showInstrument={false} uniform={uniforms.jayOutfit} appearance={castAppearances.jayApp} scale={0.82} isPlaying={false} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-emerald-500 text-black px-1.5 py-0.5 border border-white/40 mt-0.5">JAY</span>
-                            </div>
+                        <div className="flex items-end justify-center gap-0.5 sm:gap-5 max-w-full">
+                            {renderActorSpot(
+                                'MOM',
+                                'MOM',
+                                'bg-black/80 text-white border-white/30',
+                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.momOutfit} appearance={castAppearances.momApp} scale={0.74} isPlaying={false} />
+                            )}
+                            {renderActorSpot(
+                                'DAD',
+                                'DAD',
+                                'bg-black/80 text-white border-white/30',
+                                <BandMemberVisual instrument={InstrumentType.TRUMPET} showInstrument={false} uniform={uniforms.dadOutfit} appearance={castAppearances.dadApp} scale={0.76} isPlaying={false} />
+                            )}
+                            {renderActorSpot(
+                                'PLAYER',
+                                'YOU',
+                                'bg-yellow-400 text-black border-white',
+                                <BandMemberVisual instrument={career.instrument} showInstrument={false} uniform={uniforms.playerCasual} appearance={castAppearances.playerApp} scale={0.84} isPlaying={false} />
+                            )}
+                            {renderActorSpot(
+                                'JAY',
+                                'JAY',
+                                'bg-emerald-500 text-black border-white/50',
+                                <BandMemberVisual instrument={career.instrument} showInstrument={false} uniform={uniforms.jayOutfit} appearance={castAppearances.jayApp} scale={0.78} isPlaying={false} />
+                            )}
                         </div>
                     ) : (
-                        <div className="flex items-end justify-center gap-2 sm:gap-7 max-w-full">
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('MIKE')}`}>
-                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.mikeApp} scale={0.86} isPlaying={activeActor === 'MIKE' || drillStarted} bandIdentity={gameState?.identity} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-blue-600 text-white px-1.5 py-0.5 border border-white/30 mt-0.5">MIKE (SL)</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('PLAYER')}`}>
-                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.playerApp} scale={0.94} isPlaying={drillStarted || drillDone} isCranking={drillDone && drillScore >= 3} bandIdentity={gameState?.identity} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-yellow-400 text-black px-1.5 py-0.5 border border-white mt-0.5">YOU</span>
-                            </div>
-                            <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('DIRECTOR')}`}>
-                                <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={uniforms.directorOutfit} appearance={castAppearances.directorApp} scale={0.9} isPlaying={drillStarted} />
-                                <span className="text-[9px] sm:text-[10px] font-black bg-amber-600 text-black px-1.5 py-0.5 border border-white/30 mt-0.5">DIRECTOR</span>
-                            </div>
+                        <div className="flex items-end justify-center gap-1.5 sm:gap-7 max-w-full">
+                            {renderActorSpot(
+                                'MIKE',
+                                'MIKE (SL)',
+                                'bg-blue-600 text-white border-white/40',
+                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.mikeApp} scale={0.82} isPlaying={activeActor === 'MIKE' || drillStarted} bandIdentity={gameState?.identity} />
+                            )}
+                            {renderActorSpot(
+                                'PLAYER',
+                                'YOU',
+                                'bg-yellow-400 text-black border-white',
+                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.playerApp} scale={0.9} isPlaying={drillStarted || drillDone} isCranking={drillDone && drillScore >= 3} bandIdentity={gameState?.identity} />
+                            )}
+                            {renderActorSpot(
+                                'DIRECTOR',
+                                'DIRECTOR',
+                                'bg-amber-500 text-black border-white/40',
+                                <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={uniforms.directorOutfit} appearance={castAppearances.directorApp} scale={0.86} isPlaying={drillStarted} />
+                            )}
                         </div>
                     )}
                 </div>
 
-                {/* Bottom Dialogue / Interaction Box */}
-                <div className="relative z-30 bg-slate-950/95 border-t-4 border-yellow-400 p-3 sm:p-5 max-h-[58vh] overflow-y-auto shrink-0 shadow-[0_-10px_40px_rgba(0,0,0,0.8)]">
+                {/* Bottom Dialogue / Interaction Box — Compact so the illustrated scenery stays front & center */}
+                <div className={`relative z-30 bg-slate-950/92 backdrop-blur-sm border-t-4 border-yellow-400 px-3 py-2.5 sm:px-5 sm:py-4 ${hasInteractivePanel ? 'max-h-[54vh]' : 'max-h-[38vh]'} overflow-y-auto shrink-0 shadow-[0_-10px_40px_rgba(0,0,0,0.85)]`}>
                     <div className="max-w-3xl mx-auto">
                         {/* Speaker Header */}
                         <div className="flex items-center justify-between gap-2 mb-1.5">
