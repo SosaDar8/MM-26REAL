@@ -896,7 +896,7 @@ export const CareerIntroCutscene: React.FC<CareerIntroCutsceneProps> = ({
                                     appearance={castAppearances.playerApp}
                                     scale={0.86}
                                     isPlaying={currentStep.chapter === 'SEND_OFF'}
-                                    bandIdentity={gameState.identity}
+                                    bandIdentity={gameState?.identity}
                                 />
                                 <span className="text-[9px] sm:text-[10px] font-black bg-yellow-400 text-black px-1.5 py-0.5 border border-white mt-0.5">YOU</span>
                             </div>
@@ -931,11 +931,11 @@ export const CareerIntroCutscene: React.FC<CareerIntroCutsceneProps> = ({
                     ) : (
                         <div className="flex items-end justify-center gap-2 sm:gap-7 max-w-full">
                             <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('MIKE')}`}>
-                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.mikeApp} scale={0.86} isPlaying={activeActor === 'MIKE' || drillStarted} bandIdentity={gameState.identity} />
+                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.mikeApp} scale={0.86} isPlaying={activeActor === 'MIKE' || drillStarted} bandIdentity={gameState?.identity} />
                                 <span className="text-[9px] sm:text-[10px] font-black bg-blue-600 text-white px-1.5 py-0.5 border border-white/30 mt-0.5">MIKE (SL)</span>
                             </div>
                             <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('PLAYER')}`}>
-                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.playerApp} scale={0.94} isPlaying={drillStarted || drillDone} isCranking={drillDone && drillScore >= 3} bandIdentity={gameState.identity} />
+                                <BandMemberVisual instrument={career.instrument} uniform={uniforms.bandUniform} appearance={castAppearances.playerApp} scale={0.94} isPlaying={drillStarted || drillDone} isCranking={drillDone && drillScore >= 3} bandIdentity={gameState?.identity} />
                                 <span className="text-[9px] sm:text-[10px] font-black bg-yellow-400 text-black px-1.5 py-0.5 border border-white mt-0.5">YOU</span>
                             </div>
                             <div className={`flex flex-col items-center transition-all duration-300 ${actorClass('DIRECTOR')}`}>
