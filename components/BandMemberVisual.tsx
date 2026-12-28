@@ -535,6 +535,61 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
         const xVal = transforms.x;
         const yVal = transforms.y;
 
+        const renderPlume = (heightClass: string, widthClass: string, topOffsetClass: string) => {
+            if (uniform.plumeColor === 'transparent') return null;
+            const pStyle = uniform.plumeStyle || 'classic';
+            if (pStyle === 'fountain') {
+                return (
+                    <div className={`absolute ${topOffsetClass} left-1/2 -translate-x-1/2 flex items-end justify-center pointer-events-none z-20`}>
+                        <div className="w-2.5 h-8 rounded-t-full -rotate-[22deg] translate-x-1 border border-black/25 opacity-95" style={{ backgroundColor: plumeColor }}></div>
+                        <div className="w-3.5 h-11 rounded-t-full border border-black/25 -mx-1 z-10 shadow-sm" style={{ backgroundColor: plumeColor }}>
+                            <div className="w-1 h-6 bg-white/30 rounded-full mx-auto mt-1"></div>
+                        </div>
+                        <div className="w-2.5 h-8 rounded-t-full rotate-[22deg] -translate-x-1 border border-black/25 opacity-95" style={{ backgroundColor: plumeColor }}></div>
+                        <div className="w-2 h-2 rounded-full bg-amber-300 border border-black/40 absolute -bottom-0.5 z-20"></div>
+                    </div>
+                );
+            }
+            if (pStyle === 'tall_burst') {
+                return (
+                    <div className={`absolute ${topOffsetClass} left-1/2 -translate-x-1/2 flex items-end justify-center pointer-events-none z-20`}>
+                        <div className="w-5 h-12 border border-black/25 rounded-t-[55%] relative overflow-hidden shadow-sm" style={{ backgroundColor: plumeColor, clipPath: 'polygon(10% 0, 90% 0, 68% 100%, 32% 100%)' }}>
+                            <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-1 bg-white/35"></div>
+                        </div>
+                        <div className="w-2.5 h-2 rounded-sm border border-black/40 absolute -bottom-0.5" style={{ backgroundColor: secondaryColor }}></div>
+                    </div>
+                );
+            }
+            if (pStyle === 'feather') {
+                return (
+                    <div className={`absolute ${topOffsetClass} left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-20`}>
+                        <div className="w-3.5 h-9 border border-black/25 relative shadow-sm transform rotate-[10deg]" style={{ backgroundColor: plumeColor, borderRadius: '80% 20% 50% 50%' }}>
+                            <div className="absolute inset-y-1 left-1 w-[1px] bg-white/45 rotate-6"></div>
+                        </div>
+                        <div className="w-2 h-2 rounded-full border border-black/40 -mt-1.5" style={{ backgroundColor: '#fbbf24' }}></div>
+                    </div>
+                );
+            }
+            return (
+                <div className={`absolute ${topOffsetClass} left-1/2 -translate-x-1/2 ${widthClass} ${heightClass} border border-black/20 ${uniform.hatVariant === 1 ? 'rounded-full' : 'rounded-t-lg'} z-20 shadow-sm`} style={{ backgroundColor: plumeColor }}>
+                    <div className="w-0.5 h-3/4 bg-white/25 mx-auto mt-1 rounded-full"></div>
+                </div>
+            );
+        };
+
+        const renderShakoTassel = () => {
+            if (!uniform.hasShakoTassel || view === 'BACK') return null;
+            return (
+                <>
+                    <div className="absolute bottom-1 inset-x-1 h-1 border-b-2 border-dotted pointer-events-none" style={{ borderColor: uniform.shoulderCordColor || '#fbbf24' }}></div>
+                    <div className="absolute top-3 -right-1 flex flex-col items-center pointer-events-none z-30">
+                        <div className="w-0.5 h-3.5" style={{ backgroundColor: uniform.shoulderCordColor || '#fbbf24' }}></div>
+                        <div className="w-2 h-2 rounded-b-md border border-black/30" style={{ backgroundColor: uniform.shoulderCordColor || '#fbbf24' }}></div>
+                    </div>
+                </>
+            );
+        };
+
         const customHat = renderCustomAsset('HAT', hatStyle);
         if (customHat) {
             hatContent = customHat;
@@ -543,15 +598,15 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                 case 'shako':
                 hatContent = (
                     <div className="w-12 h-10 relative border-2 border-black/40 shadow-lg" style={{ backgroundColor: uniform.hatColor }}>
-                        {uniform.plumeColor !== 'transparent' && (
-                            <div className={`absolute -top-6 left-1/2 -translate-x-1/2 w-3 h-8 border border-black/20 ${uniform.hatVariant === 1 ? 'rounded-full' : 'rounded-t-md'}`} style={{ backgroundColor: plumeColor }}></div>
-                        )}
-                        <div className="absolute top-2 w-full h-2 border-y border-black/10" style={{ backgroundColor: secondaryColor }}></div>
-                        {uniform.hatVariant === 1 && <div className="absolute bottom-2 w-full h-1 bg-white/20"></div>}
-                        {view === 'FRONT' && !isSideView && <div className="absolute bottom-1 left-1 right-1 h-1 bg-black/40 rounded-full"></div>}
+                        {renderPlume('h-8', 'w-3.5', uniform.plumeStyle === 'fountain' || uniform.plumeStyle === 'tall_burst' ? '-top-10' : '-top-6')}
+                        <div className="absolute top-2 w-full h-2 border-y border-black/15" style={{ backgroundColor: secondaryColor }}></div>
+                        {uniform.hatVariant === 1 && <div className="absolute bottom-2 w-full h-1 bg-white/25"></div>}
+                        {uniform.hatVariant === 2 && <div className="absolute top-0 w-full h-1.5" style={{ backgroundColor: '#fbbf24' }}></div>}
+                        {view === 'FRONT' && !isSideView && <div className="absolute bottom-0.5 left-1 right-1 h-1.5 bg-black/75 rounded-b-full"></div>}
                         {view === 'FRONT' && isSideView && <div className="absolute -bottom-0.5 -right-3 w-6 h-1.5 bg-black/85 rounded-r-full border border-black/40"></div>}
-                        {view === 'FRONT' && !isSideView && <div className="absolute top-1 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full border border-black/20" style={{ backgroundColor: secondaryColor }}></div>}
+                        {view === 'FRONT' && !isSideView && <div className="absolute top-1 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border border-black/30 shadow-sm flex items-center justify-center" style={{ backgroundColor: secondaryColor }}><div className="w-1.5 h-1.5 rounded-full bg-white/50"></div></div>}
                         {view === 'FRONT' && isSideView && <div className="absolute top-1 right-1 w-2.5 h-3 rounded-full border border-black/20" style={{ backgroundColor: secondaryColor }}></div>}
+                        {renderShakoTassel()}
                     </div>
                 );
                 break;
@@ -559,12 +614,78 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                 hatOffset = "-top-8";
                 hatContent = (
                     <div className="w-12 h-14 relative border-2 border-black/40 shadow-lg" style={{ backgroundColor: uniform.hatColor }}>
-                        {uniform.plumeColor !== 'transparent' && (
-                            <div className={`absolute -top-8 left-1/2 -translate-x-1/2 w-4 h-10 border border-black/20 ${uniform.hatVariant === 1 ? 'rounded-t-full' : 'rounded-t-xl'}`} style={{ backgroundColor: plumeColor }}></div>
-                        )}
+                        {renderPlume('h-10', 'w-4', uniform.plumeStyle === 'fountain' || uniform.plumeStyle === 'tall_burst' ? '-top-11' : '-top-8')}
                         {uniform.hatVariant === 1 && <div className="absolute top-8 w-full h-2 bg-white/20"></div>}
+                        {uniform.hatVariant === 2 && <div className="absolute top-1 w-full h-1.5 border-y border-black/20" style={{ backgroundColor: '#fbbf24' }}></div>}
                         {view === 'FRONT' && !isSideView && <div className="absolute top-4 left-0 w-full h-8 border-b-4 border-l-4 border-r-4 border-transparent" style={{ borderColor: `transparent ${secondaryColor} ${secondaryColor} ${secondaryColor}` }}></div>}
+                        {view === 'FRONT' && !isSideView && <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-sm rotate-45 border border-black/30" style={{ backgroundColor: '#fbbf24' }}></div>}
+                        {view === 'FRONT' && !isSideView && <div className="absolute -bottom-0.5 inset-x-0.5 h-1.5 bg-black/80 rounded-b-full"></div>}
                         {view === 'FRONT' && isSideView && <div className="absolute -bottom-0.5 -right-3 w-6 h-1.5 bg-black/85 rounded-r-full border border-black/40"></div>}
+                        {renderShakoTassel()}
+                    </div>
+                );
+                break;
+            case 'aussie':
+                hatOffset = "-top-5";
+                hatContent = (
+                    <div className="relative flex justify-center items-end">
+                        {/* Side Plume */}
+                        {uniform.plumeColor !== 'transparent' && (
+                            <div className="absolute -top-6 -left-1 w-3.5 h-9 rounded-t-full -rotate-[24deg] border border-black/30 shadow-sm z-20" style={{ backgroundColor: plumeColor }}>
+                                <div className="w-0.5 h-6 bg-white/35 mx-auto mt-1 rounded-full"></div>
+                            </div>
+                        )}
+                        {/* Slouch Wide Brim */}
+                        <div className="w-20 h-4 absolute bottom-0 border-2 border-black/50 rounded-[50%] -rotate-6 shadow-md" style={{ backgroundColor: uniform.hatColor }}></div>
+                        {/* Upturned Side Flap + Medallion */}
+                        <div className="absolute bottom-1 left-0.5 w-4 h-5 border-2 border-black/40 rounded-t-full -rotate-12 z-20" style={{ backgroundColor: uniform.hatColor }}>
+                            <div className="w-2 h-2 rounded-full bg-amber-300 border border-black/40 mx-auto mt-1"></div>
+                        </div>
+                        {/* Crown */}
+                        <div className="w-11 h-8 mb-1.5 border-2 border-black/40 relative z-10 rounded-t-md shadow-inner" style={{ backgroundColor: uniform.hatColor }}>
+                            <div className="absolute bottom-0 inset-x-0 h-2 border-y border-black/25" style={{ backgroundColor: secondaryColor }}></div>
+                        </div>
+                    </div>
+                );
+                break;
+            case 'busby':
+                hatOffset = "-top-9";
+                hatContent = (
+                    <div className="relative flex justify-center items-end">
+                        {renderPlume('h-8', 'w-3', '-top-7')}
+                        {/* Hanging Royal Flank Bag */}
+                        <div className="w-4 h-9 absolute top-2 -right-2 rounded-b-full border-2 border-black/40 rotate-[-12deg] z-0" style={{ backgroundColor: secondaryColor }}>
+                            <div className="w-2 h-2 rounded-full bg-amber-300 border border-black/40 mx-auto mt-5"></div>
+                        </div>
+                        {/* Rounded Tall Plush Crown */}
+                        <div className="w-13 h-14 border-2 border-black/50 rounded-t-[45%] rounded-b-md relative z-10 shadow-xl" style={{ backgroundColor: uniform.hatColor, backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(0,0,0,0.18) 2px, rgba(0,0,0,0.18) 3px)' }}>
+                            {view === 'FRONT' && !isSideView && (
+                                <div className="absolute bottom-2 inset-x-1 h-2 border-b-2 rounded-b-full" style={{ borderColor: '#fbbf24' }}></div>
+                            )}
+                            {renderShakoTassel()}
+                        </div>
+                    </div>
+                );
+                break;
+            case 'visor_cap':
+                hatOffset = "-top-4";
+                hatContent = (
+                    <div className="relative flex flex-col items-center">
+                        {/* Flared Peaked Officer Crown */}
+                        <div className="w-14 h-7 rounded-t-[40%] border-2 border-black/50 relative shadow-md flex flex-col justify-end overflow-hidden" style={{ backgroundColor: uniform.hatColor }}>
+                            <div className="w-full h-2 border-t border-black/30" style={{ backgroundColor: secondaryColor }}></div>
+                            {view === 'FRONT' && !isSideView && (
+                                <div className="absolute top-1 left-1/2 -translate-x-1/2 w-4 h-3.5 rounded-t-full rounded-b-md border border-black/40 flex items-center justify-center" style={{ backgroundColor: '#fbbf24' }}>
+                                    <div className="w-1.5 h-1.5 rounded-full bg-white/70"></div>
+                                </div>
+                            )}
+                        </div>
+                        {/* Glossy Dark Officer Visor */}
+                        {view === 'FRONT' && (
+                            <div className={`h-2 bg-slate-950 border border-black shadow-sm -mt-0.5 ${isSideView ? 'w-7 translate-x-4 rounded-r-full' : 'w-12 rounded-b-full'}`}>
+                                <div className="w-3/4 h-[1px] bg-white/35 mx-auto mt-[1px]"></div>
+                            </div>
+                        )}
                     </div>
                 );
                 break;
@@ -573,7 +694,10 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                 hatContent = (
                     <div className="relative flex justify-center items-end">
                         <div className="w-20 h-4 absolute bottom-0 border-2 border-black/40" style={{ backgroundColor: uniform.hatColor, borderRadius: '50%' }}></div>
-                        <div className="w-10 h-8 mb-2 border-2 border-black/40 relative z-10" style={{ backgroundColor: uniform.hatColor, borderRadius: '4px 4px 0 0' }}></div>
+                        <div className="w-10 h-8 mb-2 border-2 border-black/40 relative z-10 overflow-hidden" style={{ backgroundColor: uniform.hatColor, borderRadius: '4px 4px 0 0' }}>
+                            <div className="absolute bottom-0 inset-x-0 h-2 border-t border-black/25" style={{ backgroundColor: secondaryColor }}></div>
+                            <div className="absolute top-1 left-1/2 -translate-x-1/2 w-3 h-1 bg-black/25 rounded-full"></div>
+                        </div>
                     </div>
                 );
                 break;
@@ -612,7 +736,15 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
             case 'bearskin':
                 hatOffset = "-top-10";
                 hatContent = (
-                    <div className="w-14 h-16 relative border-2 border-black/40 shadow-lg rounded-t-full" style={{ backgroundColor: uniform.hatColor }}></div>
+                    <div className="w-14 h-16 relative border-2 border-black/50 shadow-xl rounded-t-full" style={{ backgroundColor: uniform.hatColor, backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(0,0,0,0.22) 2px, rgba(0,0,0,0.22) 3px)' }}>
+                        {uniform.plumeColor !== 'transparent' && (
+                            <div className="absolute top-3 -left-1.5 w-3 h-9 rounded-full border border-black/30 -rotate-6 shadow" style={{ backgroundColor: plumeColor }}></div>
+                        )}
+                        {view === 'FRONT' && !isSideView && (
+                            <div className="absolute bottom-1.5 inset-x-1 h-2 border-b-2 rounded-b-full" style={{ borderColor: '#fbbf24' }}></div>
+                        )}
+                        {renderShakoTassel()}
+                    </div>
                 );
                 break;
             case 'bucket':
@@ -940,14 +1072,18 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                         {jacketStyle === 'hbcu_heritage' && (
                             <div className="absolute inset-0">
                                 <div 
-                                    className="absolute top-0 right-0 w-full h-full opacity-80"
+                                    className="absolute top-0 right-0 w-full h-full opacity-90"
                                     style={{ 
                                         background: uniform.jacketVariant === 1 
                                             ? `repeating-linear-gradient(90deg, ${secondaryColor} 0px, ${secondaryColor} 2px, ${tieColor} 2px, ${tieColor} 4px)`
                                             : `repeating-linear-gradient(45deg, ${secondaryColor} 0px, ${secondaryColor} 5px, ${tieColor} 5px, ${tieColor} 10px)` 
                                     }}
                                 ></div>
-                                <div className="absolute top-0 bottom-0 left-2 right-2 bg-opacity-90" style={{ backgroundColor: jacketColor }}></div>
+                                <div className="absolute top-0 bottom-0 left-2 right-2" style={{ backgroundColor: jacketColor }}></div>
+                                <div className="absolute top-0 inset-x-0 h-2.5 border-b border-black/30" style={{ backgroundColor: secondaryColor }}></div>
+                                <div className="absolute top-3 bottom-2 left-1/2 -translate-x-1/2 flex flex-col justify-evenly">
+                                    {[0, 1, 2].map(i => <div key={i} className="w-1.5 h-1.5 rounded-full border border-black/40" style={{ backgroundColor: '#fbbf24' }}></div>)}
+                                </div>
                             </div>
                         )}
                         {jacketStyle === 'windbreaker' && (
@@ -959,12 +1095,19 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                         )}
                         {jacketStyle === 'classic' && (
                             <>
-                                <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-black/10"></div>
+                                <div className="absolute top-0 inset-x-0 h-2 border-b border-black/25" style={{ backgroundColor: secondaryColor }}></div>
+                                <div className="absolute top-2 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-black/20"></div>
+                                <div className="absolute top-3 bottom-3 left-1/2 -translate-x-1/2 flex flex-col justify-evenly">
+                                    {[0, 1, 2].map(i => <div key={i} className="w-1 h-1 rounded-full border border-black/30" style={{ backgroundColor: '#fbbf24' }}></div>)}
+                                </div>
                                 {uniform.jacketVariant === 1 && (
                                     <>
-                                        <div className="absolute top-0 bottom-0 left-1/4 w-0.5 bg-white/20"></div>
-                                        <div className="absolute top-0 bottom-0 right-1/4 w-0.5 bg-white/20"></div>
+                                        <div className="absolute top-2 bottom-0 left-1/4 w-0.5" style={{ backgroundColor: secondaryColor }}></div>
+                                        <div className="absolute top-2 bottom-0 right-1/4 w-0.5" style={{ backgroundColor: secondaryColor }}></div>
                                     </>
+                                )}
+                                {uniform.jacketVariant === 2 && (
+                                    <div className="absolute bottom-0 inset-x-0 h-1.5" style={{ backgroundColor: secondaryColor }}></div>
                                 )}
                             </>
                         )}
@@ -1106,10 +1249,87 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                 <div className="absolute bottom-0 w-full h-1/3 z-20" style={{ backgroundColor: appearance.skinColor }}></div>
                             </>
                         )}
+                        {jacketStyle === 'double_breasted' && (
+                            <div className="absolute inset-0 flex flex-col items-center">
+                                {/* High stand collar */}
+                                <div className="w-full h-2.5 border-b border-black/40" style={{ backgroundColor: secondaryColor }}></div>
+                                {/* Contrast center front panel */}
+                                <div className="absolute top-2.5 bottom-0 left-1/2 -translate-x-1/2 w-5 border-x border-black/30 bg-black/15"></div>
+                                {/* Twin rows of metallic buttons */}
+                                <div className="absolute top-3.5 left-1/2 -translate-x-1/2 w-6 flex justify-between px-0.5">
+                                    <div className="flex flex-col gap-2">
+                                        {[0, 1, 2, 3].map(i => <div key={i} className="w-1.5 h-1.5 rounded-full border border-black/50 shadow-sm" style={{ backgroundColor: '#fbbf24' }}></div>)}
+                                    </div>
+                                    <div className="flex flex-col gap-2">
+                                        {[0, 1, 2, 3].map(i => <div key={i} className="w-1.5 h-1.5 rounded-full border border-black/50 shadow-sm" style={{ backgroundColor: '#fbbf24' }}></div>)}
+                                    </div>
+                                </div>
+                                {uniform.jacketVariant === 1 && (
+                                    <div className="absolute bottom-0 inset-x-0 h-2 border-t border-black/30" style={{ backgroundColor: secondaryColor }}></div>
+                                )}
+                            </div>
+                        )}
+                        {jacketStyle === 'chevron_coat' && (
+                            <div className="absolute inset-0 overflow-hidden">
+                                {/* High collar */}
+                                <div className="absolute top-0 inset-x-0 h-2 border-b border-black/30" style={{ backgroundColor: secondaryColor }}></div>
+                                {/* Upper V-Chevron Stripe */}
+                                <div className="absolute top-2 inset-x-0 h-9" style={{ backgroundColor: secondaryColor, clipPath: 'polygon(0 0, 100% 0, 50% 95%)' }}></div>
+                                {/* Inner Contrast Chevron */}
+                                <div className="absolute top-2 inset-x-1 h-7" style={{ backgroundColor: uniform.jacketVariant === 1 ? '#ffffff' : plumeColor, clipPath: 'polygon(0 0, 100% 0, 50% 88%)' }}></div>
+                                {/* Inner Core Chevron */}
+                                <div className="absolute top-2 inset-x-2.5 h-5" style={{ backgroundColor: jacketColor, clipPath: 'polygon(0 0, 100% 0, 50% 82%)' }}></div>
+                                {/* Center Seam */}
+                                <div className="absolute bottom-0 top-10 left-1/2 -translate-x-1/2 w-0.5 bg-white/30"></div>
+                            </div>
+                        )}
+                        {jacketStyle === 'regal_tunic' && (
+                            <div className="absolute inset-0 overflow-hidden">
+                                {/* High gold-braided collar */}
+                                <div className="absolute top-0 inset-x-0 h-2.5 border-b border-black/40" style={{ backgroundColor: '#fbbf24' }}></div>
+                                {/* Horizontal frog closures */}
+                                <div className="absolute top-3.5 inset-x-2 flex flex-col gap-2">
+                                    {[0, 1, 2, 3].map(i => (
+                                        <div key={i} className="w-full flex items-center justify-center gap-0.5">
+                                            <div className="h-[2px] flex-1" style={{ backgroundColor: secondaryColor }}></div>
+                                            <div className="w-1.5 h-1.5 rounded-full border border-black/40" style={{ backgroundColor: '#fbbf24' }}></div>
+                                            <div className="h-[2px] flex-1" style={{ backgroundColor: secondaryColor }}></div>
+                                        </div>
+                                    ))}
+                                </div>
+                                {/* Contrast bottom skirt trim */}
+                                <div className="absolute bottom-0 inset-x-0 h-2 border-t border-black/30" style={{ backgroundColor: secondaryColor }}></div>
+                            </div>
+                        )}
+                        {jacketStyle === 'diamond_crest' && (
+                            <div className="absolute inset-0 overflow-hidden flex items-center justify-center">
+                                {/* Crisp shoulder yoke */}
+                                <div className="absolute top-0 inset-x-0 h-3 border-b-2 border-black/30" style={{ backgroundColor: secondaryColor }}></div>
+                                {/* Center diamond shield */}
+                                <div className="w-6 h-6 rotate-45 border-2 shadow-sm mt-2 flex items-center justify-center" style={{ backgroundColor: secondaryColor, borderColor: '#ffffff' }}>
+                                    <div className="w-3 h-3" style={{ backgroundColor: jacketColor }}></div>
+                                </div>
+                                {/* Side vertical piping */}
+                                <div className="absolute top-3 bottom-0 left-1 w-[2px] opacity-80" style={{ backgroundColor: secondaryColor }}></div>
+                                <div className="absolute top-3 bottom-0 right-1 w-[2px] opacity-80" style={{ backgroundColor: secondaryColor }}></div>
+                            </div>
+                        )}
+                        {uniform.hasBaldric && (
+                            <div className="absolute inset-0 pointer-events-none z-20 overflow-hidden">
+                                <div className="absolute -top-4 -left-4 w-28 h-3 rotate-[48deg] origin-top-left border-y border-black/40 shadow-sm flex items-center justify-center" style={{ backgroundColor: uniform.baldricColor || secondaryColor }}>
+                                    <div className="w-3 h-3.5 rounded-sm border border-black/50" style={{ backgroundColor: '#fbbf24' }}></div>
+                                </div>
+                            </div>
+                        )}
+                        {uniform.hasWaistSash && (
+                            <div className="absolute bottom-0 inset-x-0 h-3 border-t border-black/40 flex items-center justify-center z-20 shadow-sm" style={{ backgroundColor: uniform.waistSashColor || secondaryColor }}>
+                                <div className="w-3.5 h-2.5 rounded-[2px] border border-black/50 shadow-sm" style={{ backgroundColor: '#fbbf24' }}></div>
+                            </div>
+                        )}
                         {uniform.isDrumMajor && (
                             <>
-                                <div className="absolute top-0 left-0 w-5 h-3 bg-yellow-500 border border-black/20 rounded-br"></div>
-                                <div className="absolute top-0 right-0 w-5 h-3 bg-yellow-500 border border-black/20 rounded-bl"></div>
+                                <div className="absolute top-0 left-0 w-5 h-3 bg-yellow-500 border border-black/20 rounded-br z-30"></div>
+                                <div className="absolute top-0 right-0 w-5 h-3 bg-yellow-500 border border-black/20 rounded-bl z-30"></div>
                             </>
                         )}
                         {activeLogoGrid && uniform.logoPlacement?.enabled && uniform.logoPlacement.position.includes('CHEST') && (
@@ -1846,7 +2066,16 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                  }}>
                  <div className="h-full border-x border-black/10 relative march-leg-left" style={{ backgroundColor: pantsStyle === 'leggings_transparent' ? appearance.skinColor : pantsColor, width: legWidth }}>
                      <div className="absolute inset-0 bg-gradient-to-r from-black/30 to-transparent"></div>
-                     {pantsStyle !== 'slacks' && pantsStyle !== 'leggings' && pantsStyle !== 'leggings_transparent' && pantsStyle !== 'jeans' && pantsStyle !== 'sweatpants' && pantsStyle !== 'kilt' && pantsStyle !== 'pride_pants' && <div className="absolute top-0 bottom-0 left-0 w-1.5" style={{ backgroundColor: secondaryColor }}></div>}
+                     {pantsStyle !== 'slacks' && pantsStyle !== 'leggings' && pantsStyle !== 'leggings_transparent' && pantsStyle !== 'jeans' && pantsStyle !== 'sweatpants' && pantsStyle !== 'kilt' && pantsStyle !== 'pride_pants' && pantsStyle !== 'double_stripe' && pantsStyle !== 'tux_stripe' && <div className="absolute top-0 bottom-0 left-0 w-1.5" style={{ backgroundColor: secondaryColor }}></div>}
+                     {pantsStyle === 'double_stripe' && (
+                         <>
+                             <div className="absolute top-0 bottom-0 left-0.5 w-1" style={{ backgroundColor: secondaryColor }}></div>
+                             <div className="absolute top-0 bottom-0 left-2 w-0.5" style={{ backgroundColor: '#ffffff' }}></div>
+                         </>
+                     )}
+                     {pantsStyle === 'tux_stripe' && (
+                         <div className="absolute top-0 bottom-0 left-1 w-1.5 border-x border-black/20 opacity-90" style={{ backgroundColor: uniform.accentColor || '#111827' }}></div>
+                     )}
                      {uniform.pantsVariant === 1 && <div className="absolute top-0 bottom-0 left-2 w-0.5 bg-white/30"></div>}
                      {(jacketStyle === 'tracksuit' || jacketStyle === 'windbreaker') && <div className="absolute left-0 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}
                      {pantsStyle === 'pride_pants' && (
@@ -1856,6 +2085,7 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                              </div>
                          </div>
                      )}
+                     {uniform.hasBootCuffs && <div className="absolute bottom-1 w-full h-6 border-t-2 border-black/30 shadow-inner" style={{ backgroundColor: shoeColor }}><div className="w-full h-1" style={{ backgroundColor: secondaryColor }}></div></div>}
                      {uniform.hasSpats && <div className="absolute bottom-0 w-full h-4 border-t border-black/20" style={{backgroundColor: secondaryColor}}></div>}
                      {pantsStyle === 'shorts' && <div className="absolute bottom-0 w-full h-8 bg-white" style={{backgroundColor: appearance.skinColor}}></div>}
                      {pantsStyle === 'skirt' && <div className="absolute top-0 w-full h-12 bg-inherit border-b-2 border-black/20 z-10"></div>}
@@ -1869,7 +2099,16 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                  </div>
                  <div className="h-full border-x border-black/10 relative march-leg-right animation-delay-300" style={{ backgroundColor: pantsStyle === 'leggings_transparent' ? appearance.skinColor : pantsColor, width: legWidth }}>
                      <div className="absolute inset-0 bg-gradient-to-l from-black/30 to-transparent"></div>
-                     {pantsStyle !== 'slacks' && pantsStyle !== 'leggings' && pantsStyle !== 'leggings_transparent' && pantsStyle !== 'jeans' && pantsStyle !== 'sweatpants' && pantsStyle !== 'kilt' && pantsStyle !== 'pride_pants' && <div className="absolute top-0 bottom-0 right-0 w-1.5" style={{ backgroundColor: secondaryColor }}></div>}
+                     {pantsStyle !== 'slacks' && pantsStyle !== 'leggings' && pantsStyle !== 'leggings_transparent' && pantsStyle !== 'jeans' && pantsStyle !== 'sweatpants' && pantsStyle !== 'kilt' && pantsStyle !== 'pride_pants' && pantsStyle !== 'double_stripe' && pantsStyle !== 'tux_stripe' && <div className="absolute top-0 bottom-0 right-0 w-1.5" style={{ backgroundColor: secondaryColor }}></div>}
+                     {pantsStyle === 'double_stripe' && (
+                         <>
+                             <div className="absolute top-0 bottom-0 right-0.5 w-1" style={{ backgroundColor: secondaryColor }}></div>
+                             <div className="absolute top-0 bottom-0 right-2 w-0.5" style={{ backgroundColor: '#ffffff' }}></div>
+                         </>
+                     )}
+                     {pantsStyle === 'tux_stripe' && (
+                         <div className="absolute top-0 bottom-0 right-1 w-1.5 border-x border-black/20 opacity-90" style={{ backgroundColor: uniform.accentColor || '#111827' }}></div>
+                     )}
                      {uniform.pantsVariant === 1 && <div className="absolute top-0 bottom-0 right-2 w-0.5 bg-white/30"></div>}
                      {(jacketStyle === 'tracksuit' || jacketStyle === 'windbreaker') && <div className="absolute right-0 w-1 h-full" style={{ backgroundColor: secondaryColor }}></div>}
                      {pantsStyle === 'pride_pants' && (
@@ -1879,6 +2118,7 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                              </div>
                          </div>
                      )}
+                     {uniform.hasBootCuffs && <div className="absolute bottom-1 w-full h-6 border-t-2 border-black/30 shadow-inner" style={{ backgroundColor: shoeColor }}><div className="w-full h-1" style={{ backgroundColor: secondaryColor }}></div></div>}
                      {uniform.hasSpats && <div className="absolute bottom-0 w-full h-4 border-t border-black/20" style={{backgroundColor: secondaryColor}}></div>}
                      {pantsStyle === 'shorts' && <div className="absolute bottom-0 w-full h-8 bg-white" style={{backgroundColor: appearance.skinColor}}></div>}
                      {pantsStyle === 'skirt' && <div className="absolute top-0 w-full h-12 bg-inherit border-b-2 border-black/20 z-10"></div>}
@@ -2055,6 +2295,14 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                 backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : ((jacketStyle === 'varsity' || jacketStyle === 'frat_jacket') ? secondaryColor : jacketColor) 
                             }}
                         >
+                            {uniform.hasEpaulettes && (
+                                <div className="absolute -top-1 -left-1 z-30 flex flex-col items-center pointer-events-none">
+                                    <div className="w-5 h-2 rounded-sm border border-black/40 shadow-sm" style={{ backgroundColor: uniform.epauletteColor || secondaryColor }}></div>
+                                    <div className="w-5 flex justify-between px-0.5">
+                                        {[0, 1, 2, 3].map(f => <div key={f} className="w-[2px] h-2 rounded-b-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#fbbf24' }}></div>)}
+                                    </div>
+                                </div>
+                            )}
                             {uniform.hasShoulderCords && (
                                 <div className="absolute top-0 left-0 z-20 pointer-events-none">
                                     <div className="absolute top-[-2px] left-[-4px] w-4 h-3 rounded-sm shadow-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#FFD700' }}></div>
@@ -2081,6 +2329,14 @@ const BandMemberVisualInner: React.FC<BandMemberVisualProps> = ({
                                 backgroundColor: (isShortSleeve || isNoSleeve || (jacketStyle as string) === 'vest') ? appearance.skinColor : ((jacketStyle === 'varsity' || jacketStyle === 'frat_jacket') ? secondaryColor : jacketColor) 
                             }}
                         >
+                            {uniform.hasEpaulettes && (
+                                <div className="absolute -top-1 -right-1 z-30 flex flex-col items-center pointer-events-none">
+                                    <div className="w-5 h-2 rounded-sm border border-black/40 shadow-sm" style={{ backgroundColor: uniform.epauletteColor || secondaryColor }}></div>
+                                    <div className="w-5 flex justify-between px-0.5">
+                                        {[0, 1, 2, 3].map(f => <div key={f} className="w-[2px] h-2 rounded-b-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#fbbf24' }}></div>)}
+                                    </div>
+                                </div>
+                            )}
                             {uniform.hasShoulderCords && (
                                 <div className="absolute top-0 right-0 z-20 pointer-events-none">
                                     <div className="absolute top-[-2px] right-[-4px] w-4 h-3 rounded-sm shadow-sm" style={{ backgroundColor: uniform.shoulderCordColor || '#FFD700' }}></div>

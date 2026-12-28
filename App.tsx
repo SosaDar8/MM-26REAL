@@ -65,7 +65,7 @@ import { getEffectiveUiTheme, getThemeCssVars, saveLastUsedThemeToStorage } from
 import { RADIO_STATIONS, getTracksForStation, generateDjBroadcast } from './services/radioEngine';
 import { advanceLeagueWeek, buildInitialNationalPoll, generateAccomplishmentCelebration, getPlayerRankFromPoll } from './services/worldSimEngine';
 import { evaluateLiveQuests, getSponsorContracts } from './services/progressionEngine';
-import { OG_MEMBERS, INITIAL_FUNDS, INITIAL_FANS, DEFAULT_APPEARANCE, DEFAULT_UNIFORMS, DEFAULT_OUTFITS, INITIAL_SETTINGS, INITIAL_DRILL, BASE_HS_SCHEDULE, BASE_COLLEGE_SCHEDULE, INITIAL_QUESTS, INITIAL_ACHIEVEMENTS, INITIAL_TRACKS, INITIAL_MEDIA, INITIAL_MOMENTS, INITIAL_PHONE_SETTINGS, generateBalancedRoster, getRandomAppearance, MOCK_RECRUITS, DEFAULT_INSTRUMENT_DESIGNS, DEFAULT_DRUM_TUNING, DEFAULT_DM_UNIFORM, DEFAULT_MAJORETTE_UNIFORM, DEFAULT_GUARD_UNIFORM, DEFAULT_SECTION_NAMES, DEFAULT_PC_WALLPAPER, SCHOOLS_DATA, RECRUIT_NAMES, RECRUIT_SURNAMES, GAME_NAME, generateRandomSchedule, GAME_VERSION, MINI_ACHIEVEMENTS, generateOpponentIdentity, RIVAL_DIRECTOR_NAMES, SCHOOL_PREFIXES, SCHOOL_NOUNS } from './constants';
+import { OG_MEMBERS, INITIAL_FUNDS, INITIAL_FANS, DEFAULT_APPEARANCE, DEFAULT_UNIFORMS, DEFAULT_OUTFITS, INITIAL_SETTINGS, INITIAL_DRILL, BASE_HS_SCHEDULE, BASE_COLLEGE_SCHEDULE, INITIAL_QUESTS, INITIAL_ACHIEVEMENTS, INITIAL_TRACKS, INITIAL_MEDIA, INITIAL_MOMENTS, INITIAL_PHONE_SETTINGS, generateBalancedRoster, getRandomAppearance, MOCK_RECRUITS, DEFAULT_INSTRUMENT_DESIGNS, DEFAULT_DRUM_TUNING, DEFAULT_DM_UNIFORM, DEFAULT_MAJORETTE_UNIFORM, DEFAULT_GUARD_UNIFORM, DEFAULT_SECTION_NAMES, DEFAULT_PC_WALLPAPER, SCHOOLS_DATA, RECRUIT_NAMES, RECRUIT_SURNAMES, GAME_NAME, generateRandomSchedule, GAME_VERSION, MINI_ACHIEVEMENTS, generateOpponentIdentity, generateProceduralLogo, getSchoolRoleUniforms, RIVAL_DIRECTOR_NAMES, SCHOOL_PREFIXES, SCHOOL_NOUNS } from './constants';
 import { generateBatchPosts, generatePost } from './services/socialGenerator';
 import { INITIAL_DIRECTOR_MESSAGES, INITIAL_CAREER_MESSAGES, generateRandomMessage, generateCareerContextualReply } from './services/messageGenerator';
 import { soundManager } from './services/soundManager';
@@ -388,20 +388,7 @@ const loadState = (): GameState => {
                   const schoolDirectorName = school.directorName || 'Dr. Kedric Taylor';
                   const schoolBandName = school.bandName || `${school.name} Band`;
 
-                  const schoolUniform: Uniform = {
-                      id: `u_school_${school.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-                      name: `${school.name} Official Uniform`,
-                      jacketColor: school.colors[0],
-                      pantsColor: school.colors[1],
-                      hatColor: school.colors[0],
-                      plumeColor: school.colors[1],
-                      accentColor: school.colors[1],
-                      hatStyle: 'shako',
-                      jacketStyle: 'classic',
-                      pantsStyle: 'regular',
-                      isDrumMajor: false,
-                      hasSpats: true
-                  };
+                  const { band: schoolUniform, dm: schoolDmUniform, majorette: schoolMajoretteUniform, guard: schoolGuardUniform } = getSchoolRoleUniforms(school);
 
                   effectiveDirector = {
                       name: schoolDirectorName,
@@ -432,9 +419,23 @@ const loadState = (): GameState => {
                   };
 
                   effectiveBandName = schoolBandName;
-                  effectiveUniforms = [schoolUniform];
+                  effectiveUniforms = [schoolUniform, schoolDmUniform, schoolMajoretteUniform, schoolGuardUniform];
                   effectiveCurrentUniformId = schoolUniform.id;
                   effectiveMusicLibrary = sessionMusic.map(t => ({ ...t }));
+                  const schoolInitials = school.name
+                      .replace(/University|College|High School|High|Institute|Academy|Men's/gi, ' ')
+                      .replace(/[^a-zA-Z0-9\s]/g, ' ')
+                      .trim()
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map(w => w[0])
+                      .join('')
+                      .toUpperCase() || 'MB';
+                  const upgradedSchoolLogo = generateProceduralLogo(school.colors[0], school.colors[1], schoolInitials, school.id);
+                  const schoolSections = school.sectionNames
+                      ? { ...school.sectionNames }
+                      : { ...DEFAULT_SECTION_NAMES };
                   effectiveIdentity = {
                       schoolName: school.name,
                       schoolType: school.type,
@@ -442,11 +443,16 @@ const loadState = (): GameState => {
                       mascot: school.mascot || 'Marchers',
                       primaryColor: school.colors[0],
                       secondaryColor: school.colors[1],
+                      schoolLogo: upgradedSchoolLogo,
+                      bandLogo: upgradedSchoolLogo,
+                      schoolLogoText: schoolInitials,
+                      bandLogoText: schoolInitials,
                       useSchoolLogo: true,
                       bandName: schoolBandName,
                       directorName: schoolDirectorName,
                       schoolLocation: school.location || 'Campus',
-                      schoolStyle: school.style
+                      schoolStyle: school.style,
+                      sectionNames: schoolSections
                   };
               }
 
@@ -473,6 +479,9 @@ const loadState = (): GameState => {
                   messages: sanitizeMessages(parsed.messages),
                   uniforms: effectiveUniforms,
                   currentUniformId: effectiveCurrentUniformId,
+                  dmUniformId: isCareer ? effectiveUniforms[1]?.id : (parsed.dmUniformId || DEFAULT_DM_UNIFORM.id),
+                  majoretteUniformId: isCareer ? effectiveUniforms[2]?.id : (parsed.majoretteUniformId || DEFAULT_MAJORETTE_UNIFORM.id),
+                  guardUniformId: isCareer ? effectiveUniforms[3]?.id : (parsed.guardUniformId || DEFAULT_GUARD_UNIFORM.id),
                   instrumentDesigns: parsed.instrumentDesigns || DEFAULT_INSTRUMENT_DESIGNS,
                   drumTuning: parsed.drumTuning || DEFAULT_DRUM_TUNING,
                   skins: parsed.skins || [],
@@ -486,7 +495,21 @@ const loadState = (): GameState => {
                   phoneSettings: { ...INITIAL_PHONE_SETTINGS, ...(parsed.phoneSettings || {}) },
                   bandNameChanges: parsed.bandNameChanges || 0,
                   schoolNameChanges: parsed.schoolNameChanges || 0,
-                  sectionNames: { ...DEFAULT_SECTION_NAMES, ...(parsed.sectionNames || parsed.identity?.sectionNames || {}) },
+                  sectionNames: (() => {
+                      const rawSections = parsed.sectionNames || parsed.identity?.sectionNames;
+                      const enrolledSchool = isCareer && parsed.career?.schoolId
+                          ? SCHOOLS_DATA.find(s => s.id === parsed.career.schoolId)
+                          : undefined;
+                      const isLegacyDefault = !rawSections || !rawSections.SNARE || rawSections.SNARE === 'Kevlar Snareline';
+                      if (enrolledSchool?.sectionNames && isLegacyDefault) {
+                          return { ...enrolledSchool.sectionNames };
+                      }
+                      const merged = { ...DEFAULT_SECTION_NAMES, ...(rawSections || {}) };
+                      if (merged.SNARE === 'Kevlar Snareline') {
+                          merged.SNARE = DEFAULT_SECTION_NAMES.SNARE;
+                      }
+                      return merged;
+                  })(),
                   director: effectiveDirector,
                   bandRoom: parsed.bandRoom || {
                       wallColor: '#333333',
@@ -1420,21 +1443,20 @@ const App: React.FC = () => {
       const effectiveBandName = (identity as any).bandName || `${identity.schoolName} Band`;
       const schoolDirectorName = (identity as any).directorName || 'Dr. Taylor';
 
-      // Clean School Band Uniform (strictly separate from Director Mode uniforms)
-      const schoolUniform: Uniform = {
-          id: `u_school_${identity.schoolName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-          name: `${identity.schoolName} Official Uniform`,
-          jacketColor: identity.primaryColor,
-          pantsColor: identity.secondaryColor,
-          hatColor: identity.primaryColor,
-          plumeColor: identity.secondaryColor,
-          accentColor: identity.secondaryColor,
-          hatStyle: 'shako',
-          jacketStyle: 'classic',
-          pantsStyle: 'regular',
-          isDrumMajor: false,
-          hasSpats: true
-      };
+      // Tailored signature uniforms for the enrolled school (band, DM, majorettes, guard)
+      const matchedSchool = SCHOOLS_DATA.find(s => s.id === careerState.schoolId)
+          || SCHOOLS_DATA.find(s => s.name === identity.schoolName);
+      const { band: schoolUniform, dm: schoolDmUniform, majorette: schoolMajoretteUniform, guard: schoolGuardUniform } = matchedSchool
+          ? getSchoolRoleUniforms(matchedSchool)
+          : getSchoolRoleUniforms({
+              id: 'custom_school',
+              name: identity.schoolName,
+              type: identity.schoolType,
+              prestige: 4,
+              style: BandStyle.SHOW,
+              colors: [identity.primaryColor, identity.secondaryColor],
+              description: ''
+          });
 
       // Clean School Director (NOT the user's director avatar from Director Mode)
       const schoolDirector: Director = {
@@ -1481,8 +1503,11 @@ const App: React.FC = () => {
           sectionNames: identity.sectionNames || prev.sectionNames || { ...DEFAULT_SECTION_NAMES },
           bandName: effectiveBandName,
           director: schoolDirector,
-          uniforms: [schoolUniform],
+          uniforms: [schoolUniform, schoolDmUniform, schoolMajoretteUniform, schoolGuardUniform],
           currentUniformId: schoolUniform.id,
+          dmUniformId: schoolDmUniform.id,
+          majoretteUniformId: schoolMajoretteUniform.id,
+          guardUniformId: schoolGuardUniform.id,
           musicLibrary: INITIAL_TRACKS.map(t => ({
               ...t,
               sequence: t.category === 'CHANT' ? undefined : generateProceduralMusic(t.category, t.bpm, t.id)

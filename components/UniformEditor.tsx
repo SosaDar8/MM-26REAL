@@ -213,14 +213,20 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
     const calculateCost = () => {
         let cost = 500; // Base cost for a set of uniforms
         
-        if (activeUniform.jacketStyle === 'hbcu_heritage' || activeUniform.jacketStyle === 'suit') cost += 200;
+        if (activeUniform.jacketStyle === 'hbcu_heritage' || activeUniform.jacketStyle === 'suit' || activeUniform.jacketStyle === 'regal_tunic' || activeUniform.jacketStyle === 'double_breasted') cost += 200;
+        if (activeUniform.jacketStyle === 'chevron_coat' || activeUniform.jacketStyle === 'diamond_crest') cost += 150;
         if (activeUniform.jacketStyle === 'windbreaker' || activeUniform.jacketStyle === 'tshirt') cost -= 100;
         
-        if (activeUniform.hatStyle === 'shako' || activeUniform.hatStyle === 'tall_shako') cost += 150;
-        if (activeUniform.hatStyle === 'bearskin') cost += 300;
+        if (activeUniform.hatStyle === 'shako' || activeUniform.hatStyle === 'tall_shako' || activeUniform.hatStyle === 'aussie' || activeUniform.hatStyle === 'visor_cap') cost += 150;
+        if (activeUniform.hatStyle === 'bearskin' || activeUniform.hatStyle === 'busby') cost += 300;
         
         if (activeUniform.hasGauntlets) cost += 50;
         if (activeUniform.hasSpats) cost += 50;
+        if (activeUniform.hasEpaulettes) cost += 75;
+        if (activeUniform.hasBaldric) cost += 75;
+        if (activeUniform.hasWaistSash) cost += 50;
+        if (activeUniform.hasShakoTassel) cost += 40;
+        if (activeUniform.hasBootCuffs) cost += 60;
         if (activeUniform.chestPlate) cost += 100;
         if (activeUniform.hasCape) cost += 150;
         
@@ -454,24 +460,42 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                         <Button onClick={addNewUniform} className="flex-1" variant="secondary">+ CREATE NEW</Button>
                         <Button 
                             onClick={() => {
-                                const styles = ['classic', 'sash', 'vest', 'military', 'tracksuit'];
-                                const hats = ['shako', 'stetson', 'beret', 'cap'];
+                                const styles = ['classic', 'hbcu_heritage', 'double_breasted', 'chevron_coat', 'regal_tunic', 'diamond_crest', 'sash', 'military', 'tuxedo'];
+                                const hats = ['shako', 'tall_shako', 'aussie', 'busby', 'visor_cap', 'stetson', 'bearskin', 'beret'];
+                                const pants = ['double_stripe', 'tux_stripe', 'bibbers', 'regular'];
+                                const plumes: NonNullable<Uniform['plumeStyle']>[] = ['classic', 'feather', 'tall_burst', 'fountain'];
+                                const capes: NonNullable<Uniform['capeStyle']>[] = ['none', 'none', 'short', 'side'];
                                 const mainColor = COLORS[Math.floor(Math.random() * COLORS.length)].hex;
                                 const secondaryColor = COLORS[Math.floor(Math.random() * COLORS.length)].hex;
-                                const neutrals = ['#ffffff', '#000000', '#333333', '#e5e7eb'];
+                                const neutrals = ['#f8fafc', '#0f172a', '#1e293b', '#e5e7eb'];
                                 const neutral = neutrals[Math.floor(Math.random() * neutrals.length)];
+                                const pickedCape = capes[Math.floor(Math.random() * capes.length)];
                                 
                                 updateUniform({
                                     jacketColor: mainColor,
-                                    pantsColor: Math.random() > 0.5 ? mainColor : neutral,
-                                    hatColor: mainColor,
+                                    pantsColor: Math.random() > 0.35 ? neutral : mainColor,
+                                    hatColor: Math.random() > 0.4 ? mainColor : '#0f172a',
                                     plumeColor: secondaryColor,
                                     accentColor: secondaryColor,
+                                    shoulderCordColor: secondaryColor,
+                                    epauletteColor: secondaryColor,
+                                    baldricColor: secondaryColor,
+                                    waistSashColor: secondaryColor,
+                                    capeColor: secondaryColor,
                                     jacketStyle: styles[Math.floor(Math.random() * styles.length)] as any,
+                                    pantsStyle: pants[Math.floor(Math.random() * pants.length)] as any,
                                     hatStyle: hats[Math.floor(Math.random() * hats.length)] as any,
-                                    hasGauntlets: Math.random() > 0.5,
-                                    hasCape: Math.random() > 0.8,
-                                    hasSpats: Math.random() > 0.5
+                                    plumeStyle: plumes[Math.floor(Math.random() * plumes.length)],
+                                    capeStyle: pickedCape,
+                                    hasCape: pickedCape !== 'none',
+                                    hasGauntlets: Math.random() > 0.35,
+                                    hasSpats: Math.random() > 0.4,
+                                    hasEpaulettes: Math.random() > 0.4,
+                                    hasShoulderCords: Math.random() > 0.45,
+                                    hasBaldric: Math.random() > 0.55,
+                                    hasWaistSash: Math.random() > 0.5,
+                                    hasShakoTassel: Math.random() > 0.5,
+                                    hasBootCuffs: Math.random() > 0.6,
                                 });
                             }} 
                             className="flex-1 bg-purple-600 hover:bg-purple-500 border-purple-400"
@@ -495,6 +519,19 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                             <input type="checkbox" checked={!!activeUniform.hasSpats} onChange={(e) => updateUniform({ hasSpats: e.target.checked })} className="accent-green-500" />
                         </div>
                         <div className="flex items-center justify-between">
+                            <span className="text-sm">Boot Cuffs</span>
+                            <input type="checkbox" checked={!!activeUniform.hasBootCuffs} onChange={(e) => updateUniform({ hasBootCuffs: e.target.checked })} className="accent-green-500" />
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm">Epaulettes (Fringe)</span>
+                            <div className="flex items-center gap-2">
+                                {activeUniform.hasEpaulettes && (
+                                    <input type="color" value={activeUniform.epauletteColor || activeUniform.accentColor || '#FFD700'} onChange={(e) => updateUniform({ epauletteColor: e.target.value })} className="w-6 h-6 p-0 border-0" />
+                                )}
+                                <input type="checkbox" checked={!!activeUniform.hasEpaulettes} onChange={(e) => updateUniform({ hasEpaulettes: e.target.checked })} className="accent-green-500" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between">
                             <span className="text-sm">Shoulder Cords</span>
                             <div className="flex items-center gap-2">
                                 {activeUniform.hasShoulderCords && (
@@ -503,9 +540,47 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                                 <input type="checkbox" checked={!!activeUniform.hasShoulderCords} onChange={(e) => updateUniform({ hasShoulderCords: e.target.checked })} className="accent-green-500" />
                             </div>
                         </div>
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm">Cross-Chest Baldric</span>
+                            <div className="flex items-center gap-2">
+                                {activeUniform.hasBaldric && (
+                                    <input type="color" value={activeUniform.baldricColor || activeUniform.accentColor || '#fbbf24'} onChange={(e) => updateUniform({ baldricColor: e.target.value })} className="w-6 h-6 p-0 border-0" />
+                                )}
+                                <input type="checkbox" checked={!!activeUniform.hasBaldric} onChange={(e) => updateUniform({ hasBaldric: e.target.checked })} className="accent-green-500" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm">Waist Sash & Buckle</span>
+                            <div className="flex items-center gap-2">
+                                {activeUniform.hasWaistSash && (
+                                    <input type="color" value={activeUniform.waistSashColor || activeUniform.accentColor || '#fbbf24'} onChange={(e) => updateUniform({ waistSashColor: e.target.value })} className="w-6 h-6 p-0 border-0" />
+                                )}
+                                <input type="checkbox" checked={!!activeUniform.hasWaistSash} onChange={(e) => updateUniform({ hasWaistSash: e.target.checked })} className="accent-green-500" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm">Shako Tassel & Chain</span>
+                            <input type="checkbox" checked={!!activeUniform.hasShakoTassel} onChange={(e) => updateUniform({ hasShakoTassel: e.target.checked })} className="accent-green-500" />
+                        </div>
                         <div className="flex items-center justify-between border-t border-gray-700 pt-2">
                             <span className="text-sm">Chest Plate</span>
                             <input type="checkbox" checked={!!activeUniform.chestPlate} onChange={(e) => updateUniform({ chestPlate: e.target.checked })} className="accent-yellow-500" />
+                        </div>
+                    </div>
+
+                    {/* Plume Style Selector */}
+                    <div>
+                        <label className="text-gray-400 text-xs uppercase font-bold">PLUME STYLE</label>
+                        <div className="grid grid-cols-2 gap-2 mt-2">
+                            {(['classic', 'feather', 'tall_burst', 'fountain'] as const).map(style => (
+                                <button
+                                    key={style}
+                                    className={`py-2 border text-xs uppercase font-bold ${(activeUniform.plumeStyle || 'classic') === style ? 'bg-amber-500 border-white text-black' : 'bg-gray-800 border-gray-600 text-gray-400'}`}
+                                    onClick={() => updateUniform({ plumeStyle: style })}
+                                >
+                                    {style.replace('_', ' ')}
+                                </button>
+                            ))}
                         </div>
                     </div>
 
@@ -654,13 +729,17 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                         <div className="grid grid-cols-2 gap-2 mt-2">
                              {(() => {
                                 const baseJackets = [
-                                    { id: 'classic', name: 'Show Style' },
+                                    { id: 'regal_tunic', name: 'Regal Tunic' },
+                                    { id: 'double_breasted', name: 'Double-Breasted' },
+                                    { id: 'chevron_coat', name: 'Chevron Coat' },
+                                    { id: 'diamond_crest', name: 'Diamond Crest' },
                                     { id: 'hbcu_heritage', name: 'Heritage' },
+                                    { id: 'classic', name: 'Show Style' },
+                                    { id: 'sash', name: 'Royal Sash' },
+                                    { id: 'military', name: 'Corps Style' },
                                     { id: 'varsity', name: 'Varsity' },
                                     { id: 'windbreaker', name: 'Warmup' },
-                                    { id: 'sash', name: 'Royal Sash' },
                                     { id: 'vest', name: 'Summer Vest' },
-                                    { id: 'military', name: 'Corps Style' },
                                     { id: 'tracksuit', name: 'Track Suit' },
                                     { id: 'tshirt', name: 'Section Tee' },
                                     { id: 'suit', name: 'Formal Suit' },
@@ -725,7 +804,7 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                         <label className="text-gray-400 text-xs">PANTS STYLE</label>
                         <div className="grid grid-cols-2 gap-2 mt-2">
                              {(() => {
-                                const basePants = ['regular', 'bibbers', 'slacks', 'jeans', 'kilt', 'sweatpants', 'shorts'];
+                                const basePants = ['double_stripe', 'tux_stripe', 'bibbers', 'regular', 'slacks', 'jeans', 'kilt', 'sweatpants', 'shorts'];
                                 const majorettePants = ['leggings', 'leggings_transparent', 'skirt', 'shorts'];
                                 const guardPants = ['leggings', 'skirt', 'shorts', 'sweatpants'];
                                 
@@ -768,9 +847,9 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                         <label className="text-gray-400 text-xs">HEADWEAR STYLE</label>
                          <div className="grid grid-cols-2 gap-2 mt-2">
                              {(() => {
-                                const baseHats = ['shako', 'stetson', 'beret', 'cap', 'bowler', 'fedora', 'trilby', 'none'];
-                                const dmHats = ['shako', 'tall_shako', 'bearskin', 'stetson', 'beret', 'cap', 'bowler', 'fedora', 'trilby', 'none'];
-                                const auxHats = ['none', 'beret', 'cap', 'fedora'];
+                                const baseHats = ['tall_shako', 'shako', 'aussie', 'busby', 'visor_cap', 'stetson', 'bearskin', 'beret', 'cap', 'bowler', 'fedora', 'trilby', 'none'];
+                                const dmHats = ['bearskin', 'busby', 'tall_shako', 'shako', 'aussie', 'visor_cap', 'stetson', 'beret', 'cap', 'bowler', 'fedora', 'trilby', 'none'];
+                                const auxHats = ['none', 'beret', 'aussie', 'cap', 'fedora'];
                                 
                                 let options = baseHats;
                                 if (editorMode === 'DM') options = dmHats;
@@ -808,14 +887,17 @@ export const UniformEditor: React.FC<UniformEditorProps> = ({ uniforms: initialU
                     </div>
 
                     {/* Color Pickers */}
-                    {['jacketColor', 'pantsColor', 'hatColor', 'plumeColor', 'accentColor', 'capeColor', 'chestPlateColor', 'tieColor', 'shoeColor', 'gloveColor'].map(key => {
+                    {['jacketColor', 'pantsColor', 'hatColor', 'plumeColor', 'accentColor', 'capeColor', 'chestPlateColor', 'epauletteColor', 'baldricColor', 'waistSashColor', 'tieColor', 'shoeColor', 'gloveColor'].map(key => {
                         if (key === 'capeColor' && (!activeUniform.capeStyle || activeUniform.capeStyle === 'none')) return null;
                         if (key === 'chestPlateColor' && !activeUniform.chestPlate) return null;
-                        if (key === 'tieColor' && activeUniform.jacketStyle !== 'suit') return null;
+                        if (key === 'epauletteColor' && !activeUniform.hasEpaulettes) return null;
+                        if (key === 'baldricColor' && !activeUniform.hasBaldric) return null;
+                        if (key === 'waistSashColor' && !activeUniform.hasWaistSash) return null;
+                        if (key === 'tieColor' && activeUniform.jacketStyle !== 'suit' && activeUniform.jacketStyle !== 'tuxedo') return null;
                         return (
                             <div key={key}>
                                 <label className="text-gray-400 text-xs uppercase">
-                                    {key === 'accentColor' ? 'Secondary Color' : key === 'tieColor' ? 'Tie Color' : key.replace('Color', '')}
+                                    {key === 'accentColor' ? 'Secondary Color' : key === 'tieColor' ? 'Tie Color' : key === 'baldricColor' ? 'Baldric Color' : key === 'waistSashColor' ? 'Waist Sash Color' : key === 'epauletteColor' ? 'Epaulette Color' : key.replace('Color', '')}
                                 </label>
                                 <div className="flex flex-wrap gap-2 mt-1">
                                     {COLORS.map(c => (

@@ -246,9 +246,9 @@ export interface Uniform {
     accentColor?: string; 
     shoeColor?: string;
     gloveColor?: string;
-    hatStyle: 'shako' | 'stetson' | 'beret' | 'cap' | 'none' | 'tall_shako' | 'bearskin' | 'bowler' | 'fedora' | 'trilby' | 'pride_hat' | 'bucket'; 
-    jacketStyle: 'classic' | 'sash' | 'vest' | 'military' | 'tracksuit' | 'tshirt' | 'suit' | 'polo' | 'hoodie' | 'varsity' | 'frat_jacket' | 'hbcu_heritage' | 'windbreaker' | 'bodysuit' | 'bodysuit_no_sleeves' | 'dress' | 'tunic' | 'unitard' | 'tuxedo' | 'blazer' | 'sweater' | 'tank_top' | 'crop_top' | 'pride_shirt';
-    pantsStyle: 'regular' | 'shorts' | 'slacks' | 'bibbers' | 'leggings' | 'leggings_transparent' | 'sweatpants' | 'jeans' | 'skirt' | 'kilt' | 'pride_pants';
+    hatStyle: 'shako' | 'stetson' | 'beret' | 'cap' | 'none' | 'tall_shako' | 'bearskin' | 'bowler' | 'fedora' | 'trilby' | 'pride_hat' | 'bucket' | 'aussie' | 'busby' | 'visor_cap'; 
+    jacketStyle: 'classic' | 'sash' | 'vest' | 'military' | 'tracksuit' | 'tshirt' | 'suit' | 'polo' | 'hoodie' | 'varsity' | 'frat_jacket' | 'hbcu_heritage' | 'windbreaker' | 'bodysuit' | 'bodysuit_no_sleeves' | 'dress' | 'tunic' | 'unitard' | 'tuxedo' | 'blazer' | 'sweater' | 'tank_top' | 'crop_top' | 'pride_shirt' | 'double_breasted' | 'chevron_coat' | 'regal_tunic' | 'diamond_crest';
+    pantsStyle: 'regular' | 'shorts' | 'slacks' | 'bibbers' | 'leggings' | 'leggings_transparent' | 'sweatpants' | 'jeans' | 'skirt' | 'kilt' | 'pride_pants' | 'double_stripe' | 'tux_stripe';
     styleId?: number; 
     logoPlacement?: LogoPlacement; 
     isDrumMajor?: boolean;
@@ -262,6 +262,15 @@ export interface Uniform {
     hasSpats?: boolean;
     hasShoulderCords?: boolean;
     shoulderCordColor?: string;
+    hasEpaulettes?: boolean;
+    epauletteColor?: string;
+    hasBaldric?: boolean;
+    baldricColor?: string;
+    hasWaistSash?: boolean;
+    waistSashColor?: string;
+    hasShakoTassel?: boolean;
+    hasBootCuffs?: boolean;
+    plumeStyle?: 'classic' | 'feather' | 'tall_burst' | 'fountain';
     capeColor?: string;
     chestPlate?: boolean;
     chestPlateColor?: string;
@@ -541,6 +550,8 @@ export interface School {
     style: BandStyle;
     colors: [string, string];
     description: string;
+    sectionNames?: SectionNamesMap;
+    uniformPreset?: Partial<Uniform>;
 }
 
 export type PlayerRank = 'ROOKIE' | 'CORE_MEMBER' | 'SECTION_LEADER' | 'DRUM_MAJOR';

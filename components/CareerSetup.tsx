@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Button } from './Button';
-import { SCHOOLS_DATA, DEFAULT_APPEARANCE, GREEK_ORGS, generateProceduralLogo, DEFAULT_STUDENT_OUTFITS } from '../constants';
+import { SCHOOLS_DATA, DEFAULT_APPEARANCE, DEFAULT_SECTION_NAMES, GREEK_ORGS, generateProceduralLogo, DEFAULT_STUDENT_OUTFITS, getSchoolUniform } from '../constants';
 import { INITIAL_CAREER_MESSAGES } from '../services/messageGenerator';
 import { CareerState, InstrumentType, Appearance, Director, DirectorTrait, DirectorOutfit } from '../types';
 import { AvatarEditor } from './AvatarEditor';
 import { CareerIntroCutscene, CareerIntroRewards } from './CareerIntroCutscene';
+import { SchoolCrestLogo } from './SchoolCrestLogo';
+import { BandMemberVisual } from './BandMemberVisual';
 
 interface CareerSetupProps {
     onComplete: (careerState: CareerState, identity: any) => void;
@@ -123,11 +125,23 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
             sectionMembers: initialSectionMembers
         };
 
-        // Auto-generate logo if not present
+        // Auto-generate 16x16 crest logo & unique section names for the selected school
         const effectiveBandName = bandName || school.bandName || school.name + ' Band';
         const effectiveMascot = customMascot || school.mascot || 'Mascot';
-        const initials = (effectiveBandName || school.name).split(' ').map(w => w[0]).join('').substring(0, 2);
-        const schoolLogo = generateProceduralLogo(school.colors[0], school.colors[1], initials);
+        const initials = school.name
+            .replace(/University|College|High School|High|Institute|Academy|Men's/gi, ' ')
+            .replace(/[^a-zA-Z0-9\s]/g, ' ')
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map(w => w[0])
+            .join('')
+            .toUpperCase() || 'MB';
+        const schoolLogo = generateProceduralLogo(school.colors[0], school.colors[1], initials, school.id);
+        const schoolSectionNames = school.sectionNames
+            ? { ...school.sectionNames }
+            : { ...DEFAULT_SECTION_NAMES };
 
         const identity = {
             schoolName: school.name,
@@ -138,11 +152,14 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
             secondaryColor: school.colors[1],
             schoolLogo: schoolLogo,
             bandLogo: schoolLogo,
+            schoolLogoText: initials,
+            bandLogoText: initials,
             useSchoolLogo: true,
             bandName: effectiveBandName,
             directorName: school.directorName || 'Dr. Director',
             schoolLocation: location || school.location || 'Campus',
-            schoolStyle: school.style
+            schoolStyle: school.style,
+            sectionNames: schoolSectionNames,
         };
 
         onComplete(initialState, identity);
@@ -334,30 +351,62 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                                        (s.mascot && s.mascot.toLowerCase().includes(q)) ||
                                        (s.location && s.location.toLowerCase().includes(q));
                             })
-                            .map(school => (
+                            .map(school => {
+                            const previewUniform = getSchoolUniform(school);
+                            const fmt = (v?: string) => (v || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                            const uniformSummary = [fmt(previewUniform.jacketStyle), fmt(previewUniform.hatStyle), previewUniform.capeStyle && previewUniform.capeStyle !== 'none' ? `${fmt(previewUniform.capeStyle)} Cape` : null]
+                                .filter(Boolean)
+                                .join(' · ');
+                            return (
                             <div key={school.id} className="bg-slate-800/90 border-2 border-gray-700 hover:border-yellow-400 rounded-lg overflow-hidden flex flex-col shadow-xl transition-all duration-200 hover:-translate-y-1 group">
-                                {/* School Colors Header Banner */}
-                                <div className="h-24 w-full relative overflow-hidden flex items-end p-3" style={{ backgroundColor: school.colors[0] }}>
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
-                                    <div className="absolute top-2 right-2 flex gap-1.5 items-center">
-                                        <div className="w-5 h-5 rounded-full border border-white shadow" style={{ backgroundColor: school.colors[0] }} title="Primary Color"></div>
-                                        <div className="w-5 h-5 rounded-full border border-white shadow" style={{ backgroundColor: school.colors[1] }} title="Secondary Color"></div>
+                                {/* School Colors Header Banner with Custom Crest Logo & Live Uniform Preview */}
+                                <div className="min-h-24 w-full relative overflow-hidden flex items-center gap-3 p-3" style={{ backgroundColor: school.colors[0] }}>
+                                    <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/75"></div>
+                                    <div className="absolute top-2 right-2 flex gap-1 items-center z-10">
+                                        <div className="w-3.5 h-3.5 rounded-full border border-white/80 shadow" style={{ backgroundColor: school.colors[0] }} title="Primary Color"></div>
+                                        <div className="w-3.5 h-3.5 rounded-full border border-white/80 shadow" style={{ backgroundColor: school.colors[1] }} title="Secondary Color"></div>
                                     </div>
-                                    <div className="relative z-10 w-full">
-                                        <div className="text-[10px] font-black uppercase tracking-wider text-yellow-300 drop-shadow">
+                                    <div className="relative z-10 shrink-0">
+                                        <SchoolCrestLogo school={school} size={58} />
+                                    </div>
+                                    <div className="relative z-10 min-w-0 flex-1 pr-6">
+                                        <div className="text-[10px] font-black uppercase tracking-wider text-yellow-300 drop-shadow truncate">
                                             {school.location || (school.type === 'College' ? 'University Campus' : 'District')}
                                         </div>
-                                        <h2 className="text-xl font-black text-white leading-tight drop-shadow truncate">{school.name}</h2>
+                                        <h2 className="text-lg font-black text-white leading-tight drop-shadow line-clamp-2">{school.name}</h2>
                                     </div>
                                 </div>
 
                                 <div className="p-4 flex-grow flex flex-col justify-between gap-3">
-                                    {/* Band & Director Highlights */}
+                                    {/* Band & Uniform Showcase */}
                                     <div>
-                                        <div className="bg-black/60 px-2.5 py-1.5 rounded border border-yellow-500/30 mb-2">
-                                            <div className="text-[10px] font-bold text-gray-400 uppercase">Marching Band:</div>
-                                            <div className="text-sm font-black text-yellow-400 truncate">
-                                                {school.bandName || `${school.name} Band`}
+                                        <div className="flex items-center gap-3 bg-black/60 px-2.5 py-2 rounded border border-yellow-500/30 mb-2">
+                                            <div className="w-16 h-28 pb-1 shrink-0 flex items-end justify-center overflow-hidden bg-gradient-to-b from-slate-800/80 to-slate-950 rounded border border-white/10">
+                                                <BandMemberVisual
+                                                    instrument={InstrumentType.TRUMPET}
+                                                    uniform={previewUniform}
+                                                    appearance={{ ...DEFAULT_APPEARANCE, skinColor: '#8d5524', hairColor: '#000000', hairStyle: 1, bodyType: 'athletic', height: 1 }}
+                                                    scale={0.44}
+                                                    showInstrument={false}
+                                                    noBounce={true}
+                                                />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="text-[10px] font-bold text-gray-400 uppercase">Marching Band</div>
+                                                <div className="text-sm font-black text-yellow-400 truncate">
+                                                    {school.bandName || `${school.name} Band`}
+                                                </div>
+                                                <div className="mt-1.5 text-[9px] font-bold text-gray-400 uppercase">Signature Uniform</div>
+                                                <div className="text-[10px] font-semibold text-white/90 leading-snug">
+                                                    {uniformSummary}
+                                                </div>
+                                                <div className="mt-1 flex flex-wrap gap-1">
+                                                    {previewUniform.hasEpaulettes && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Epaulettes</span>}
+                                                    {previewUniform.hasBaldric && <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">Baldric</span>}
+                                                    {previewUniform.hasWaistSash && <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Sash</span>}
+                                                    {previewUniform.chestPlate && <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">Shield</span>}
+                                                    {previewUniform.hasBootCuffs && <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">Boots</span>}
+                                                </div>
                                             </div>
                                         </div>
 
@@ -371,6 +420,18 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                                                 <span className="font-bold text-gray-200 truncate block">{school.mascot || 'Tigers'}</span>
                                             </div>
                                         </div>
+
+                                        {school.sectionNames && (
+                                            <div className="bg-slate-900/80 border border-slate-700/80 rounded px-2.5 py-1.5 mb-2 text-[10px] leading-snug">
+                                                <div className="text-[9px] font-bold text-gray-400 uppercase mb-0.5">Signature Sections</div>
+                                                <div className="text-amber-300 truncate">
+                                                    🥁 {school.sectionNames.SNARE} · 🎺 {school.sectionNames.BRASS}
+                                                </div>
+                                                <div className="text-sky-300 truncate">
+                                                    💃 {school.sectionNames.MAJORETTES} · 🚩 {school.sectionNames.GUARD}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         <div className="flex items-center gap-2 mb-2">
                                             <span className="text-[10px] text-gray-400 uppercase font-bold">Prestige:</span>
@@ -396,7 +457,7 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                                     </div>
                                 </div>
                             </div>
-                        ))}
+                        );})}
                     </div>
 
                     {SCHOOLS_DATA.filter(s => careerPath === 'HS' ? s.type === 'High School' : s.type === 'College').filter(s => {

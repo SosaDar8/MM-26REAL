@@ -748,7 +748,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#2563eb', '#f59e0b'], 
-        description: "The legendary 'Brass Hurricane' and Velvet Dolls. Renowned for thunderous horn power, razor-sharp drills, and iconic halftime showstoppers." 
+        description: "The legendary 'Brass Hurricane' and Velvet Dolls. Renowned for thunderous horn power, razor-sharp drills, and iconic halftime showstoppers.",
+        sectionNames: {
+            BRASS: 'Hurricane Horns',
+            TRUMPET: 'Bayou Screamers',
+            TROMBONE: 'Levee Slide Crew',
+            TUBA: 'Swamp Thunder',
+            WOODWINDS: 'Cypress Reeds',
+            DRUMLINE: 'Gale Force Battery',
+            SNARE: 'Riptide Snares',
+            TENOR: 'Cyclone Quads',
+            DRUM_MAJOR: 'Panther Commanders',
+            MAJORETTES: 'Velvet Dolls',
+            GUARD: 'Storm Silk Guard'
+        }
     },
     { 
         id: 'col_famu', 
@@ -761,7 +774,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#ea580c', '#15803d'], 
-        description: "The renowned 'Marching 120'. Pioneers of rapid-tempo high steps, dazzling field choreography, and championship brass balance." 
+        description: "The renowned 'Marching 120'. Pioneers of rapid-tempo high steps, dazzling field choreography, and championship brass balance.",
+        sectionNames: {
+            BRASS: 'Venom Wall',
+            TRUMPET: 'Fang Leads',
+            TROMBONE: 'Coil Trombones',
+            TUBA: '120 Sub-Bass',
+            WOODWINDS: 'Palmetto Winds',
+            DRUMLINE: 'Strike Force Battery',
+            SNARE: 'Venom Sticks',
+            TENOR: 'Cobra Quints',
+            DRUM_MAJOR: 'Viper High-Steppers',
+            MAJORETTES: 'Suncoast Gems',
+            GUARD: 'Citrus Flare Guard'
+        }
     },
     { 
         id: 'col_jsu', 
@@ -774,7 +800,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#ffffff'], 
-        description: "The 'Thunder of the Delta' featuring the Royal M-Settes. Electrifying stadium drive, bold fanfares, and earth-shaking drum cadences." 
+        description: "The 'Thunder of the Delta' featuring the Royal M-Settes. Electrifying stadium drive, bold fanfares, and earth-shaking drum cadences.",
+        sectionNames: {
+            BRASS: 'Delta Roar Brass',
+            TRUMPET: 'Crown Screamers',
+            TROMBONE: 'Midnight Bones',
+            TUBA: 'Seismic Sousas',
+            WOODWINDS: 'Magnolia Reeds',
+            DRUMLINE: 'Iron Pulse Battery',
+            SNARE: 'Thunderhead Snares',
+            TENOR: 'Delta Sweepers',
+            DRUM_MAJOR: 'M-Set Commanders',
+            MAJORETTES: 'Royal M-Settes',
+            GUARD: 'Sapphire Silks'
+        }
     },
     { 
         id: 'col_bcu', 
@@ -787,7 +826,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#881337', '#eab308'], 
-        description: "The 'Pride of Coral Haven'. High-octane field energy, coastal pageantry, and showmanship known across every classic." 
+        description: "The 'Pride of Coral Haven'. High-octane field energy, coastal pageantry, and showmanship known across every classic.",
+        sectionNames: {
+            BRASS: 'Tideway Brass',
+            TRUMPET: 'Gold Crest Horns',
+            TROMBONE: 'Reef Slide Mafia',
+            TUBA: 'Riptide Low Brass',
+            WOODWINDS: 'Coastal Flutes',
+            DRUMLINE: 'Crimson Impact',
+            SNARE: 'Coral Crack Snares',
+            TENOR: 'Tidal Quads',
+            DRUM_MAJOR: 'Crest Marshals',
+            MAJORETTES: 'Wildcat Diamonds',
+            GUARD: 'Maroon Waves'
+        }
     },
     { 
         id: 'col_ncat', 
@@ -800,7 +852,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#1d4ed8', '#fbbf24'], 
-        description: "The RBSM! Highest-tier halftime powerhouse with unstoppable drumline groove and immaculate diamond drill formations." 
+        description: "The RBSM! Highest-tier halftime powerhouse with unstoppable drumline groove and immaculate diamond drill formations.",
+        sectionNames: {
+            BRASS: 'Blue Machine Brass',
+            TRUMPET: 'Skyline Trumpets',
+            TROMBONE: 'Hornline Artillery',
+            TUBA: 'Oakridge Cannon',
+            WOODWINDS: 'Platinum Reeds',
+            DRUMLINE: 'Blueprint Battery',
+            SNARE: 'Blue Steel Snares',
+            TENOR: 'Ram Roll Quads',
+            DRUM_MAJOR: 'Royal Captains',
+            MAJORETTES: 'Golden Delight',
+            GUARD: 'Gold Prism Guard'
+        }
     },
     { 
         id: 'col_grambling', 
@@ -813,7 +878,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#18181b', '#d97706'], 
-        description: "The 'World Class Golden Sound'. Historic ambassadors of collegiate show-style marching, national bowls, and headline parades." 
+        description: "The 'World Class Golden Sound'. Historic ambassadors of collegiate show-style marching, national bowls, and headline parades.",
+        sectionNames: {
+            BRASS: 'Golden Sound Brass',
+            TRUMPET: 'Jaguar Flares',
+            TROMBONE: 'Amber Bone Squad',
+            TUBA: 'World Class Basses',
+            WOODWINDS: 'Riverbank Winds',
+            DRUMLINE: 'Black Gold Battery',
+            SNARE: 'Midnight Rim Snares',
+            TENOR: 'Jag Split Quints',
+            DRUM_MAJOR: 'Gold Standard DMs',
+            MAJORETTES: 'Orchid Mystique',
+            GUARD: 'Amber Banner Corps'
+        }
     },
     { 
         id: 'col_tsu', 
@@ -826,7 +904,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#2563eb', '#ffffff'], 
-        description: "The 'Crown Jewel of Bands'. Famed for blending symphonic brass poise with chart-topping fifth-quarter arrangements." 
+        description: "The 'Crown Jewel of Bands'. Famed for blending symphonic brass poise with chart-topping fifth-quarter arrangements.",
+        sectionNames: {
+            BRASS: 'Jewel Box Brass',
+            TRUMPET: 'Ridge Screamers',
+            TROMBONE: 'Royal Slide Section',
+            TUBA: 'Titan Sousaphones',
+            WOODWINDS: 'Symphony Reeds',
+            DRUMLINE: 'Diamond Cut Battery',
+            SNARE: 'Crown Jewel Snares',
+            TENOR: 'Silver Cut Quads',
+            DRUM_MAJOR: 'Grand Marshals',
+            MAJORETTES: 'Sophisticated Belles',
+            GUARD: 'Ice Blue Silks'
+        }
     },
     { 
         id: 'col_asu', 
@@ -839,7 +930,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#ca8a04', '#09090b'], 
-        description: "The 'Mighty Golden Hornets' and the Golden Sting. Daring showmanship, stadium-rocking horn bursts, and viral stand battles." 
+        description: "The 'Mighty Golden Hornets' and the Golden Sting. Daring showmanship, stadium-rocking horn bursts, and viral stand battles.",
+        sectionNames: {
+            BRASS: 'Sting Theory Brass',
+            TRUMPET: 'Hornet Stingers',
+            TROMBONE: 'Swarm Trombones',
+            TUBA: 'Heavy Hive Tubas',
+            WOODWINDS: 'Nectar Reeds',
+            DRUMLINE: 'Buzzsaw Battery',
+            SNARE: 'Yellowjacket Snares',
+            TENOR: 'Hive Quads',
+            DRUM_MAJOR: 'Swarm Leaders',
+            MAJORETTES: 'Golden Sting',
+            GUARD: 'Gold Wing Guard'
+        }
     },
     { 
         id: 'col_nsu', 
@@ -852,7 +956,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#166534', '#eab308'], 
-        description: "The 'Emerald Legion'. Precision high-step marching, massive sousaphone wall, and thunderous military-to-show transitions." 
+        description: "The 'Emerald Legion'. Precision high-step marching, massive sousaphone wall, and thunderous military-to-show transitions.",
+        sectionNames: {
+            BRASS: 'Legion Wall',
+            TRUMPET: 'Harbor Brass Leads',
+            TROMBONE: 'Greenline Bones',
+            TUBA: 'Anchor Sousaphones',
+            WOODWINDS: 'Sea Breeze Reeds',
+            DRUMLINE: 'Spartan Steel',
+            SNARE: 'Emerald Edge Snares',
+            TENOR: 'Legion Quints',
+            DRUM_MAJOR: 'Sentinel Commanders',
+            MAJORETTES: 'Hot Ice Dancers',
+            GUARD: 'Jade Silk Guard'
+        }
     },
     { 
         id: 'col_pvam', 
@@ -865,7 +982,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#6b21a8', '#f59e0b'], 
-        description: "The 'Lightning Storm' and Velvet Foxes. Known for relentless tempos, blazing trumpet screamers, and booming low brass." 
+        description: "The 'Lightning Storm' and Velvet Foxes. Known for relentless tempos, blazing trumpet screamers, and booming low brass.",
+        sectionNames: {
+            BRASS: 'High Voltage Brass',
+            TRUMPET: 'Static Screamers',
+            TROMBONE: 'Bolt Slide Unit',
+            TUBA: 'Prairie Rumble',
+            WOODWINDS: 'Purple Breeze',
+            DRUMLINE: 'Stormfront Battery',
+            SNARE: 'Flashpoint Snares',
+            TENOR: 'Voltage Quads',
+            DRUM_MAJOR: 'Wolfpack Conductors',
+            MAJORETTES: 'Velvet Foxes',
+            GUARD: 'Violet Storm Guard'
+        }
     },
     { 
         id: 'col_tsou', 
@@ -878,7 +1008,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#881337', '#9ca3af'], 
-        description: "The 'Wave of Sound'. Deep, resonant chords and crowd-igniting drumline breaks along the Gulf Coast." 
+        description: "The 'Wave of Sound'. Deep, resonant chords and crowd-igniting drumline breaks along the Gulf Coast.",
+        sectionNames: {
+            BRASS: 'Tidal Wall Brass',
+            TRUMPET: 'Finline Trumpets',
+            TROMBONE: 'Silver Tide Bones',
+            TUBA: 'Deep Sea Sousas',
+            WOODWINDS: 'Gulf Stream Winds',
+            DRUMLINE: 'Sharkbite Battery',
+            SNARE: 'Breaker Snares',
+            TENOR: 'Swell Quads',
+            DRUM_MAJOR: 'Ocean Captains',
+            MAJORETTES: 'Motion of the Ocean',
+            GUARD: 'Silver Tide Silks'
+        }
     },
     { 
         id: 'col_howard', 
@@ -891,7 +1034,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#dc2626'], 
-        description: "The 'Prime Time' Marching Band. Cosmopolitan elegance, crisp modern drill design, and capital-city pageantry." 
+        description: "The 'Prime Time' Marching Band. Cosmopolitan elegance, crisp modern drill design, and capital-city pageantry.",
+        sectionNames: {
+            BRASS: 'Prime Time Brass',
+            TRUMPET: 'Monument Leads',
+            TROMBONE: 'District Slides',
+            TUBA: 'Bison Stampede',
+            WOODWINDS: 'Potomac Winds',
+            DRUMLINE: 'Capital Pulse',
+            SNARE: 'Showtime Snares',
+            TENOR: 'Broadcast Quads',
+            DRUM_MAJOR: 'Prime Commanders',
+            MAJORETTES: 'Ooh La La Dancers',
+            GUARD: 'Crimson Star Guard'
+        }
     },
     { 
         id: 'col_hampton', 
@@ -904,7 +1060,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1d4ed8', '#f8fafc'], 
-        description: "The 'Harbor Force'. Elite musicianship, sharp high-stepping rank files, and pristine sound balance by the bay." 
+        description: "The 'Harbor Force'. Elite musicianship, sharp high-stepping rank files, and pristine sound balance by the bay.",
+        sectionNames: {
+            BRASS: 'Fleet Brass Line',
+            TRUMPET: 'Lighthouse Leads',
+            TROMBONE: 'Dockside Slides',
+            TUBA: 'Foghorn Basses',
+            WOODWINDS: 'Sailor Reeds',
+            DRUMLINE: 'Quarterdeck Drums',
+            SNARE: 'Blue Wake Snares',
+            TENOR: 'Compass Quads',
+            DRUM_MAJOR: 'Harbor Admirals',
+            MAJORETTES: 'Ebony Fire',
+            GUARD: 'Whitecap Flags'
+        }
     },
     { 
         id: 'col_asurams', 
@@ -917,7 +1086,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#eab308'], 
-        description: "The 'Golden Fleece' of Pinewood. Renowned for rich brass arrangements, electric dance routines, and high-energy stand presence." 
+        description: "The 'Golden Fleece' of Pinewood. Renowned for rich brass arrangements, electric dance routines, and high-energy stand presence.",
+        sectionNames: {
+            BRASS: 'Golden Horns',
+            TRUMPET: 'Fleece Screamers',
+            TROMBONE: 'Pinewood Bones',
+            TUBA: 'Ramhorn Sub-Bass',
+            WOODWINDS: 'Goldrush Reeds',
+            DRUMLINE: 'Timber Battery',
+            SNARE: 'Pine Needle Snares',
+            TENOR: 'Fleece Quads',
+            DRUM_MAJOR: 'Golden Hornsmen',
+            MAJORETTES: 'Royal Sirens',
+            GUARD: 'Sunbeam Guard'
+        }
     },
     { 
         id: 'col_miles', 
@@ -930,7 +1112,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#581c87', '#fbbf24'], 
-        description: "The 'Purple Thunder Machine' (PTM)! Explosive stadium power, crisp 90-degree lift, and earth-rattling stand battles." 
+        description: "The 'Purple Thunder Machine' (PTM)! Explosive stadium power, crisp 90-degree lift, and earth-rattling stand battles.",
+        sectionNames: {
+            BRASS: 'Foundry Brass',
+            TRUMPET: 'Anvil Screamers',
+            TROMBONE: 'Steel Rail Bones',
+            TUBA: 'Ironclad Tubas',
+            WOODWINDS: 'Valley Reeds',
+            DRUMLINE: 'Hammerhead Battery',
+            SNARE: 'Forged Steel Snares',
+            TENOR: 'Smelter Quads',
+            DRUM_MAJOR: 'Iron Captains',
+            MAJORETTES: 'Purple Essence',
+            GUARD: 'Amethyst Silks'
+        }
     },
     { 
         id: 'col_morehouse', 
@@ -943,7 +1138,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#881337', '#ffffff'], 
-        description: "The 'House of Brass'. Storied brotherhood, sophisticated modern arrangements, and soul-stirring halftime pageantry." 
+        description: "The 'House of Brass'. Storied brotherhood, sophisticated modern arrangements, and soul-stirring halftime pageantry.",
+        sectionNames: {
+            BRASS: 'House Brass',
+            TRUMPET: 'Maroon Spire Horns',
+            TROMBONE: 'Brotherhood Bones',
+            TUBA: 'Stallion Bassline',
+            WOODWINDS: 'Chapel Reeds',
+            DRUMLINE: 'Maroon Metronome',
+            SNARE: 'Pearl Rim Snares',
+            TENOR: 'Stride Quads',
+            DRUM_MAJOR: 'Yard Gentlemen',
+            MAJORETTES: 'House Steppers',
+            GUARD: 'Crimson Silk Corps'
+        }
     },
     { 
         id: 'col_alcorn', 
@@ -956,7 +1164,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#4c1d95', '#fbbf24'], 
-        description: "The 'Sounds of Dynamite' and Golden Gems. Raw acoustic energy, thunderous sousaphone basslines, and nonstop high-velocity dance routines." 
+        description: "The 'Sounds of Dynamite' and Golden Gems. Raw acoustic energy, thunderous sousaphone basslines, and nonstop high-velocity dance routines.",
+        sectionNames: {
+            BRASS: 'Dynamite Brass',
+            TRUMPET: 'TNT Trumpets',
+            TROMBONE: 'Bluffside Bones',
+            TUBA: 'Detonator Tubas',
+            WOODWINDS: 'Creekside Winds',
+            DRUMLINE: 'Fuse Box Battery',
+            SNARE: 'Dynamite Sticks',
+            TENOR: 'Blast Quads',
+            DRUM_MAJOR: 'Spark Commanders',
+            MAJORETTES: 'Golden Gems',
+            GUARD: 'Purple Flash Guard'
+        }
     },
     { 
         id: 'col_tuskegee', 
@@ -969,7 +1190,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#991b1b', '#fbbf24'], 
-        description: "The historic 'Crimson Brass Corps'. Rich collegiate marching legacy, crisp militaristic alignment, and soaring trumpet fanfares." 
+        description: "The historic 'Crimson Brass Corps'. Rich collegiate marching legacy, crisp militaristic alignment, and soaring trumpet fanfares.",
+        sectionNames: {
+            BRASS: 'Heritage Hornline',
+            TRUMPET: 'Redtail Screamers',
+            TROMBONE: 'Founders Slides',
+            TUBA: 'Red Clay Thunder',
+            WOODWINDS: 'Crimson Reeds',
+            DRUMLINE: 'Flight Deck Drums',
+            SNARE: 'Redhawk Snares',
+            TENOR: 'Wingtip Quads',
+            DRUM_MAJOR: 'Aviator Majors',
+            MAJORETTES: 'Crimson Pipers',
+            GUARD: 'Gold Talon Guard'
+        }
     },
     { 
         id: 'col_scsu', 
@@ -982,7 +1216,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#991b1b', '#1e3a8a'], 
-        description: "The renowned 'Marching 108'. Famous for intricate field pictures, thunderous horn chords, and relentless high-step drive." 
+        description: "The renowned 'Marching 108'. Famous for intricate field pictures, thunderous horn chords, and relentless high-step drive.",
+        sectionNames: {
+            BRASS: '108 Power Brass',
+            TRUMPET: 'Sweetgrass Leads',
+            TROMBONE: 'Bulldog Bones',
+            TUBA: 'Lowcountry Basses',
+            WOODWINDS: 'Palmetto Reeds',
+            DRUMLINE: '108 Precision Drums',
+            SNARE: 'Garnet Edge Snares',
+            TENOR: 'Carolina Quads',
+            DRUM_MAJOR: 'Garnet Marshals',
+            MAJORETTES: 'Champagne Dancers',
+            GUARD: 'Navy Crest Silks'
+        }
     },
     { 
         id: 'col_cau', 
@@ -995,7 +1242,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#dc2626', '#09090b'], 
-        description: "The 'Mighty Metro Panthers' and Silver Spark. High-octane urban showmanship right in the heart of Midtown." 
+        description: "The 'Mighty Metro Panthers' and Silver Spark. High-octane urban showmanship right in the heart of Midtown.",
+        sectionNames: {
+            BRASS: 'Metro Sound Wall',
+            TRUMPET: 'Redline Leads',
+            TROMBONE: 'Downtown Slides',
+            TUBA: 'Subway Sub-Bass',
+            WOODWINDS: 'Skyway Reeds',
+            DRUMLINE: 'Midnight Metro Line',
+            SNARE: 'Chrome City Snares',
+            TENOR: 'Express Quads',
+            DRUM_MAJOR: 'Metro Captains',
+            MAJORETTES: 'Silver Spark',
+            GUARD: 'Scarlet Pulse Guard'
+        }
     },
     { 
         id: 'col_morgan', 
@@ -1008,7 +1268,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e40af', '#ea580c'], 
-        description: "The 'Magnificent Sound Machine'. Precision drills, holiday parade headliners, and infectious east-coast groove." 
+        description: "The 'Magnificent Sound Machine'. Precision drills, holiday parade headliners, and infectious east-coast groove.",
+        sectionNames: {
+            BRASS: 'Machine Brass',
+            TRUMPET: 'Pier Nine Screamers',
+            TROMBONE: 'Orange Blaze Bones',
+            TUBA: 'Grizzly Growl Tubas',
+            WOODWINDS: 'Chesapeake Reeds',
+            DRUMLINE: 'East Coast Battery',
+            SNARE: 'Ironwood Snares',
+            TENOR: 'Harbor Quads',
+            DRUM_MAJOR: 'Machine Generals',
+            MAJORETTES: 'Foxxy Ladies',
+            GUARD: 'Sunset Flare Guard'
+        }
     },
     { 
         id: 'col2', 
@@ -1021,7 +1294,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#2563eb', '#f59e0b'], 
-        description: "Home of the loudest brass in the bayou and the iconic Platinum Jukebox." 
+        description: "Home of the loudest brass in the bayou and the iconic Platinum Jukebox.",
+        sectionNames: {
+            BRASS: 'Jukebox Wall',
+            TRUMPET: 'Platinum Leads',
+            TROMBONE: 'Willow Slide Crew',
+            TUBA: 'Gator Bassline',
+            WOODWINDS: 'Vinyl Reeds',
+            DRUMLINE: '808 Cypress Drums',
+            SNARE: 'Platinum Rim Snares',
+            TENOR: 'Turntable Quads',
+            DRUM_MAJOR: 'Jukebox Maestros',
+            MAJORETTES: 'Platinum Pearls',
+            GUARD: 'Gold Record Silks'
+        }
     },
     { 
         id: 'col1', 
@@ -1034,7 +1320,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#ef4444', '#ffffff'], 
-        description: "Legendary halftime innovators and stadium sound specialists." 
+        description: "Legendary halftime innovators and stadium sound specialists.",
+        sectionNames: {
+            BRASS: '8-Bit Brass',
+            TRUMPET: 'Turbo Leads',
+            TROMBONE: 'Glitch Slides',
+            TUBA: 'Subwoofer Basses',
+            WOODWINDS: 'Synth Reeds',
+            DRUMLINE: 'Bitcrush Battery',
+            SNARE: 'Hyper-Snap Snares',
+            TENOR: 'Arcade Quads',
+            DRUM_MAJOR: 'Level 100 Majors',
+            MAJORETTES: 'Neon Sprites',
+            GUARD: 'Laser Grid Guard'
+        }
     },
 
     // HIGH SCHOOLS
@@ -1049,7 +1348,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 3, 
         style: BandStyle.MILITARY, 
         colors: ['#16a34a', '#ffffff'], 
-        description: "Strict discipline, military precision, and crisp alignment. A traditional program with deep fundamentals." 
+        description: "Strict discipline, military precision, and crisp alignment. A traditional program with deep fundamentals.",
+        sectionNames: {
+            BRASS: 'Valley Brass',
+            TRUMPET: 'Clover Leads',
+            TROMBONE: 'Gallop Bones',
+            TUBA: 'Timber Basses',
+            WOODWINDS: 'Emerald Winds',
+            DRUMLINE: 'Mustang Battery',
+            SNARE: 'Cadet Rim Snares',
+            TENOR: 'Greenline Quads',
+            DRUM_MAJOR: 'Valley Captains',
+            MAJORETTES: 'Clover Dancers',
+            GUARD: 'Kelly Silk Guard'
+        }
     },
     { 
         id: 'hs2', 
@@ -1062,7 +1374,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#9333ea', '#fbbf24'], 
-        description: "The flashy show-style champions of the city. Energetic dance breaks, loud stands music, and passionate crowds." 
+        description: "The flashy show-style champions of the city. Energetic dance breaks, loud stands music, and passionate crowds.",
+        sectionNames: {
+            BRASS: 'City Sound Brass',
+            TRUMPET: 'Spotlight Leads',
+            TROMBONE: 'Skyline Bones',
+            TUBA: 'Asphalt Basses',
+            WOODWINDS: 'Velvet Winds',
+            DRUMLINE: 'Encore Battery',
+            SNARE: 'Wildfire Snares',
+            TENOR: 'Phoenix Quads',
+            DRUM_MAJOR: 'Royal Phoenix DMs',
+            MAJORETTES: 'City Flames',
+            GUARD: 'Amber Flame Silks'
+        }
     },
     { 
         id: 'hs3', 
@@ -1075,7 +1400,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 3, 
         style: BandStyle.SHOW, 
         colors: ['#b91c1c', '#e2e8f0'], 
-        description: "High-stepping Texas power band with screaming trumpets and explosive sideline percussion." 
+        description: "High-stepping Texas power band with screaming trumpets and explosive sideline percussion.",
+        sectionNames: {
+            BRASS: 'Stampede Brass',
+            TRUMPET: 'Lone Star Leads',
+            TROMBONE: 'Spur Slides',
+            TUBA: 'Rodeo Sousas',
+            WOODWINDS: 'Silver Reeds',
+            DRUMLINE: 'Outlaw Battery',
+            SNARE: 'Maverick Snares',
+            TENOR: 'Lasso Quads',
+            DRUM_MAJOR: 'Trail Boss DMs',
+            MAJORETTES: 'Ruby Wranglers',
+            GUARD: 'Scarlet Banner Line'
+        }
     },
     { 
         id: 'hs4', 
@@ -1088,7 +1426,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e40af', '#ea580c'], 
-        description: "Renowned performing arts powerhouse with cutting-edge show music arrangements and stellar majorettes." 
+        description: "Renowned performing arts powerhouse with cutting-edge show music arrangements and stellar majorettes.",
+        sectionNames: {
+            BRASS: 'East Point Brass',
+            TRUMPET: 'Tri-City Flares',
+            TROMBONE: 'Heavy Collar Bones',
+            TUBA: 'Dogpound Basses',
+            WOODWINDS: 'Starlight Reeds',
+            DRUMLINE: 'Beat Factory',
+            SNARE: 'Lockdown Snares',
+            TENOR: 'Tri-Roll Quads',
+            DRUM_MAJOR: 'Dawg Commanders',
+            MAJORETTES: 'Blue Diamonds',
+            GUARD: 'Copper Silk Guard'
+        }
     },
     { 
         id: 'hs5', 
@@ -1101,7 +1452,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#ca8a04', '#09090b'], 
-        description: "Historic inner-city band program known for soulful ballads, blazing fast tempos, and battle-tested pride." 
+        description: "Historic inner-city band program known for soulful ballads, blazing fast tempos, and battle-tested pride.",
+        sectionNames: {
+            BRASS: 'Beale Street Brass',
+            TRUMPET: 'Twister Screamers',
+            TROMBONE: 'Soul Slide Unit',
+            TUBA: 'Vortex Sousas',
+            WOODWINDS: 'Bluff City Winds',
+            DRUMLINE: 'Whirlwind Battery',
+            SNARE: 'Goldrush Snares',
+            TENOR: 'Funnel Quads',
+            DRUM_MAJOR: 'Storm Captains',
+            MAJORETTES: 'Golden Twirlers',
+            GUARD: 'Obsidian Silks'
+        }
     },
     { 
         id: 'hs6', 
@@ -1114,7 +1478,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 3, 
         style: BandStyle.MILITARY, 
         colors: ['#dc2626', '#1d4ed8'], 
-        description: "Flawless roll-stepping, complex geometrical drill coordinate movements, and award-winning pit ensemble." 
+        description: "Flawless roll-stepping, complex geometrical drill coordinate movements, and award-winning pit ensemble.",
+        sectionNames: {
+            BRASS: 'Lakefront Brass',
+            TRUMPET: 'Starlight Trumpets',
+            TROMBONE: 'Liberty Slides',
+            TUBA: 'Windy City Basses',
+            WOODWINDS: 'Compass Winds',
+            DRUMLINE: 'Sentry Battery',
+            SNARE: 'Precision Edge Line',
+            TENOR: 'Magnet Quads',
+            DRUM_MAJOR: 'Honor Guard DMs',
+            MAJORETTES: 'Liberty Belles',
+            GUARD: 'Star & Stripe Guard'
+        }
     },
     { 
         id: 'hs_swdekalb', 
@@ -1127,7 +1504,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#ffffff'], 
-        description: "The premier high school show band powerhouse in Georgia. Performed at Olympic opening ceremonies with pristine high-stepping discipline." 
+        description: "The premier high school show band powerhouse in Georgia. Performed at Olympic opening ceremonies with pristine high-stepping discipline.",
+        sectionNames: {
+            BRASS: 'DeKalb Dynasty Brass',
+            TRUMPET: 'Olympic Leads',
+            TROMBONE: 'Midnight Claw Bones',
+            TUBA: 'Blue Wall Tubas',
+            WOODWINDS: 'Crown Reeds',
+            DRUMLINE: 'Panther Claw Drums',
+            SNARE: 'Blue Ice Snares',
+            TENOR: 'Shadow Quads',
+            DRUM_MAJOR: 'Panther Generals',
+            MAJORETTES: 'Blue Sapphire Dolls',
+            GUARD: 'Platinum Flag Corps'
+        }
     },
     { 
         id: 'hs_staug', 
@@ -1140,7 +1530,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 5, 
         style: BandStyle.SHOW, 
         colors: ['#581c87', '#fbbf24'], 
-        description: "The world-renowned 'Marching 100' of New Orleans. Famous for unmatched street parade thunder, impeccable horn arcs, and carnival royalty." 
+        description: "The world-renowned 'Marching 100' of New Orleans. Famous for unmatched street parade thunder, impeccable horn arcs, and carnival royalty.",
+        sectionNames: {
+            BRASS: 'Knighthood Brass',
+            TRUMPET: 'Krewe Screamers',
+            TROMBONE: 'Second Line Bones',
+            TUBA: 'Carnival Thunder',
+            WOODWINDS: 'French Quarter Reeds',
+            DRUMLINE: 'Purple Shield Drums',
+            SNARE: 'Royal Rim Snares',
+            TENOR: 'Mardi Gras Quads',
+            DRUM_MAJOR: 'Knight Commanders',
+            MAJORETTES: 'Gold Crown Court',
+            GUARD: 'Royal Standard Guard'
+        }
     },
     { 
         id: 'hs_mlk', 
@@ -1153,7 +1556,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#166534', '#ca8a04'], 
-        description: "The 'Kings of Sound'. Dynamic crowd-hyping arrangements, explosive drumline cadences, and legendary Atlanta stand battles." 
+        description: "The 'Kings of Sound'. Dynamic crowd-hyping arrangements, explosive drumline cadences, and legendary Atlanta stand battles.",
+        sectionNames: {
+            BRASS: 'King' + 's' + ' Horn Wall',
+            TRUMPET: 'Lion Mane Leads',
+            TROMBONE: 'Stonecrest Slides',
+            TUBA: 'Monarch Sousas',
+            WOODWINDS: 'Regal Reeds',
+            DRUMLINE: 'Throne Room Drums',
+            SNARE: 'Gold Edge Snares',
+            TENOR: 'Crown Quads',
+            DRUM_MAJOR: 'Sovereign Majors',
+            MAJORETTES: 'Lioness Elite',
+            GUARD: 'Gold Leaf Silks'
+        }
     },
     { 
         id: 'hs_miami_nw', 
@@ -1166,7 +1582,20 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#1e3a8a', '#f59e0b'], 
-        description: "The 'Marching Bulls' from Liberty City, Miami. South Florida tempo, searing brass, and show-stopping dancers known across the country." 
+        description: "The 'Marching Bulls' from Liberty City, Miami. South Florida tempo, searing brass, and show-stopping dancers known across the country.",
+        sectionNames: {
+            BRASS: 'Stampede Horns',
+            TRUMPET: '305 Screamers',
+            TROMBONE: 'Heatwave Bones',
+            TUBA: 'Bullhorn Basses',
+            WOODWINDS: 'Ocean Drive Reeds',
+            DRUMLINE: 'Liberty City Drums',
+            SNARE: 'Raging Bull Snares',
+            TENOR: 'Matador Quads',
+            DRUM_MAJOR: 'Bullring Majors',
+            MAJORETTES: 'G-Girls Dance Line',
+            GUARD: 'Solar Flare Silks'
+        }
     },
     { 
         id: 'hs_casstech', 
@@ -1179,9 +1608,318 @@ export const SCHOOLS_DATA: School[] = [
         prestige: 4, 
         style: BandStyle.SHOW, 
         colors: ['#166534', '#ffffff'], 
-        description: "Detroit's legendary music institution. Historic alumni, formidable concert-to-field brass acoustics, and immaculate parade formation." 
+        description: "Detroit's legendary music institution. Historic alumni, formidable concert-to-field brass acoustics, and immaculate parade formation.",
+        sectionNames: {
+            BRASS: 'Motor City Brass',
+            TRUMPET: 'Woodward Leads',
+            TROMBONE: 'Assembly Line Bones',
+            TUBA: 'Motown Sub-Bass',
+            WOODWINDS: 'Symphonic Reeds',
+            DRUMLINE: 'Tech Torque Battery',
+            SNARE: 'Green Tech Snares',
+            TENOR: 'Piston Quads',
+            DRUM_MAJOR: 'Tech Marshals',
+            MAJORETTES: 'Cass Encore Dolls',
+            GUARD: 'Forest Silk Guard'
+        }
     }
 ];
+
+export const SCHOOL_UNIFORM_PRESETS: Record<string, Partial<Uniform>> = {
+    // COLLEGES (23 completely distinct silhouettes, headwear & accessories)
+    col_southern: {
+        jacketStyle: 'regal_tunic', pantsStyle: 'double_stripe', hatStyle: 'tall_shako', plumeStyle: 'fountain',
+        jacketColor: '#1d4ed8', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        capeStyle: 'side', hasCape: true, capeColor: '#f59e0b',
+        hasEpaulettes: true, epauletteColor: '#fbbf24', hasWaistSash: true, waistSashColor: '#fbbf24',
+        hasShakoTassel: true, hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_famu: {
+        jacketStyle: 'chevron_coat', pantsStyle: 'bibbers', hatStyle: 'shako', plumeStyle: 'tall_burst',
+        jacketColor: '#ea580c', pantsColor: '#f8fafc', hatColor: '#15803d', plumeColor: '#ea580c', accentColor: '#15803d',
+        hasBaldric: true, baldricColor: '#15803d', hasGauntlets: true, hasSpats: true,
+        hasShoulderCords: true, shoulderCordColor: '#ffffff', shoeColor: '#14532d', gloveColor: '#ffffff'
+    },
+    col_jsu: {
+        jacketStyle: 'double_breasted', pantsStyle: 'tux_stripe', hatStyle: 'tall_shako', plumeStyle: 'fountain',
+        jacketColor: '#1e3a8a', pantsColor: '#f8fafc', hatColor: '#0f172a', plumeColor: '#ffffff', accentColor: '#93c5fd',
+        capeStyle: 'short', hasCape: true, capeColor: '#1e3a8a',
+        chestPlate: true, chestPlateColor: '#e2e8f0', hasShoulderCords: true, shoulderCordColor: '#ffffff',
+        hasShakoTassel: true, hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_bcu: {
+        jacketStyle: 'hbcu_heritage', jacketVariant: 1, pantsStyle: 'double_stripe', hatStyle: 'aussie', plumeStyle: 'feather',
+        jacketColor: '#881337', pantsColor: '#18181b', hatColor: '#881337', plumeColor: '#eab308', accentColor: '#eab308',
+        hasEpaulettes: true, epauletteColor: '#eab308', hasWaistSash: true, waistSashColor: '#eab308',
+        hasGauntlets: true, hasBootCuffs: true, shoeColor: '#09090b', gloveColor: '#fef08a'
+    },
+    col_ncat: {
+        jacketStyle: 'diamond_crest', pantsStyle: 'bibbers', hatStyle: 'visor_cap', plumeStyle: 'classic',
+        jacketColor: '#1d4ed8', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        hasBaldric: true, baldricColor: '#fbbf24', hasShoulderCords: true, shoulderCordColor: '#fbbf24',
+        hasBootCuffs: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_grambling: {
+        jacketStyle: 'double_breasted', jacketVariant: 1, pantsStyle: 'tux_stripe', hatStyle: 'bearskin', plumeStyle: 'feather',
+        jacketColor: '#18181b', pantsColor: '#18181b', hatColor: '#09090b', plumeColor: '#f59e0b', accentColor: '#d97706',
+        hasEpaulettes: true, epauletteColor: '#f59e0b', hasWaistSash: true, waistSashColor: '#d97706',
+        hasShakoTassel: true, hasSpats: true, hasGauntlets: true, shoeColor: '#09090b', gloveColor: '#fef3c7'
+    },
+    col_tsu: {
+        jacketStyle: 'regal_tunic', pantsStyle: 'double_stripe', hatStyle: 'busby', plumeStyle: 'fountain',
+        jacketColor: '#2563eb', pantsColor: '#ffffff', hatColor: '#f8fafc', plumeColor: '#3b82f6', accentColor: '#ffffff',
+        capeStyle: 'side', hasCape: true, capeColor: '#1d4ed8',
+        hasShoulderCords: true, shoulderCordColor: '#ffffff', hasGauntlets: true, hasSpats: true, shoeColor: '#1e293b', gloveColor: '#ffffff'
+    },
+    col_asu: {
+        jacketStyle: 'chevron_coat', jacketVariant: 1, pantsStyle: 'regular', hatStyle: 'tall_shako', plumeStyle: 'tall_burst',
+        jacketColor: '#09090b', pantsColor: '#ca8a04', hatColor: '#09090b', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        chestPlate: true, chestPlateColor: '#eab308', hasBootCuffs: true, hasGauntlets: true,
+        shoeColor: '#09090b', gloveColor: '#fbbf24'
+    },
+    col_nsu: {
+        jacketStyle: 'military', jacketVariant: 1, pantsStyle: 'double_stripe', hatStyle: 'visor_cap', plumeStyle: 'classic',
+        jacketColor: '#166534', pantsColor: '#f8fafc', hatColor: '#14532d', plumeColor: '#eab308', accentColor: '#eab308',
+        hasEpaulettes: true, epauletteColor: '#eab308', hasBaldric: true, baldricColor: '#eab308',
+        hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_pvam: {
+        jacketStyle: 'sash', pantsStyle: 'bibbers', hatStyle: 'stetson', plumeStyle: 'classic',
+        jacketColor: '#6b21a8', pantsColor: '#f8fafc', hatColor: '#581c87', plumeColor: '#f59e0b', accentColor: '#f59e0b',
+        hasEpaulettes: true, epauletteColor: '#f59e0b', hasWaistSash: true, waistSashColor: '#f59e0b',
+        hasBootCuffs: true, shoeColor: '#3b0764', gloveColor: '#ffffff'
+    },
+    col_tsou: {
+        jacketStyle: 'diamond_crest', pantsStyle: 'tux_stripe', hatStyle: 'aussie', plumeStyle: 'feather',
+        jacketColor: '#881337', pantsColor: '#374151', hatColor: '#4c0519', plumeColor: '#d1d5db', accentColor: '#d1d5db',
+        capeStyle: 'short', hasCape: true, capeColor: '#881337',
+        hasGauntlets: true, hasSpats: true, shoeColor: '#111827', gloveColor: '#e5e7eb'
+    },
+    col_howard: {
+        jacketStyle: 'tuxedo', pantsStyle: 'tux_stripe', hatStyle: 'shako', plumeStyle: 'feather',
+        jacketColor: '#1e3a8a', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#dc2626', accentColor: '#dc2626',
+        tieColor: '#dc2626', hasShoulderCords: true, shoulderCordColor: '#dc2626',
+        hasSpats: true, hasShakoTassel: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_hampton: {
+        jacketStyle: 'military', pantsStyle: 'double_stripe', hatStyle: 'busby', plumeStyle: 'classic',
+        jacketColor: '#1d4ed8', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#f8fafc', accentColor: '#f8fafc',
+        hasEpaulettes: true, epauletteColor: '#f8fafc', hasWaistSash: true, waistSashColor: '#f8fafc',
+        hasShakoTassel: true, hasGauntlets: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_asurams: {
+        jacketStyle: 'hbcu_heritage', pantsStyle: 'bibbers', hatStyle: 'tall_shako', plumeStyle: 'fountain',
+        jacketColor: '#1e3a8a', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#eab308', accentColor: '#eab308',
+        capeStyle: 'short', hasCape: true, capeColor: '#eab308',
+        hasBaldric: true, baldricColor: '#eab308', hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#fef08a'
+    },
+    col_miles: {
+        jacketStyle: 'double_breasted', pantsStyle: 'regular', hatStyle: 'aussie', plumeStyle: 'tall_burst',
+        jacketColor: '#581c87', pantsColor: '#0f172a', hatColor: '#3b0764', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        chestPlate: true, chestPlateColor: '#fbbf24', hasShoulderCords: true, shoulderCordColor: '#fbbf24',
+        hasBootCuffs: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_morehouse: {
+        jacketStyle: 'blazer', pantsStyle: 'slacks', hatStyle: 'fedora', plumeStyle: 'classic',
+        jacketColor: '#881337', pantsColor: '#f8fafc', hatColor: '#18181b', plumeColor: '#ffffff', accentColor: '#f8fafc',
+        tieColor: '#881337', hasWaistSash: true, waistSashColor: '#18181b',
+        hasSpats: true, shoeColor: '#18181b', gloveColor: '#ffffff'
+    },
+    col_alcorn: {
+        jacketStyle: 'chevron_coat', pantsStyle: 'double_stripe', hatStyle: 'busby', plumeStyle: 'tall_burst',
+        jacketColor: '#4c1d95', pantsColor: '#f8fafc', hatColor: '#3b0764', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        capeStyle: 'side', hasCape: true, capeColor: '#4c1d95',
+        hasEpaulettes: true, epauletteColor: '#fbbf24', hasShakoTassel: true, hasGauntlets: true, shoeColor: '#1e1b4b', gloveColor: '#fef08a'
+    },
+    col_tuskegee: {
+        jacketStyle: 'regal_tunic', pantsStyle: 'bibbers', hatStyle: 'visor_cap', plumeStyle: 'feather',
+        jacketColor: '#991b1b', pantsColor: '#fef3c7', hatColor: '#7f1d1d', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        hasBaldric: true, baldricColor: '#fbbf24', hasShoulderCords: true, shoulderCordColor: '#fbbf24',
+        hasShakoTassel: true, hasSpats: true, shoeColor: '#450a0a', gloveColor: '#fef3c7'
+    },
+    col_scsu: {
+        jacketStyle: 'diamond_crest', pantsStyle: 'tux_stripe', hatStyle: 'tall_shako', plumeStyle: 'feather',
+        jacketColor: '#991b1b', pantsColor: '#1e3a8a', hatColor: '#7f1d1d', plumeColor: '#1e3a8a', accentColor: '#f8fafc',
+        chestPlate: true, chestPlateColor: '#1e3a8a', hasEpaulettes: true, epauletteColor: '#f8fafc',
+        hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col_cau: {
+        jacketStyle: 'varsity', pantsStyle: 'double_stripe', hatStyle: 'cap', plumeStyle: 'classic',
+        jacketColor: '#dc2626', pantsColor: '#09090b', hatColor: '#09090b', plumeColor: '#dc2626', accentColor: '#e5e7eb',
+        hasWaistSash: true, waistSashColor: '#dc2626', hasBootCuffs: true,
+        shoeColor: '#09090b', gloveColor: '#dc2626'
+    },
+    col_morgan: {
+        jacketStyle: 'sash', pantsStyle: 'double_stripe', hatStyle: 'shako', plumeStyle: 'tall_burst',
+        jacketColor: '#1e40af', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#ea580c', accentColor: '#ea580c',
+        hasShoulderCords: true, shoulderCordColor: '#ea580c', hasSpats: true, hasGauntlets: true,
+        shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col2: {
+        jacketStyle: 'hbcu_heritage', jacketVariant: 1, pantsStyle: 'bibbers', hatStyle: 'tall_shako', plumeStyle: 'fountain',
+        jacketColor: '#2563eb', pantsColor: '#f8fafc', hatColor: '#f8fafc', plumeColor: '#f59e0b', accentColor: '#f59e0b',
+        capeStyle: 'short', hasCape: true, capeColor: '#2563eb',
+        chestPlate: true, chestPlateColor: '#f59e0b', hasEpaulettes: true, epauletteColor: '#f59e0b',
+        hasGauntlets: true, hasShakoTassel: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    col1: {
+        jacketStyle: 'diamond_crest', pantsStyle: 'double_stripe', hatStyle: 'visor_cap', plumeStyle: 'classic',
+        jacketColor: '#ef4444', pantsColor: '#111827', hatColor: '#111827', plumeColor: '#ffffff', accentColor: '#ffffff',
+        hasBaldric: true, baldricColor: '#ffffff', hasShoulderCords: true, shoulderCordColor: '#ffffff',
+        hasBootCuffs: true, shoeColor: '#09090b', gloveColor: '#ffffff'
+    },
+
+    // HIGH SCHOOLS (11 distinct varsity / military / show looks)
+    hs1: {
+        jacketStyle: 'military', pantsStyle: 'regular', hatStyle: 'shako', plumeStyle: 'classic',
+        jacketColor: '#16a34a', pantsColor: '#f8fafc', hatColor: '#14532d', plumeColor: '#ffffff', accentColor: '#ffffff',
+        hasShoulderCords: true, shoulderCordColor: '#ffffff', hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    hs2: {
+        jacketStyle: 'chevron_coat', pantsStyle: 'double_stripe', hatStyle: 'tall_shako', plumeStyle: 'tall_burst',
+        jacketColor: '#9333ea', pantsColor: '#f8fafc', hatColor: '#581c87', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        hasBaldric: true, baldricColor: '#fbbf24', hasGauntlets: true, shoeColor: '#1e1b4b', gloveColor: '#ffffff'
+    },
+    hs3: {
+        jacketStyle: 'sash', pantsStyle: 'bibbers', hatStyle: 'stetson', plumeStyle: 'classic',
+        jacketColor: '#b91c1c', pantsColor: '#e2e8f0', hatColor: '#7f1d1d', plumeColor: '#e2e8f0', accentColor: '#e2e8f0',
+        hasWaistSash: true, waistSashColor: '#e2e8f0', hasBootCuffs: true, shoeColor: '#111827', gloveColor: '#ffffff'
+    },
+    hs4: {
+        jacketStyle: 'double_breasted', pantsStyle: 'double_stripe', hatStyle: 'shako', plumeStyle: 'feather',
+        jacketColor: '#1e40af', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#ea580c', accentColor: '#ea580c',
+        hasEpaulettes: true, epauletteColor: '#ea580c', hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    hs5: {
+        jacketStyle: 'hbcu_heritage', pantsStyle: 'tux_stripe', hatStyle: 'busby', plumeStyle: 'classic',
+        jacketColor: '#09090b', pantsColor: '#09090b', hatColor: '#09090b', plumeColor: '#ca8a04', accentColor: '#ca8a04',
+        hasEpaulettes: true, epauletteColor: '#ca8a04', hasWaistSash: true, waistSashColor: '#ca8a04',
+        hasShakoTassel: true, shoeColor: '#09090b', gloveColor: '#fef08a'
+    },
+    hs6: {
+        jacketStyle: 'classic', jacketVariant: 1, pantsStyle: 'regular', hatStyle: 'visor_cap', plumeStyle: 'classic',
+        jacketColor: '#dc2626', pantsColor: '#1d4ed8', hatColor: '#1e3a8a', plumeColor: '#ffffff', accentColor: '#ffffff',
+        hasBaldric: true, baldricColor: '#ffffff', hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    hs_swdekalb: {
+        jacketStyle: 'regal_tunic', pantsStyle: 'double_stripe', hatStyle: 'tall_shako', plumeStyle: 'fountain',
+        jacketColor: '#1e3a8a', pantsColor: '#f8fafc', hatColor: '#1e3a8a', plumeColor: '#ffffff', accentColor: '#ffffff',
+        capeStyle: 'side', hasCape: true, capeColor: '#1e3a8a',
+        hasShoulderCords: true, shoulderCordColor: '#ffffff', hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    hs_staug: {
+        jacketStyle: 'double_breasted', jacketVariant: 1, pantsStyle: 'tux_stripe', hatStyle: 'visor_cap', plumeStyle: 'classic',
+        jacketColor: '#581c87', pantsColor: '#f8fafc', hatColor: '#3b0764', plumeColor: '#fbbf24', accentColor: '#fbbf24',
+        hasEpaulettes: true, epauletteColor: '#fbbf24', hasWaistSash: true, waistSashColor: '#fbbf24',
+        hasShakoTassel: true, hasGauntlets: true, hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    },
+    hs_mlk: {
+        jacketStyle: 'diamond_crest', pantsStyle: 'bibbers', hatStyle: 'aussie', plumeStyle: 'feather',
+        jacketColor: '#166534', pantsColor: '#f8fafc', hatColor: '#14532d', plumeColor: '#ca8a04', accentColor: '#ca8a04',
+        chestPlate: true, chestPlateColor: '#ca8a04', hasShoulderCords: true, shoulderCordColor: '#ca8a04',
+        hasBootCuffs: true, shoeColor: '#0f172a', gloveColor: '#fef08a'
+    },
+    hs_miami_nw: {
+        jacketStyle: 'chevron_coat', jacketVariant: 1, pantsStyle: 'double_stripe', hatStyle: 'shako', plumeStyle: 'tall_burst',
+        jacketColor: '#1e3a8a', pantsColor: '#0f172a', hatColor: '#f59e0b', plumeColor: '#1e3a8a', accentColor: '#f59e0b',
+        hasWaistSash: true, waistSashColor: '#f59e0b', hasGauntlets: true, hasBootCuffs: true,
+        shoeColor: '#0f172a', gloveColor: '#f59e0b'
+    },
+    hs_casstech: {
+        jacketStyle: 'varsity', pantsStyle: 'regular', hatStyle: 'shako', plumeStyle: 'classic',
+        jacketColor: '#166534', pantsColor: '#f8fafc', hatColor: '#166534', plumeColor: '#ffffff', accentColor: '#ffffff',
+        hasBaldric: true, baldricColor: '#ffffff', hasSpats: true, shoeColor: '#0f172a', gloveColor: '#ffffff'
+    }
+};
+
+export const getSchoolUniform = (school: School): Uniform => {
+    const preset = school.uniformPreset || SCHOOL_UNIFORM_PRESETS[school.id];
+    const [primary, secondary] = school.colors;
+    const slug = school.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    const base: Uniform = {
+        id: `u_school_${slug}`,
+        name: `${school.name} Official Uniform`,
+        jacketColor: primary,
+        pantsColor: '#f8fafc',
+        hatColor: primary,
+        plumeColor: secondary,
+        accentColor: secondary,
+        shoeColor: '#0f172a',
+        gloveColor: '#ffffff',
+        hatStyle: school.type === 'College' ? 'tall_shako' : 'shako',
+        jacketStyle: school.type === 'College' ? 'hbcu_heritage' : 'classic',
+        pantsStyle: school.type === 'College' ? 'double_stripe' : 'regular',
+        plumeStyle: 'classic',
+        isDrumMajor: false,
+        hasSpats: true,
+        hasGauntlets: school.type === 'College',
+    };
+    return { ...base, ...(preset || {}) };
+};
+
+export const getSchoolRoleUniforms = (school: School): { band: Uniform; dm: Uniform; majorette: Uniform; guard: Uniform } => {
+    const band = getSchoolUniform(school);
+    const [primary, secondary] = school.colors;
+    const slug = school.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    const isWhitePrimary = primary.toLowerCase() === '#ffffff' || primary.toLowerCase() === '#f8fafc';
+    const dm: Uniform = {
+        ...band,
+        id: `u_dm_${slug}`,
+        name: `${school.name} Drum Major`,
+        jacketColor: isWhitePrimary ? secondary : '#f8fafc',
+        pantsColor: isWhitePrimary ? '#0f172a' : primary,
+        hatColor: isWhitePrimary ? secondary : '#0f172a',
+        plumeColor: secondary,
+        accentColor: primary,
+        hatStyle: band.hatStyle === 'stetson' ? 'stetson' : band.hatStyle === 'aussie' ? 'aussie' : 'bearskin',
+        jacketStyle: band.jacketStyle === 'varsity' ? 'double_breasted' : 'regal_tunic',
+        pantsStyle: 'tux_stripe',
+        capeStyle: 'long',
+        hasCape: true,
+        capeColor: primary,
+        isDrumMajor: true,
+        hasEpaulettes: true,
+        epauletteColor: '#fbbf24',
+        hasShoulderCords: true,
+        shoulderCordColor: '#fbbf24',
+        hasGauntlets: true,
+        hasSpats: true,
+        hasShakoTassel: true,
+    };
+    const majorette: Uniform = {
+        id: `u_maj_${slug}`,
+        name: `${school.name} Majorettes`,
+        jacketColor: primary,
+        pantsColor: primary,
+        hatColor: primary,
+        plumeColor: secondary,
+        accentColor: secondary,
+        shoeColor: secondary,
+        gloveColor: '#ffffff',
+        hatStyle: 'none',
+        jacketStyle: school.type === 'College' ? 'bodysuit_no_sleeves' : 'bodysuit',
+        pantsStyle: 'leggings_transparent',
+        hasSpats: false,
+        hasBootCuffs: true,
+    };
+    const guard: Uniform = {
+        id: `u_guard_${slug}`,
+        name: `${school.name} Color Guard`,
+        jacketColor: secondary === '#ffffff' || secondary === '#f8fafc' ? primary : secondary,
+        pantsColor: '#0f172a',
+        hatColor: primary,
+        plumeColor: primary,
+        accentColor: primary,
+        shoeColor: '#0f172a',
+        gloveColor: '#ffffff',
+        hatStyle: band.hatStyle === 'aussie' ? 'aussie' : 'beret',
+        jacketStyle: school.type === 'College' ? 'tunic' : 'dress',
+        pantsStyle: 'leggings',
+        hasWaistSash: true,
+        waistSashColor: primary,
+    };
+    return { band, dm, majorette, guard };
+};
 
 export const CAMPUS_LOCATIONS: CampusLocation[] = [
     { id: 'DORM', name: 'Student Dorm', x: 20, y: 70, icon: '🏠', isOpen: true, color: 'bg-blue-600' },
@@ -1343,7 +2081,10 @@ export const generateBalancedRoster = (count: number): BandMember[] => {
 };
 
 export const LOGO_PRESETS = [ { name: 'Shield', grid: Array(100).fill('#3b82f6') }, { name: 'Star', grid: Array(100).fill('transparent').map((_,i) => [13,14,15,16,23,24,25,26,32,33,36,37,42,43,46,47,52,53,56,57,62,63,64,65,66,67,73,74,75,76].includes(i) ? '#fbbf24' : 'transparent') } ];
-export const DEFAULT_UNIFORMS: Uniform[] = [{ id: 'u_default', name: 'Show Style Suite', jacketColor: '#ef4444', pantsColor: '#ffffff', hatColor: '#ef4444', plumeColor: '#ffffff', hatStyle: 'tall_shako', jacketStyle: 'hbcu_heritage', pantsStyle: 'bibbers', styleId: 0, hasSpats: true, hasGauntlets: true, shoulderCordColor: '#fbbf24', hasShoulderCords: true }];
+export const DEFAULT_UNIFORMS: Uniform[] = [
+    { id: 'u_default', name: 'Royal Heritage Suite', jacketColor: '#ef4444', pantsColor: '#f8fafc', hatColor: '#ef4444', plumeColor: '#fbbf24', accentColor: '#fbbf24', hatStyle: 'tall_shako', plumeStyle: 'fountain', jacketStyle: 'regal_tunic', pantsStyle: 'double_stripe', styleId: 0, hasSpats: true, hasGauntlets: true, hasEpaulettes: true, epauletteColor: '#fbbf24', hasWaistSash: true, waistSashColor: '#fbbf24', hasShakoTassel: true, shoulderCordColor: '#fbbf24', hasShoulderCords: true },
+    { id: 'u_chevron', name: 'Modern Chevron Corps', jacketColor: '#1e3a8a', pantsColor: '#f8fafc', hatColor: '#0f172a', plumeColor: '#fbbf24', accentColor: '#fbbf24', hatStyle: 'visor_cap', jacketStyle: 'chevron_coat', pantsStyle: 'tux_stripe', styleId: 1, hasBaldric: true, baldricColor: '#fbbf24', hasBootCuffs: true, hasGauntlets: true }
+];
 
 export const getSchoolSongs = (seed: string) => ({
     fight: { title: "Madness Fight", bpm: 132, tracks: [{ instrument: 'melody', notes: [60, 0, 64, 0, 67, 0, 72, 0] }, { instrument: 'kick', notes: [1, 0, 1, 0, 1, 0, 1, 0] }] as SequencerTrack[] },
@@ -1373,7 +2114,7 @@ export const DEFAULT_SECTION_NAMES: SectionNamesMap = {
     TUBA: 'Thunder Heads',
     WOODWINDS: 'Silver Reeds',
     DRUMLINE: 'Cold Steel Battery',
-    SNARE: 'Kevlar Snareline',
+    SNARE: 'Iron Rim Snares',
     TENOR: 'Quad Squad',
     DRUM_MAJOR: 'Mace Commanders',
     MAJORETTES: 'Diamond Dolls',
@@ -1778,46 +2519,193 @@ export const INITIAL_PHONE_SETTINGS: PhoneSettings = { wallpaper: 'wp_dark', the
 export const DEFAULT_DM_UNIFORM: Uniform = { id: 'u_dm_default', name: 'Drum Major Uniform', jacketColor: '#ffffff', pantsColor: '#ffffff', hatColor: '#ffffff', plumeColor: '#fbbf24', hatStyle: 'tall_shako', jacketStyle: 'military', pantsStyle: 'bibbers', styleId: 0, isDrumMajor: true, capeStyle: 'long', hasGauntlets: true, hasSpats: true, hasShoulderCords: true, shoulderCordColor: '#fbbf24', hatVariant: 1, jacketVariant: 1 };
 export const DEFAULT_MAJORETTE_UNIFORM: Uniform = { id: 'u_maj_default', name: 'Majorette Uniform', jacketColor: '#ef4444', pantsColor: '#ef4444', hatColor: '#ef4444', plumeColor: '#ffffff', hatStyle: 'none', jacketStyle: 'bodysuit', pantsStyle: 'leggings', styleId: 0, hasSpats: true };
 export const DEFAULT_GUARD_UNIFORM: Uniform = { id: 'u_guard_default', name: 'Color Guard Uniform', jacketColor: '#ef4444', pantsColor: '#000000', hatColor: '#ef4444', plumeColor: '#ffffff', hatStyle: 'beret', jacketStyle: 'tunic', pantsStyle: 'leggings', styleId: 0 };
-export const generateProceduralLogo = (primary: string, secondary: string, text: string = "AB"): string[] => {
-    const grid = Array(100).fill('transparent');
-    const chars = text.substring(0, 2).toUpperCase().split('');
-    const totalWidth = chars.length * 3 + (chars.length - 1);
-    let startX = Math.floor((10 - totalWidth) / 2);
-    let startY = Math.floor((10 - 5) / 2);
+export const generateProceduralLogo = (primary: string, secondary: string, text: string = "AB", seedKey: string = ""): string[] => {
+    const size = 16;
+    const grid = Array(size * size).fill('transparent');
+    const setPx = (x: number, y: number, color: string) => {
+        if (x >= 0 && x < size && y >= 0 && y < size) {
+            grid[y * size + x] = color;
+        }
+    };
+    const key = (seedKey || text || 'AB');
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+        hash = (hash * 31 + key.charCodeAt(i)) | 0;
+    }
+    hash = Math.abs(hash);
+    const shape = hash % 4; // 0: Shield, 1: Diamond, 2: Crest Hexagon, 3: Crown Shield
+    const split = (hash >> 2) % 3; // 0: diagonal, 1: vertical, 2: chevron band
 
-    chars.forEach((char) => {
-        const bitmap = TINY_FONT[char] || TINY_FONT[' '];
-        for (let i = 0; i < 15; i++) {
-            if (bitmap[i] === 1) {
-                const col = i % 3;
-                const row = Math.floor(i / 3);
-                const targetX = startX + col;
-                const targetY = startY + row;
-                
-                if (targetX >= 0 && targetX < 10 && targetY >= 0 && targetY < 10) {
-                    grid[targetY * 10 + targetX] = primary;
-                }
+    const getLum = (hex: string) => {
+        const c = hex.replace('#', '');
+        if (c.length !== 6) return 0.5;
+        return (
+            0.2126 * parseInt(c.slice(0, 2), 16) +
+            0.7152 * parseInt(c.slice(2, 4), 16) +
+            0.0722 * parseInt(c.slice(4, 6), 16)
+        ) / 255;
+    };
+    const outline = '#09090b';
+    const trim = getLum(secondary) > 0.78 ? '#f8fafc' : secondary;
+    const highlight = getLum(primary) > 0.72 && getLum(secondary) > 0.72 ? '#0f172a' : '#ffffff';
+
+    const inShape = (x: number, y: number, pad = 0): boolean => {
+        const cx = 7.5;
+        const dx = Math.abs(x - cx);
+        if (shape === 1) {
+            // Diamond crest
+            return dx + Math.abs(y - 7.5) <= 7.2 - pad;
+        }
+        if (shape === 2) {
+            // Hex badge
+            if (y < 1 + pad || y > 14 - pad) return false;
+            const maxW = y < 4 ? 4.5 + (y - 1) * 1.1 : y > 11 ? 7.5 - (y - 11) * 1.3 : 6.8;
+            return dx <= maxW - pad;
+        }
+        // Classic shield (0) & crowned shield (3)
+        if (y < (shape === 3 ? 2 : 1) + pad || y > 14 - pad) return false;
+        if (y <= 8) return dx <= 6.5 - pad;
+        const t = (y - 8) / 6.5;
+        return dx <= (6.5 - pad) * (1 - t * t * 0.92);
+    };
+
+    // Draw outer dark border, trim ring, and split field
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            if (!inShape(x, y, 0)) continue;
+            if (!inShape(x, y, 0.9)) {
+                setPx(x, y, outline);
+            } else if (!inShape(x, y, 2.0)) {
+                setPx(x, y, trim);
+            } else {
+                const isAlt =
+                    split === 0
+                        ? x + y > 15
+                        : split === 1
+                            ? x >= 8
+                            : Math.abs(y - 11 + Math.abs(x - 7.5) * 0.5) < 1.3;
+                setPx(x, y, isAlt ? secondary : primary);
             }
         }
-        startX += 4;
-    });
-    
-    for (let i = 0; i < 100; i++) {
-        if (grid[i] === 'transparent') {
-            grid[i] = secondary;
-        }
     }
+
+    // Crown notch on top for shape 3
+    if (shape === 3) {
+        setPx(4, 1, trim);
+        setPx(7, 0, trim);
+        setPx(8, 0, trim);
+        setPx(11, 1, trim);
+        setPx(7, 1, highlight);
+        setPx(8, 1, highlight);
+    }
+
+    // Top sparkle dot
+    setPx(7, 3, highlight);
+    setPx(8, 3, highlight);
+
+    // Draw centered 2-letter monogram with crisp 1px dark shadow
+    const chars = text.replace(/[^a-zA-Z0-9]/g, '').substring(0, 2).toUpperCase().split('');
+    if (chars.length > 0) {
+        const totalWidth = chars.length * 3 + (chars.length - 1);
+        const startX = Math.floor((size - totalWidth) / 2);
+        const startY = 6;
+        // Shadow pass
+        let sx = startX;
+        chars.forEach((char) => {
+            const bitmap = TINY_FONT[char] || TINY_FONT[' '];
+            for (let i = 0; i < 15; i++) {
+                if (bitmap[i] === 1) {
+                    const col = i % 3;
+                    const row = Math.floor(i / 3);
+                    setPx(sx + col + 1, startY + row + 1, outline);
+                }
+            }
+            sx += 4;
+        });
+        // Foreground letter pass
+        let fx = startX;
+        chars.forEach((char) => {
+            const bitmap = TINY_FONT[char] || TINY_FONT[' '];
+            for (let i = 0; i < 15; i++) {
+                if (bitmap[i] === 1) {
+                    const col = i % 3;
+                    const row = Math.floor(i / 3);
+                    setPx(fx + col, startY + row, highlight);
+                }
+            }
+            fx += 4;
+        });
+    }
+
     return grid;
 };
 
 export const SCHOOL_PRESETS = [ 
-    { name: 'Bayou Crest University', mascot: 'Panthers', primary: '#fbbf24', secondary: '#000000', band: 'The Brass Hurricane', type: 'College' as const, logo: generateProceduralLogo('#fbbf24', '#000000', 'BC') }, 
-    { name: 'Suncoast A&M', mascot: 'Vipers', primary: '#f97316', secondary: '#22c55e', band: 'The Marching 120', type: 'College' as const, logo: generateProceduralLogo('#f97316', '#22c55e', 'SC') }, 
-    { name: 'Tidewater State', mascot: 'Sentinels', primary: '#22c55e', secondary: '#fbbf24', band: 'Emerald Legion', type: 'College' as const, logo: generateProceduralLogo('#22c55e', '#fbbf24', 'TW') }, 
-    { name: 'Brazos Valley A&M', mascot: 'Wolves', primary: '#a855f7', secondary: '#fbbf24', band: 'Lightning Storm', type: 'College' as const, logo: generateProceduralLogo('#a855f7', '#fbbf24', 'BV') }, 
-    { name: 'Cumberland State', mascot: 'Tigers', primary: '#3b82f6', secondary: '#ffffff', band: 'Crown Jewel of Bands', type: 'College' as const, logo: generateProceduralLogo('#3b82f6', '#ffffff', 'CS') } 
+    { name: 'Bayou Crest University', mascot: 'Panthers', primary: '#fbbf24', secondary: '#000000', band: 'The Brass Hurricane', type: 'College' as const, logo: generateProceduralLogo('#fbbf24', '#000000', 'BC', 'col_southern') }, 
+    { name: 'Suncoast A&M', mascot: 'Vipers', primary: '#f97316', secondary: '#22c55e', band: 'The Marching 120', type: 'College' as const, logo: generateProceduralLogo('#f97316', '#22c55e', 'SC', 'col_famu') }, 
+    { name: 'Tidewater State', mascot: 'Sentinels', primary: '#22c55e', secondary: '#fbbf24', band: 'Emerald Legion', type: 'College' as const, logo: generateProceduralLogo('#22c55e', '#fbbf24', 'TW', 'col_nsu') }, 
+    { name: 'Brazos Valley A&M', mascot: 'Wolves', primary: '#a855f7', secondary: '#fbbf24', band: 'Lightning Storm', type: 'College' as const, logo: generateProceduralLogo('#a855f7', '#fbbf24', 'BV', 'col_pvam') }, 
+    { name: 'Cumberland State', mascot: 'Tigers', primary: '#3b82f6', secondary: '#ffffff', band: 'Crown Jewel of Bands', type: 'College' as const, logo: generateProceduralLogo('#3b82f6', '#ffffff', 'CS', 'col_tsu') } 
 ];
-export const generateOpponentIdentity = (name: string): { identity: BandIdentity, uniform: Uniform } => { let hash = 0; for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash); const colorIndex1 = Math.abs(hash) % COLORS.length; const colorIndex2 = Math.abs(hash >> 3) % COLORS.length; const primary = COLORS[colorIndex1].hex; const secondary = COLORS[colorIndex2 === colorIndex1 ? (colorIndex1 + 1) % COLORS.length : colorIndex2].hex; const hatStyles = ['shako', 'stetson', 'beret', 'cap']; const hatStyle = hatStyles[Math.abs(hash) % hatStyles.length] as any; const mascot = MASCOTS[Math.abs(hash) % MASCOTS.length]; return { identity: { schoolName: name, schoolType: 'High School', mascot: mascot, primaryColor: primary, secondaryColor: secondary, useSchoolLogo: true, schoolLogo: Array(100).fill(null).map((_, i) => (i % 2 === 0 ? primary : secondary)) }, uniform: { id: `opp_${name}`, name: name, jacketColor: primary, pantsColor: Math.abs(hash) % 2 === 0 ? '#ffffff' : '#000000', hatColor: primary, plumeColor: secondary, accentColor: secondary, hatStyle: hatStyle, jacketStyle: 'classic', pantsStyle: 'regular', isDrumMajor: false } }; };
+export const generateOpponentIdentity = (name: string): { identity: BandIdentity, uniform: Uniform } => {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    const matched = SCHOOLS_DATA.find(s => s.name.toLowerCase() === name.toLowerCase());
+    const colorIndex1 = Math.abs(hash) % COLORS.length;
+    const colorIndex2 = Math.abs(hash >> 3) % COLORS.length;
+    const primary = matched?.colors[0] || COLORS[colorIndex1].hex;
+    const secondary = matched?.colors[1] || COLORS[colorIndex2 === colorIndex1 ? (colorIndex1 + 1) % COLORS.length : colorIndex2].hex;
+    const hatStyles: Uniform['hatStyle'][] = ['shako', 'tall_shako', 'aussie', 'busby', 'visor_cap', 'stetson'];
+    const jacketStyles: Uniform['jacketStyle'][] = ['double_breasted', 'chevron_coat', 'regal_tunic', 'diamond_crest', 'hbcu_heritage', 'military', 'sash'];
+    const pantsStyles: Uniform['pantsStyle'][] = ['double_stripe', 'tux_stripe', 'bibbers', 'regular'];
+    const matchedUniform = matched ? getSchoolUniform(matched) : undefined;
+    const hatStyle = matchedUniform?.hatStyle || hatStyles[Math.abs(hash) % hatStyles.length];
+    const jacketStyle = matchedUniform?.jacketStyle || jacketStyles[Math.abs(hash >> 2) % jacketStyles.length];
+    const pantsStyle = matchedUniform?.pantsStyle || pantsStyles[Math.abs(hash >> 4) % pantsStyles.length];
+    const mascot = matched?.mascot || MASCOTS[Math.abs(hash) % MASCOTS.length];
+    const initials = name
+        .replace(/University|College|High School|High|Institute|Academy/gi, ' ')
+        .trim()
+        .split(/\s+/)
+        .map(w => w[0] || '')
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || 'HS';
+    return {
+        identity: {
+            schoolName: name,
+            schoolType: matched?.type || 'High School',
+            mascot,
+            primaryColor: primary,
+            secondaryColor: secondary,
+            useSchoolLogo: true,
+            schoolLogo: generateProceduralLogo(primary, secondary, initials, matched?.id || name),
+            schoolLogoText: initials,
+            sectionNames: matched?.sectionNames ? { ...matched.sectionNames } : undefined,
+        },
+        uniform: matchedUniform ? {
+            ...matchedUniform,
+            id: `opp_${name}`,
+            name,
+        } : {
+            id: `opp_${name}`,
+            name,
+            jacketColor: primary,
+            pantsColor: Math.abs(hash) % 2 === 0 ? '#f8fafc' : '#0f172a',
+            hatColor: primary,
+            plumeColor: secondary,
+            accentColor: secondary,
+            hatStyle,
+            jacketStyle,
+            pantsStyle,
+            hasEpaulettes: Math.abs(hash) % 2 === 0,
+            hasBaldric: Math.abs(hash >> 1) % 2 === 0,
+            hasGauntlets: true,
+            hasSpats: true,
+            isDrumMajor: false
+        }
+    };
+};
 export const VIDEO_TITLES = [ "INSANE DRUMLINE BATTLE VS {rivalName}", "{bandName} FULL SHOW 2024 (HIGH CAM)", "TRUMPET SCREAMER COMPILATION", "Band Director Reacts to {bandName}", "Day in the Life: Marching Band", "Why {bandName} is UNDEFEATED" ];
 export const CREDITS_DATA = [ { role: "Lead Developer", name: "You" }, { role: "Art Direction", name: "CSS & Tailwind" }, { role: "Music Engine", name: "Web Audio API" }, { role: "Special Thanks", name: "React Community" } ];
 export const RIVAL_CHANTS = [ "HEY {bandName}! PACK IT UP!", "{mascot} AIN'T LOUD! WE LOUD!", "GET BACK ON THE BUS!", "WE READY! Y'ALL AIN'T READY!", "CAN'T HEAR YOU! TOO QUIET!", "WHO RUN THE YARD? WE RUN THE YARD!", "YOUR HORN LINE IS WEAK! PURE TRASH!", "DON'T START NOTHIN', WON'T BE NOTHIN'!", "WE THE REAL {mascot}! Y'ALL IMPOSTORS!" ];
