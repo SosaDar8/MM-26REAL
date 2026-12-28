@@ -25,6 +25,7 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ tracks, drumTuning, 
     const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
     const [previewMode, setPreviewMode] = useState<'FULL_BAND' | 'MY_ROSTER'>('FULL_BAND');
     const [showDrumTuningModal, setShowDrumTuningModal] = useState<boolean>(false);
+    const [viewingScoreTrack, setViewingScoreTrack] = useState<MusicTrack | null>(null);
     const chantTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
     React.useEffect(() => {
@@ -215,6 +216,11 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ tracks, drumTuning, 
                                                 {playingTrackId === track.id ? '⏸ STOP' : '▶ PLAY'}
                                             </button>
                                             <span className="text-sm sm:text-base">{track.title}</span>
+                                            {track.audioUrl && (
+                                                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded font-mono">
+                                                    ♪ MP3
+                                                </span>
+                                            )}
                                             {isTubaSpecial && (
                                                 <span className="text-[10px] bg-yellow-500/20 text-yellow-400 border border-yellow-500/40 px-1.5 py-0.5 rounded font-mono">
                                                     📯 TUBA BREAK
@@ -241,16 +247,27 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ tracks, drumTuning, 
                                         </span>
                                     </td>
                                     <td className="p-3 sm:p-4">
-                                        {track.isCustom && (
-                                            <div className="flex gap-2 items-center">
-                                                <span className="text-xs text-gray-500 font-mono">Custom Track</span>
-                                                {onDelete && (
-                                                    <button onClick={() => setPendingDelete(track.id)} className="text-red-500 text-xs uppercase hover:text-red-400 font-bold ml-2">
-                                                        Delete
-                                                    </button>
-                                                )}
-                                            </div>
-                                        )}
+                                        <div className="flex gap-2 items-center">
+                                            {track.sheetMusicUrl && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setViewingScoreTrack(track)}
+                                                    className="text-[10px] bg-sky-700 hover:bg-sky-600 text-white border border-sky-400 px-2 py-1 rounded font-mono font-bold cursor-pointer"
+                                                >
+                                                    📄 SCORE
+                                                </button>
+                                            )}
+                                            {track.isCustom && (
+                                                <>
+                                                    <span className="text-xs text-gray-500 font-mono">Custom Track</span>
+                                                    {onDelete && (
+                                                        <button onClick={() => setPendingDelete(track.id)} className="text-red-500 text-xs uppercase hover:text-red-400 font-bold ml-2">
+                                                            Delete
+                                                        </button>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
                                     </td>
                                 </tr>
                             );
@@ -288,6 +305,37 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ tracks, drumTuning, 
                     }}
                     onClose={() => setShowDrumTuningModal(false)}
                 />
+            )}
+
+            {/* SHEET MUSIC SCORE VIEWER MODAL */}
+            {viewingScoreTrack && viewingScoreTrack.sheetMusicUrl && (
+                <div className="absolute inset-0 z-50 bg-black/85 flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm">
+                    <div className="bg-slate-950 border-2 border-sky-500 rounded-lg w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+                        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-slate-900 border-b border-gray-800">
+                            <div>
+                                <h3 className="text-lg font-black text-white">{viewingScoreTrack.title}</h3>
+                                <p className="text-xs text-gray-400 font-mono">{viewingScoreTrack.artist} • {viewingScoreTrack.bpm} BPM</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <a
+                                    href={viewingScoreTrack.sheetMusicUrl}
+                                    download
+                                    className="text-xs bg-sky-700 hover:bg-sky-600 text-white border border-sky-400 px-3 py-1.5 rounded font-mono font-bold"
+                                >
+                                    DOWNLOAD PDF
+                                </a>
+                                <Button onClick={() => setViewingScoreTrack(null)} variant="secondary" className="text-xs py-1.5 px-3">
+                                    CLOSE
+                                </Button>
+                            </div>
+                        </div>
+                        <iframe
+                            src={viewingScoreTrack.sheetMusicUrl}
+                            title={`${viewingScoreTrack.title} Score`}
+                            className="w-full flex-grow bg-white"
+                        />
+                    </div>
+                </div>
             )}
         </div>
     );

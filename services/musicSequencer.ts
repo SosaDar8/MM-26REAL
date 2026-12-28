@@ -7,6 +7,23 @@ import { DANGER_STEPS, DANGER_TRACKS } from './dangerScoreData';
 import { GET_READY_STEPS, GET_READY_TRACKS } from './getReadyScoreData';
 import { SANGRIA_WINE_STEPS, SANGRIA_WINE_TRACKS } from './sangriaWineScoreData';
 import { STACKS_STEPS, STACKS_TRACKS } from './stacksScoreData';
+import { IM_SO_GLAD_STEPS, IM_SO_GLAD_TRACKS } from './imSoGladScoreData';
+import { FOUR_HUNDRED_DEGREES_STEPS, FOUR_HUNDRED_DEGREES_TRACKS } from './fourHundredDegreesScoreData';
+import { BEFORE_I_LET_GO_STEPS, BEFORE_I_LET_GO_TRACKS } from './beforeILetGoScoreData';
+import { ESPN_THEME_STEPS, ESPN_THEME_TRACKS } from './espnThemeScoreData';
+import { COLD_HEARTED_SNAKE_STEPS, COLD_HEARTED_SNAKE_TRACKS } from './coldHeartedSnakeScoreData';
+import { MR_ICE_CREAM_MAN_STEPS, MR_ICE_CREAM_MAN_TRACKS } from './mrIceCreamManScoreData';
+import { BLACK_AND_BLUES_STEPS, BLACK_AND_BLUES_TRACKS } from './blackAndBluesScoreData';
+import { TRIBUTE_BOB_MARLEY_STEPS, TRIBUTE_BOB_MARLEY_TRACKS } from './tributeBobMarleyScoreData';
+import { NO_HANDS_STEPS, NO_HANDS_TRACKS } from './noHandsScoreData';
+import { SET_IT_OFF_STEPS, SET_IT_OFF_TRACKS } from './setItOffScoreData';
+import { WIPE_ME_DOWN_STEPS, WIPE_ME_DOWN_TRACKS } from './wipeMeDownScoreData';
+import { KNUCK_IF_YOU_BUCK_STEPS, KNUCK_IF_YOU_BUCK_TRACKS } from './knuckIfYouBuckScoreData';
+import { RIGHT_ABOVE_IT_STEPS, RIGHT_ABOVE_IT_TRACKS } from './rightAboveItScoreData';
+import { DROWNING_STEPS, DROWNING_TRACKS } from './drowningScoreData';
+import { LIL_DEMON_STEPS, LIL_DEMON_TRACKS } from './lilDemonScoreData';
+import { TWO_THOUSAND_EXCURSION_STEPS, TWO_THOUSAND_EXCURSION_TRACKS } from './twoThousandExcursionScoreData';
+import { MONEY_ON_MONEY_STEPS, MONEY_ON_MONEY_TRACKS } from './moneyOnMoneyScoreData';
 
 // Full Marching Band Track Indices
 const KICK = 0;
@@ -306,6 +323,42 @@ export const generateSangriaWineSequence = (): SequencerTrack[] =>
 // 1.2g STACKS FROM ALL SIDES - Exact GAMB Arrangement (Arr. WrongNoteTMPT / Leonardo A., Concert Bb Minor, 124 BPM, 76 bars / 1216 steps)
 export const generateStacksSequence = (): SequencerTrack[] =>
     buildFullScoreSequence(STACKS_STEPS, STACKS_TRACKS);
+
+// 1.2h Sheet-Music Score Transcriptions (exact notes, rhythms, key signatures, and forms)
+export const generateImSoGladSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(IM_SO_GLAD_STEPS, IM_SO_GLAD_TRACKS);
+export const generateFourHundredDegreesSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(FOUR_HUNDRED_DEGREES_STEPS, FOUR_HUNDRED_DEGREES_TRACKS);
+export const generateBeforeILetGoSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(BEFORE_I_LET_GO_STEPS, BEFORE_I_LET_GO_TRACKS);
+export const generateEspnThemeSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(ESPN_THEME_STEPS, ESPN_THEME_TRACKS);
+export const generateColdHeartedSnakeSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(COLD_HEARTED_SNAKE_STEPS, COLD_HEARTED_SNAKE_TRACKS);
+export const generateMrIceCreamManSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(MR_ICE_CREAM_MAN_STEPS, MR_ICE_CREAM_MAN_TRACKS);
+export const generateBlackAndBluesSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(BLACK_AND_BLUES_STEPS, BLACK_AND_BLUES_TRACKS);
+export const generateTributeBobMarleySequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(TRIBUTE_BOB_MARLEY_STEPS, TRIBUTE_BOB_MARLEY_TRACKS);
+export const generateNoHandsSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(NO_HANDS_STEPS, NO_HANDS_TRACKS);
+export const generateSetItOffSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(SET_IT_OFF_STEPS, SET_IT_OFF_TRACKS);
+export const generateWipeMeDownSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(WIPE_ME_DOWN_STEPS, WIPE_ME_DOWN_TRACKS);
+export const generateKnuckIfYouBuckSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(KNUCK_IF_YOU_BUCK_STEPS, KNUCK_IF_YOU_BUCK_TRACKS);
+export const generateRightAboveItSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(RIGHT_ABOVE_IT_STEPS, RIGHT_ABOVE_IT_TRACKS);
+export const generateDrowningSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(DROWNING_STEPS, DROWNING_TRACKS);
+export const generateLilDemonSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(LIL_DEMON_STEPS, LIL_DEMON_TRACKS);
+export const generateTwoThousandExcursionSequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(TWO_THOUSAND_EXCURSION_STEPS, TWO_THOUSAND_EXCURSION_TRACKS);
+export const generateMoneyOnMoneySequence = (): SequencerTrack[] =>
+    buildFullScoreSequence(MONEY_ON_MONEY_STEPS, MONEY_ON_MONEY_TRACKS);
 
 // 1.3 GET CRUNK - Southern Crunk / "Knuck If You Buck" Style (F Minor, 145 BPM)
 export const generateGetCrunkSequence = (): SequencerTrack[] => {
@@ -1326,6 +1379,23 @@ export const getCustomTrackSequence = (category: SongCategory, bpm: number, trac
     if (id === 't_hype_get_ready' || id.includes('get ready') || id.includes('get_ready')) return generateGetReadySequence();
     if (id === 't_hype_sangria_wine' || id.includes('sangria')) return generateSangriaWineSequence();
     if (id === 't_hype_stacks' || id.includes('stacks')) return generateStacksSequence();
+    if (id === 't_hype_400_degrees' || id.includes('400 degrees') || id.includes('400_degrees')) return generateFourHundredDegreesSequence();
+    if (id === 't_show_espn_theme' || id.includes('espn')) return generateEspnThemeSequence();
+    if (id === 't_show_im_so_glad' || id.includes('im_so_glad') || id.includes("i'm so glad")) return generateImSoGladSequence();
+    if (id === 't_hype_cold_hearted_snake' || id.includes('cold_hearted') || id.includes('cold hearted')) return generateColdHeartedSnakeSequence();
+    if (id === 't_hype_mr_ice_cream_man' || id.includes('ice_cream') || id.includes('ice cream')) return generateMrIceCreamManSequence();
+    if (id === 't_show_black_and_blues' || id.includes('black_and_blues') || id.includes('black and blues')) return generateBlackAndBluesSequence();
+    if (id === 't_hype_set_it_off' || id.includes('set_it_off') || id.includes('set it off')) return generateSetItOffSequence();
+    if (id === 't_hype_wipe_me_down' || id.includes('wipe_me_down') || id.includes('wipe me down')) return generateWipeMeDownSequence();
+    if (id === 't_hype_knuck_if_you_buck' || id.includes('knuck')) return generateKnuckIfYouBuckSequence();
+    if (id === 't_hype_right_above_it' || id.includes('right_above') || id.includes('right above')) return generateRightAboveItSequence();
+    if (id === 't_hype_no_hands' || id.includes('no_hands') || id.includes('no hands')) return generateNoHandsSequence();
+    if (id === 't_show_before_i_let_go' || id.includes('before_i_let_go') || id.includes('before i let go')) return generateBeforeILetGoSequence();
+    if (id === 't_show_tribute_bob_marley' || id.includes('bob_marley') || id.includes('bob marley')) return generateTributeBobMarleySequence();
+    if (id === 't_hype_drowning' || id.includes('drowning')) return generateDrowningSequence();
+    if (id === 't_hype_lil_demon' || id.includes('lil_demon') || id.includes("lil' demon") || id.includes('lil demon')) return generateLilDemonSequence();
+    if (id === 't_hype_2000_excursion' || id.includes('2000_excursion') || id.includes('2000 excursion')) return generateTwoThousandExcursionSequence();
+    if (id === 't_hype_money_on_money' || id.includes('money_on_money') || id.includes('money on money')) return generateMoneyOnMoneySequence();
     if (id === 't_hype_3' || id.includes('crunk')) return generateGetCrunkSequence();
     if (id === 't_hype_4' || id.includes('sonic')) return generateSonicBoomSequence();
     if (id === 't_tuba_break_1' || (id.includes('tuba') && id.includes('break'))) return generateBigBadTubaBreakSequence();

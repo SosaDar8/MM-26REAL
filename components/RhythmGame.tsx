@@ -833,13 +833,28 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 });
                 audioRef.current.addEventListener('error', (e) => {
                     console.error("Audio load error", e);
-                    setAudioError(track.id);
-                    setPlayState('SELECT');
+                    audioRef.current = null;
+                    const fallbackSeq = (track.sequence && track.sequence.length > 0)
+                        ? track.sequence
+                        : getCustomTrackSequence(track.category, track.bpm, track.id);
+                    if (fallbackSeq && fallbackSeq.length > 0) {
+                        soundManager.playEventTrack(fallbackSeq, track.bpm);
+                    } else {
+                        setAudioError(track.id);
+                        setPlayState('SELECT');
+                    }
                 });
                 audioRef.current.play().catch(e => {
                     console.error("Audio play error", e);
-                    // Fallback to sequence instead of breaking
-                    soundManager.startMusicCycle();
+                    audioRef.current = null;
+                    const fallbackSeq = (track.sequence && track.sequence.length > 0)
+                        ? track.sequence
+                        : getCustomTrackSequence(track.category, track.bpm, track.id);
+                    if (fallbackSeq && fallbackSeq.length > 0) {
+                        soundManager.playEventTrack(fallbackSeq, track.bpm);
+                    } else {
+                        soundManager.startMusicCycle();
+                    }
                 });
             } else if (track.sequence && track.sequence.length > 0) {
                 // Play procedural sequence

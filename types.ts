@@ -491,7 +491,8 @@ export interface MusicTrack {
     isCustom: boolean;
     duration: string;
     sequence?: SequencerTrack[];
-    audioUrl?: string; 
+    audioUrl?: string;
+    sheetMusicUrl?: string;
     category: SongCategory;
     lyrics?: string; // New field for Chants
     loopToggle?: boolean; // Controls whether this track should loop
