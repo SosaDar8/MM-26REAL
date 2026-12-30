@@ -4,6 +4,7 @@ import { GameBuff, Director, BandIdentity, DirectorTrait, Uniform, InstrumentTyp
 import { Button } from './Button';
 import { BandMemberVisual } from './BandMemberVisual';
 import { getRandomAppearance, PREWRITTEN_SPEECHES, DEFAULT_UNIFORMS } from '../constants';
+import { StadiumTunnelSceneSVG } from './SceneArtwork';
 
 interface PepTalkProps {
     director: Director;
@@ -89,22 +90,13 @@ export const PepTalk: React.FC<PepTalkProps> = ({ director, opponentName, onComp
 
     return (
         <div className="h-full bg-neutral-900 text-white flex flex-col items-center justify-center relative overflow-hidden">
-            {/* Stadium Tunnel Background */}
-            <div className="absolute inset-0 bg-neutral-800">
-                {/* Ceiling Lights */}
-                <div className="absolute top-0 w-full h-full bg-[repeating-linear-gradient(90deg,transparent,transparent_100px,rgba(0,0,0,0.5)_100px,rgba(0,0,0,0.5)_120px)] opacity-50"></div>
-                
-                {/* Tunnel Floor */}
-                <div className="absolute bottom-0 w-full h-1/3 bg-neutral-700 border-t-8 border-neutral-600 transform origin-bottom scale-x-125"></div>
-                
-                {/* The "Light at the end of the tunnel" */}
-                <div className="absolute inset-0 bg-gradient-to-r from-black via-transparent to-white/30 pointer-events-none"></div>
-                <div className="absolute top-0 right-0 w-1/4 h-full bg-white/20 blur-xl"></div>
-                
-                {/* Tunnel Sign */}
-                <div className="absolute top-10 left-10 border-4 border-yellow-500 p-2 bg-black/80 transform -rotate-2">
-                    <span className="text-4xl font-black text-white tracking-widest uppercase">TUNNEL 1</span>
-                </div>
+            {/* Drawn Stadium Tunnel Background */}
+            <div className="absolute inset-0">
+                <StadiumTunnelSceneSVG
+                    primaryColor={identity.primaryColor}
+                    secondaryColor={identity.secondaryColor}
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/75 pointer-events-none" />
             </div>
 
             <div className="relative z-10 w-full max-w-4xl p-8 flex gap-8">

@@ -3,19 +3,7 @@ import { Appearance, CareerState, GameState, InstrumentType, Uniform, CampusLoca
 import { DEFAULT_UNIFORMS, getSectionDisplayName } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
 import { soundManager } from '../services/soundManager';
-import homePorchImg from '../src/assets/images/cutscene_home_porch_1798415358694.jpg';
-import campusMoveInImg from '../src/assets/images/cutscene_campus_movein_1798415358538.jpg';
-import dormRoomImg from '../src/assets/images/cutscene_dorm_room_1798415358812.jpg';
-import bandCampFieldImg from '../src/assets/images/cutscene_band_camp_field_1798415359806.jpg';
-import bandCampLightsImg from '../src/assets/images/cutscene_band_camp_lights_1798415360496.jpg';
-
-const CUTSCENE_IMAGES = [
-    homePorchImg,
-    campusMoveInImg,
-    dormRoomImg,
-    bandCampFieldImg,
-    bandCampLightsImg,
-];
+import { CareerCutsceneBackdrop, CareerCutsceneKind } from './SceneArtwork';
 
 export type CareerStartTab = 'DORM' | 'MAP' | 'PRACTICE' | 'SECTION';
 
@@ -792,80 +780,62 @@ export const CareerIntroCutscene: React.FC<CareerIntroCutsceneProps> = ({
                           { id: 'SEND_OFF', label: 'Campus', icon: '🎓' },
                       ];
 
-    // Preload all cutscene backdrops so scene transitions are instant
-    useEffect(() => {
-        CUTSCENE_IMAGES.forEach((src) => {
-            const img = new Image();
-            img.src = src;
-        });
-    }, []);
-
-    const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-
-    const sceneVisual = useMemo(() => {
+    const sceneVisual = useMemo<{
+        key: CareerCutsceneKind;
+        fallbackBg: string;
+        locationLabel: string;
+        accentGlow: string;
+        scrim: string;
+        kenBurns: string;
+    }>(() => {
         const id = currentStep.id;
         if (currentStep.chapter === 'HOME') {
             return {
                 key: 'home_porch',
-                image: homePorchImg,
-                alt: 'Family brick house front porch with a packed SUV loaded with suitcases, boxes, and an instrument case',
                 fallbackBg: 'from-orange-950 via-amber-900 to-slate-950',
-                objectPos: 'object-[55%_55%] sm:object-[50%_58%]',
                 locationLabel: 'Home Front Porch · Packed & Ready',
                 accentGlow: 'rgba(251, 191, 36, 0.25)',
-                scrim: 'from-black/55 via-black/10 to-black/75',
-                kenBurns: id === 'home_ask_school' ? 'scale-[1.05]' : id === 'home_5' ? 'scale-[1.04] translate-x-[1%]' : 'scale-100',
+                scrim: 'from-black/45 via-black/10 to-black/65',
+                kenBurns: id === 'home_ask_school' ? 'scale-[1.04]' : id === 'home_5' ? 'scale-[1.03]' : 'scale-100',
             };
         }
         if (currentStep.chapter === 'MOVE_IN') {
             if (id === 'move_3' || id === 'move_4' || id === 'move_choice') {
                 return {
                     key: 'dorm_room',
-                    image: dormRoomImg,
-                    alt: 'Sunlit freshman dorm room with lofted bed, wooden desk, mini-fridge, closet, and half-unpacked moving boxes',
                     fallbackBg: 'from-amber-950 via-stone-900 to-slate-950',
-                    objectPos: 'object-[50%_52%]',
                     locationLabel: `${schoolName} · Freshman Dorm`,
                     accentGlow: 'rgba(253, 224, 71, 0.22)',
-                    scrim: 'from-black/50 via-black/10 to-black/75',
-                    kenBurns: id === 'move_choice' ? 'scale-[1.04]' : 'scale-100',
+                    scrim: 'from-black/42 via-black/10 to-black/65',
+                    kenBurns: id === 'move_choice' ? 'scale-[1.03]' : 'scale-100',
                 };
             }
             return {
                 key: 'campus_movein',
-                image: campusMoveInImg,
-                alt: 'Historic brick university campus quad with welcome pennants, moving cart, and the packed family SUV parked by the dorm',
                 fallbackBg: 'from-sky-950 via-slate-900 to-slate-950',
-                objectPos: 'object-[64%_60%] sm:object-[50%_58%]',
                 locationLabel: `${schoolName} · Campus Move-In`,
                 accentGlow: 'rgba(56, 189, 248, 0.2)',
-                scrim: 'from-black/50 via-black/10 to-black/75',
-                kenBurns: id === 'move_bye' ? 'scale-[1.04] -translate-x-[1%]' : 'scale-100',
+                scrim: 'from-black/42 via-black/10 to-black/65',
+                kenBurns: id === 'move_bye' ? 'scale-[1.03]' : 'scale-100',
             };
         }
         if (id === 'camp_choice_2' || currentStep.chapter === 'SEND_OFF') {
             return {
                 key: 'stadium_lights',
-                image: bandCampLightsImg,
-                alt: 'College football stadium at twilight under blazing floodlights with brick arches and bright turf yard lines',
                 fallbackBg: 'from-indigo-950 via-slate-900 to-amber-950',
-                objectPos: 'object-[50%_45%]',
                 locationLabel: currentStep.chapter === 'SEND_OFF' ? `${schoolName} Stadium · Send-Off` : `${schoolName} Stadium · Camp Finale`,
                 accentGlow: 'rgba(251, 146, 60, 0.26)',
-                scrim: 'from-black/50 via-black/10 to-black/78',
-                kenBurns: currentStep.chapter === 'SEND_OFF' ? 'scale-[1.05]' : 'scale-100',
+                scrim: 'from-black/45 via-black/10 to-black/68',
+                kenBurns: currentStep.chapter === 'SEND_OFF' ? 'scale-[1.04]' : 'scale-100',
             };
         }
         return {
             key: 'band_camp_field',
-            image: bandCampFieldImg,
-            alt: 'Sunrise marching band practice field with yard lines, bleachers, water coolers, cones, drum and brass horn cases',
             fallbackBg: 'from-emerald-950 via-slate-900 to-amber-950',
-            objectPos: 'object-[42%_60%] sm:object-[50%_58%]',
             locationLabel: `Band Camp Field · 6:00 AM`,
             accentGlow: 'rgba(251, 191, 36, 0.25)',
-            scrim: 'from-black/48 via-black/10 to-black/75',
-            kenBurns: currentStep.isDrill ? 'scale-[1.06]' : 'scale-100',
+            scrim: 'from-black/42 via-black/10 to-black/65',
+            kenBurns: currentStep.isDrill ? 'scale-[1.04]' : 'scale-100',
         };
     }, [currentStep.id, currentStep.chapter, currentStep.isDrill, schoolName]);
 
@@ -950,20 +920,16 @@ export const CareerIntroCutscene: React.FC<CareerIntroCutsceneProps> = ({
                 </div>
             </div>
 
-            {/* Scene Stage — Full-Bleed Illustrated Pixel Art Backdrop */}
             <div className={`relative flex-1 min-h-0 flex flex-col justify-between bg-gradient-to-b ${sceneVisual.fallbackBg} overflow-hidden`}>
-                {/* Background Image with crossfade & gentle Ken Burns motion */}
-                {!failedImages[sceneVisual.key] && (
-                    <img
-                        key={sceneVisual.key}
-                        src={sceneVisual.image}
-                        alt={sceneVisual.alt}
-                        referrerPolicy="no-referrer"
-                        onError={() => setFailedImages(prev => ({ ...prev, [sceneVisual.key]: true }))}
-                        className={`absolute inset-0 w-full h-full object-cover transition-transform duration-[1800ms] ease-out motion-reduce:transition-none ${sceneVisual.objectPos} ${sceneVisual.kenBurns}`}
-                        style={{ imageRendering: 'pixelated' }}
+                <div className={`absolute inset-0 transition-transform duration-[1800ms] ease-out motion-reduce:transition-none ${sceneVisual.kenBurns}`}>
+                    <CareerCutsceneBackdrop
+                        scene={sceneVisual.key}
+                        primaryColor={primaryColor}
+                        secondaryColor={secondaryColor}
+                        schoolName={schoolName}
+                        sectionName={sectionName}
                     />
-                )}
+                </div>
 
                 {/* Atmospheric tint & contrast scrim so characters & scene captions pop */}
                 <div

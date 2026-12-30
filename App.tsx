@@ -8,16 +8,52 @@ import { LagDetector } from './components/LagDetector';
 import { setGlobalArmMetrics } from './components/BandMemberVisual';
 import { MiniRadioBar } from './components/MiniRadioBar';
 import { SizzlBrickSplash } from './components/SizzlBrickSplash';
+import { BoardMeeting } from './components/BoardMeeting';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+const lazyLoaders = new Set<() => void>();
+
+const loadWithRetry = async <T,>(
+  loader: () => Promise<T>,
+  attempts = 3
+): Promise<T> => {
+  let lastError: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await loader();
+    } catch (err) {
+      lastError = err;
+      if (i < attempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 250 * (i + 1) * (i + 1)));
+      }
+    }
+  }
+  throw lastError;
+};
 
 const lazyNamed = <T extends Record<string, any>, K extends keyof T>(
   loader: () => Promise<T>,
   exportName: K
-) =>
-  lazy(() =>
-    loader().then((mod) => ({
-      default: mod[exportName] as React.ComponentType<any>,
-    }))
-  );
+) => {
+  const createLazy = () =>
+    lazy(() =>
+      loadWithRetry(loader).then((mod) => ({
+        default: mod[exportName] as React.ComponentType<any>,
+      }))
+    );
+
+  let CurrentLazy = createLazy();
+  lazyLoaders.add(() => {
+    CurrentLazy = createLazy();
+  });
+
+  const LazyWrapper: React.FC<any> = (props) => <CurrentLazy {...props} />;
+  return LazyWrapper;
+};
+
+const resetFailedLazyComponents = () => {
+  lazyLoaders.forEach((reset) => reset());
+};
 
 const Dashboard = lazyNamed(() => import('./components/Dashboard'), 'Dashboard');
 const FormationEditor = lazyNamed(() => import('./components/FormationEditor'), 'FormationEditor');
@@ -49,7 +85,6 @@ const AdvisorOffice = lazyNamed(() => import('./components/AdvisorOffice'), 'Adv
 const Credits = lazyNamed(() => import('./components/Credits'), 'Credits');
 const AuditionScene = lazyNamed(() => import('./components/AuditionScene'), 'AuditionScene');
 const AlumniHub = lazyNamed(() => import('./components/AlumniHub'), 'AlumniHub');
-const BoardMeeting = lazyNamed(() => import('./components/BoardMeeting'), 'BoardMeeting');
 const SeasonEndMeeting = lazyNamed(() => import('./components/SeasonEndMeeting'), 'SeasonEndMeeting');
 const DirectorWalkIn = lazyNamed(() => import('./components/DirectorWalkIn'), 'DirectorWalkIn');
 const BusRide = lazyNamed(() => import('./components/BusRide'), 'BusRide');
@@ -618,6 +653,27 @@ const App: React.FC = () => {
   const [difficulty, setDifficulty] = useState<'NORMAL' | 'HARD' | 'HACKER'>('NORMAL');
   const [arcadeOpponent, setArcadeOpponent] = useState<string>('Bayou Crest Panthers');
   const [arcadeBattleType, setArcadeBattleType] = useState<'STAND_BATTLE' | 'DRUMLINE'>('STAND_BATTLE');
+  const [phaseRenderKey, setPhaseRenderKey] = useState(0);
+
+  useEffect(() => {
+    if (bootStage !== 'ready') return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      void Promise.allSettled([
+        import('./components/CareerSetup'),
+        import('./components/Customization'),
+        import('./components/Dashboard'),
+        import('./components/CareerHub'),
+        import('./components/StandBattle'),
+        import('./components/CommunityHub'),
+      ]);
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [bootStage]);
 
   const showToast = (title: string, subtitle?: string, tone: 'info' | 'warn' | 'success' = 'info') => {
       const id = Date.now();
@@ -2223,7 +2279,7 @@ const App: React.FC = () => {
       
       case GamePhase.BOARD_MEETING:
           if (isCareerMode) return <CareerHub gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onStartEvent={handleEventStart} updateCareerState={(u)=>setGameState(p=>({...p, career: {...p.career!, ...u}}))} setGameState={setGameState} />;
-          return <BoardMeeting onComplete={handleBoardMeetingComplete} />;
+          return <BoardMeeting identity={gameState.identity} onComplete={handleBoardMeetingComplete} />;
 
       case GamePhase.SEASON_END:
           if (isCareerMode) return <CareerHub gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onStartEvent={handleEventStart} updateCareerState={(u)=>setGameState(p=>({...p, career: {...p.career!, ...u}}))} setGameState={setGameState} />;
@@ -2636,15 +2692,22 @@ const App: React.FC = () => {
           ) : bootStage === 'splash' ? (
               <SizzlBrickSplash onComplete={() => setBootStage('ready')} />
           ) : (
-              <div className="w-full h-full relative">
-                  <Suspense fallback={
-                      <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center gap-3 text-amber-400 font-mono">
-                          <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin" />
-                          <span className="text-xs tracking-widest uppercase">Loading stage...</span>
-                      </div>
-                  }>
-                      {renderPhase()}
-                  </Suspense>
+              <div key={phaseRenderKey} className="w-full h-full relative">
+                  <ErrorBoundary
+                      onRetry={() => {
+                          resetFailedLazyComponents();
+                          setPhaseRenderKey((k) => k + 1);
+                      }}
+                  >
+                      <Suspense fallback={
+                          <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center gap-3 text-amber-400 font-mono">
+                              <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                              <span className="text-xs tracking-widest uppercase">Loading stage...</span>
+                          </div>
+                      }>
+                          {renderPhase()}
+                      </Suspense>
+                  </ErrorBoundary>
               </div>
           )}
           
@@ -2673,29 +2736,33 @@ const App: React.FC = () => {
                    </button>
                    
                    {showCreatorMenu && (
-                       <Suspense fallback={null}>
-                           <CreatorMenu 
-                               gameState={gameState} 
-                               setGameState={setGameState} 
-                               onClose={() => setShowCreatorMenu(false)}
-                           />
-                       </Suspense>
+                       <ErrorBoundary compact onRetry={() => { resetFailedLazyComponents(); setPhaseRenderKey((k) => k + 1); }}>
+                           <Suspense fallback={null}>
+                               <CreatorMenu 
+                                   gameState={gameState} 
+                                   setGameState={setGameState} 
+                                   onClose={() => setShowCreatorMenu(false)}
+                               />
+                           </Suspense>
+                       </ErrorBoundary>
                    )}
                </>
            )}
 
            {/* GLOBAL UI THEME BOUTIQUE & CUSTOMIZER MODAL */}
            {showThemeStudio && (
-               <Suspense fallback={null}>
-                   <ThemeStudioModal
-                       isOpen={showThemeStudio}
-                       initialTab={themeStudioTab}
-                       gameState={gameState}
-                       setGameState={setGameState}
-                       onClose={() => { setShowThemeStudio(false); setPreviewUiTheme(null); }}
-                       onPreviewTheme={setPreviewUiTheme}
-                   />
-               </Suspense>
+               <ErrorBoundary compact onRetry={() => { resetFailedLazyComponents(); setPhaseRenderKey((k) => k + 1); }}>
+                   <Suspense fallback={null}>
+                       <ThemeStudioModal
+                           isOpen={showThemeStudio}
+                           initialTab={themeStudioTab}
+                           gameState={gameState}
+                           setGameState={setGameState}
+                           onClose={() => { setShowThemeStudio(false); setPreviewUiTheme(null); }}
+                           onPreviewTheme={setPreviewUiTheme}
+                       />
+                   </Suspense>
+               </ErrorBoundary>
            )}
 
            {/* MINI YARD FM RADIO BAR (Hidden during boot intro & active Rhythm/Battle/GameDay stages) */}
@@ -2724,55 +2791,61 @@ const App: React.FC = () => {
 
            {/* YARD FM RADIO STUDIO CONSOLE MODAL */}
            {showRadioModal && (
-               <Suspense fallback={null}>
-                   <BandRadioModal
-                       isOpen={showRadioModal}
-                       onClose={() => setShowRadioModal(false)}
-                       gameState={gameState}
-                       isPlaying={radioPlaying}
-                       stationId={activeStationId}
-                       currentTrack={radioTrack}
-                       broadcastLog={gameState.radioHistory || []}
-                       onSelectStation={switchRadioStation}
-                       onTogglePlay={toggleRadioPlayback}
-                       onPlayTrack={(track) => startRadioTrackPlayback(track, activeStationId)}
-                       onNextTrack={() => stepRadioTrack(1)}
-                       onPrevTrack={() => stepRadioTrack(-1)}
-                       onSubmitDedication={(message, reqTrackId) => {
-                           const queue = getTracksForStation(activeStationId, gameState.musicLibrary);
-                           const picked = (reqTrackId && gameState.musicLibrary.find(t => t.id === reqTrackId))
-                               || radioTrack
-                               || queue[0]
-                               || gameState.musicLibrary[0];
-                           if (picked) startRadioTrackPlayback(picked, activeStationId, message || 'Big love to the whole band!');
-                       }}
-                   />
-               </Suspense>
+               <ErrorBoundary compact onRetry={() => { resetFailedLazyComponents(); setPhaseRenderKey((k) => k + 1); }}>
+                   <Suspense fallback={null}>
+                       <BandRadioModal
+                           isOpen={showRadioModal}
+                           onClose={() => setShowRadioModal(false)}
+                           gameState={gameState}
+                           isPlaying={radioPlaying}
+                           stationId={activeStationId}
+                           currentTrack={radioTrack}
+                           broadcastLog={gameState.radioHistory || []}
+                           onSelectStation={switchRadioStation}
+                           onTogglePlay={toggleRadioPlayback}
+                           onPlayTrack={(track) => startRadioTrackPlayback(track, activeStationId)}
+                           onNextTrack={() => stepRadioTrack(1)}
+                           onPrevTrack={() => stepRadioTrack(-1)}
+                           onSubmitDedication={(message, reqTrackId) => {
+                               const queue = getTracksForStation(activeStationId, gameState.musicLibrary);
+                               const picked = (reqTrackId && gameState.musicLibrary.find(t => t.id === reqTrackId))
+                                   || radioTrack
+                                   || queue[0]
+                                   || gameState.musicLibrary[0];
+                               if (picked) startRadioTrackPlayback(picked, activeStationId, message || 'Big love to the whole band!');
+                           }}
+                       />
+                   </Suspense>
+               </ErrorBoundary>
            )}
 
            {/* NATIONAL YARD POLL & BAND CREW NETWORK MODAL */}
            {showLeagueModal && (
-               <Suspense fallback={null}>
-                   <NationalLeagueModal
-                       isOpen={showLeagueModal}
-                       onClose={() => setShowLeagueModal(false)}
-                       gameState={gameState}
-                       setGameState={setGameState}
-                   />
-               </Suspense>
+               <ErrorBoundary compact onRetry={() => { resetFailedLazyComponents(); setPhaseRenderKey((k) => k + 1); }}>
+                   <Suspense fallback={null}>
+                       <NationalLeagueModal
+                           isOpen={showLeagueModal}
+                           onClose={() => setShowLeagueModal(false)}
+                           gameState={gameState}
+                           setGameState={setGameState}
+                       />
+                   </Suspense>
+               </ErrorBoundary>
            )}
 
            {/* ACCOMPLISHMENT SPOTLIGHT CELEBRATION MODAL */}
            {activeCelebration && (
-               <Suspense fallback={null}>
-                   <AccomplishmentModal
-                       celebration={activeCelebration}
-                       bandName={gameState.bandName || gameState.identity?.bandName || gameState.identity?.schoolName || 'Our Band'}
-                       onClose={() => setActiveCelebration(null)}
-                       onOpenLeague={() => setShowLeagueModal(true)}
-                       onTuneRadio={() => setShowRadioModal(true)}
-                   />
-               </Suspense>
+               <ErrorBoundary compact onRetry={() => { resetFailedLazyComponents(); setPhaseRenderKey((k) => k + 1); }}>
+                   <Suspense fallback={null}>
+                       <AccomplishmentModal
+                           celebration={activeCelebration}
+                           bandName={gameState.bandName || gameState.identity?.bandName || gameState.identity?.schoolName || 'Our Band'}
+                           onClose={() => setActiveCelebration(null)}
+                           onOpenLeague={() => setShowLeagueModal(true)}
+                           onTuneRadio={() => setShowRadioModal(true)}
+                       />
+                   </Suspense>
+               </ErrorBoundary>
            )}
        </div>
     </GameScaler>

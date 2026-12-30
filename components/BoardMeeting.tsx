@@ -1,24 +1,87 @@
-
 import React, { useState, useEffect } from 'react';
 import { Button } from './Button';
-import { FORMER_DIRECTORS, FIRING_REASONS, containsProfanity, ASSISTANT_NAMES, RECRUIT_SURNAMES } from '../constants';
+import { BandIdentity, Uniform, Appearance, InstrumentType } from '../types';
+import { BandMemberVisual } from './BandMemberVisual';
+import { BoardroomSceneSVG } from './SceneArtwork';
+import {
+    FORMER_DIRECTORS,
+    FIRING_REASONS,
+    containsProfanity,
+    ASSISTANT_NAMES,
+    RECRUIT_SURNAMES,
+    DEFAULT_UNIFORMS,
+} from '../constants';
 
 interface BoardMeetingProps {
     onComplete: (directorName: string, loyaltyMod: number, wantsTutorial: boolean, difficulty: 'NORMAL' | 'HARD' | 'HACKER', assistantName: string) => void;
+    identity?: Partial<BandIdentity>;
 }
 
-export const BoardMeeting: React.FC<BoardMeetingProps> = ({ onComplete }) => {
+const PRESIDENT_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'bm_president',
+    jacketColor: '#1e293b',
+    pantsColor: '#0f172a',
+    hatStyle: 'none',
+    jacketStyle: 'suit',
+    pantsStyle: 'slacks',
+    accentColor: '#facc15',
+};
+
+const STAFF_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'bm_staff',
+    jacketColor: '#334155',
+    pantsColor: '#0f172a',
+    hatStyle: 'none',
+    jacketStyle: 'suit',
+    pantsStyle: 'slacks',
+    accentColor: '#e2e8f0',
+};
+
+const ASSISTANT_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'bm_assistant',
+    jacketColor: '#4338ca',
+    pantsColor: '#0f172a',
+    hatStyle: 'none',
+    jacketStyle: 'polo',
+    pantsStyle: 'slacks',
+    accentColor: '#fbbf24',
+};
+
+const ALUMNI_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'bm_alumni',
+    jacketColor: '#1d4ed8',
+    pantsColor: '#0f172a',
+    hatColor: '#1d4ed8',
+    hatStyle: 'cap',
+    jacketStyle: 'varsity',
+    pantsStyle: 'jeans',
+    accentColor: '#facc15',
+};
+
+const PRESIDENT_APP: Appearance = { skinColor: '#5c3317', hairColor: '#cbd5e1', hairStyle: 1, bodyType: 'heavy', accessoryId: 1, height: 1.05 };
+const STAFF_APP: Appearance = { skinColor: '#a66a38', hairColor: '#1a110b', hairStyle: 2, bodyType: 'average', accessoryId: 0, height: 0.98 };
+const ASSISTANT_APP: Appearance = { skinColor: '#8d5524', hairColor: '#0f0b08', hairStyle: 4, bodyType: 'slim', accessoryId: 0, height: 1.0 };
+const ALUMNI_APP: Appearance = { skinColor: '#6f4e37', hairColor: '#1a110b', hairStyle: 1, bodyType: 'average', accessoryId: 0, height: 1.04 };
+
+export const BoardMeeting: React.FC<BoardMeetingProps> = ({ onComplete, identity }) => {
     const [step, setStep] = useState(0);
     const [directorName, setDirectorName] = useState("");
     const [prevDirector] = useState(() => FORMER_DIRECTORS[Math.floor(Math.random() * FORMER_DIRECTORS.length)]);
     const [reason] = useState(() => FIRING_REASONS[Math.floor(Math.random() * FIRING_REASONS.length)]);
-    const [loyaltyMod] = useState(() => 0.5 + Math.random() * 0.5); // 0.5 to 1.0
+    const [loyaltyMod] = useState(() => 0.5 + Math.random() * 0.5);
     const [errorMsg, setErrorMsg] = useState("");
-    const [showChoice, setShowChoice] = useState(false);
     const [difficulty, setDifficulty] = useState<'NORMAL' | 'HARD' | 'HACKER'>('NORMAL');
     const [hackerInput, setHackerInput] = useState("");
     const HACKER_CODE = "hbcu";
     const [assistantName] = useState(() => ASSISTANT_NAMES[Math.floor(Math.random() * ASSISTANT_NAMES.length)]);
+
+    const schoolName = identity?.schoolName || 'University';
+    const primaryColor = identity?.primaryColor || '#1d4ed8';
+    const secondaryColor = identity?.secondaryColor || '#facc15';
 
     const dialogue = [
         { speaker: "President", text: `Thank you for coming on such short notice. As you know, the university is in a state of chaos.` },
@@ -31,7 +94,6 @@ export const BoardMeeting: React.FC<BoardMeetingProps> = ({ onComplete }) => {
         { speaker: "Assistant", text: `Pleasure to meet you, Director ${directorName || '...'}. I'll keep my ear to the ground for new talent.` },
         { speaker: "Staff", text: `Before we finalize your contract, we need to agree on the expectations for this season.`, isDifficulty: true },
         { speaker: "Staff", text: `Good luck, Director. You'll need it.` },
-        // Alumni Enters
         { speaker: "???", text: "Hold on a minute!" },
         { speaker: "Alumni", text: "I'm the Alumni Association Pres. I graduated '98, marched with the legendary Drum Major Dave.", isAlumni: true },
         { speaker: "Alumni", text: "Dave still comes back every year to act as Drum Major. He graduated decades ago but he's still out there leading the band, purely out of the love of the game.", isAlumni: true },
@@ -53,7 +115,6 @@ export const BoardMeeting: React.FC<BoardMeetingProps> = ({ onComplete }) => {
     useEffect(() => {
         if (hackerInput === HACKER_CODE && currentLine.isDifficulty) {
             setDifficulty('HACKER');
-            // Play a sound or visual cue here if possible
         }
     }, [hackerInput, currentLine]);
 
@@ -71,15 +132,10 @@ export const BoardMeeting: React.FC<BoardMeetingProps> = ({ onComplete }) => {
             if (!validateName()) return;
             setErrorMsg("");
         }
-        
-        if (currentLine.isDifficulty) {
-             // Difficulty is set via state, just proceed
-        }
 
         if (step < dialogue.length - 1) {
             setStep(step + 1);
         } else if (!currentLine.isChoice) {
-            // Fallback finish if no choice
             onComplete(directorName, loyaltyMod, false, difficulty, assistantName);
         }
     };
@@ -88,52 +144,75 @@ export const BoardMeeting: React.FC<BoardMeetingProps> = ({ onComplete }) => {
         onComplete(directorName, loyaltyMod, wantsTutorial, difficulty, assistantName);
     };
 
+    const isSpeaking = (role: string) => {
+        if (currentLine.speaker === role) return true;
+        if (currentLine.isAlumni && role === 'Alumni') return true;
+        return false;
+    };
+
     return (
-        <div className="h-full bg-black flex items-center justify-center p-8 font-mono relative">
-            {/* Background */}
-            <div className="absolute inset-0 bg-[#2c1a0e] flex flex-col items-center justify-end">
-                {/* Window */}
-                <div className="absolute top-10 w-1/2 h-1/3 bg-[#87ceeb] border-8 border-[#1a0f08] opacity-50">
-                    <div className="absolute bottom-0 w-full h-10 bg-green-800"></div>
-                </div>
-                
-                {/* Table */}
-                <div className="w-full h-1/3 bg-[#5d4037] border-t-8 border-[#3e2723] shadow-2xl relative z-10 flex justify-around items-end pb-10">
-                    {/* Silhouettes */}
-                    <div className="w-32 h-64 bg-black opacity-90 rounded-t-full transform -translate-y-10"></div>
-                    <div className="w-40 h-72 bg-black opacity-95 rounded-t-full transform -translate-y-20 border-b-4 border-white/10"></div>
-                    
-                    {/* Alumni Visual */}
+        <div className="h-full bg-black flex items-center justify-center p-4 sm:p-8 font-mono relative overflow-hidden">
+            <div className="absolute inset-0">
+                <BoardroomSceneSVG schoolName={schoolName} primaryColor={primaryColor} secondaryColor={secondaryColor} />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/80 pointer-events-none" />
+            </div>
+
+            <div className="relative z-10 w-full max-w-5xl h-full flex flex-col justify-end pb-44 sm:pb-48">
+                <div className="flex items-end justify-around px-4">
+                    <div className={`flex flex-col items-center transition-all duration-300 ${isSpeaking('Staff') ? 'scale-105 opacity-100 drop-shadow-[0_0_16px_rgba(250,204,21,0.45)]' : 'scale-95 opacity-80'}`}>
+                        <div className="transform scale-125 sm:scale-150 origin-bottom">
+                            <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={STAFF_UNIFORM} appearance={STAFF_APP} scale={1} />
+                        </div>
+                        <span className="mt-1 px-2 py-0.5 text-[10px] font-black bg-black/80 text-slate-200 border border-slate-500">BOARD STAFF</span>
+                    </div>
+
+                    <div className={`flex flex-col items-center transition-all duration-300 ${isSpeaking('President') ? 'scale-105 opacity-100 drop-shadow-[0_0_16px_rgba(250,204,21,0.45)]' : 'scale-95 opacity-80'}`}>
+                        <div className="transform scale-[1.35] sm:scale-[1.6] origin-bottom">
+                            <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={PRESIDENT_UNIFORM} appearance={PRESIDENT_APP} scale={1} />
+                        </div>
+                        <span className="mt-1 px-2 py-0.5 text-[10px] font-black bg-black/80 text-yellow-300 border border-yellow-500/60">PRESIDENT</span>
+                    </div>
+
+                    <div className={`flex flex-col items-center transition-all duration-300 ${isSpeaking('Assistant') ? 'scale-105 opacity-100 drop-shadow-[0_0_16px_rgba(250,204,21,0.45)]' : 'scale-95 opacity-80'}`}>
+                        <div className="transform scale-125 sm:scale-150 origin-bottom">
+                            <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={ASSISTANT_UNIFORM} appearance={ASSISTANT_APP} scale={1} />
+                        </div>
+                        <span className="mt-1 px-2 py-0.5 text-[10px] font-black bg-black/80 text-indigo-300 border border-indigo-400/60">{assistantName} (ASST)</span>
+                    </div>
+
                     {currentLine.isAlumni && (
-                        <div className="w-32 h-64 bg-blue-900 border-2 border-black rounded-t-full transform -translate-y-10 animate-bounce-in relative">
-                            <div className="absolute top-4 left-1/2 -translate-x-1/2 w-20 h-20 bg-[#8d5524] rounded-full border-2 border-black"></div>
-                            <div className="absolute bottom-10 w-full text-center text-white text-xs font-bold bg-black/50">CLASS OF '98</div>
+                        <div className="flex flex-col items-center scale-105 animate-bounce-in drop-shadow-[0_0_16px_rgba(74,222,128,0.5)]">
+                            <div className="transform scale-125 sm:scale-150 origin-bottom">
+                                <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={ALUMNI_UNIFORM} appearance={ALUMNI_APP} scale={1} />
+                            </div>
+                            <span className="mt-1 px-2 py-0.5 text-[10px] font-black bg-emerald-950/90 text-emerald-300 border border-emerald-400">CLASS OF '98</span>
                         </div>
                     )}
-                    {!currentLine.isAlumni && <div className="w-32 h-64 bg-black opacity-90 rounded-t-full transform -translate-y-10"></div>}
                 </div>
             </div>
 
-            {/* Dialogue Box */}
-            <div className="absolute bottom-10 w-full max-w-4xl bg-blue-900 border-4 border-white p-6 shadow-[0_0_0_4px_black] z-20 flex flex-col gap-4">
-                <div className="flex justify-between items-center border-b-2 border-blue-700 pb-2 mb-2">
-                    <span className={`font-bold text-xl uppercase ${currentLine.isAlumni ? 'text-green-400' : 'text-yellow-400'}`}>{currentLine.speaker}</span>
+            <div className="absolute bottom-6 sm:bottom-10 w-[calc(100%-2rem)] max-w-4xl bg-blue-950/95 border-4 border-white p-5 sm:p-6 shadow-[0_0_0_4px_black] z-20 flex flex-col gap-4">
+                <div className="flex justify-between items-center border-b-2 border-blue-700 pb-2">
+                    <span className={`font-bold text-lg sm:text-xl uppercase ${currentLine.isAlumni ? 'text-green-400' : 'text-yellow-400'}`}>
+                        {currentLine.speaker === 'Assistant' ? `${assistantName} (Assistant)` : currentLine.speaker}
+                    </span>
+                    <span className="text-[10px] font-mono text-blue-300 uppercase">UNIVERSITY TRUSTEES BOARDROOM</span>
                 </div>
-                
+
                 {currentLine.isInput ? (
                     <div className="flex flex-col gap-4">
-                        <p className="text-white text-lg">{currentLine.text}</p>
+                        <p className="text-white text-base sm:text-lg">{currentLine.text}</p>
                         <div className="flex gap-2">
-                            <input 
-                                type="text" 
+                            <input
+                                type="text"
                                 autoFocus
                                 value={directorName}
                                 onChange={(e) => setDirectorName(e.target.value)}
                                 placeholder="Enter Name (e.g. Smith)"
-                                className="bg-black border-2 border-white p-2 text-white text-xl font-bold uppercase w-full"
+                                className="bg-black border-2 border-white p-2 text-white text-lg sm:text-xl font-bold uppercase w-full"
                                 onKeyDown={(e) => e.key === 'Enter' && directorName && handleNext()}
                             />
-                            <Button 
+                            <Button
                                 onClick={() => setDirectorName(RECRUIT_SURNAMES[Math.floor(Math.random() * RECRUIT_SURNAMES.length)])}
                                 className="bg-purple-600 hover:bg-purple-500 border-purple-400 whitespace-nowrap"
                             >
@@ -147,50 +226,48 @@ export const BoardMeeting: React.FC<BoardMeetingProps> = ({ onComplete }) => {
                     </div>
                 ) : currentLine.isDifficulty ? (
                     <div className="flex flex-col gap-4">
-                        <p className="text-white text-lg">{currentLine.text}</p>
+                        <p className="text-white text-base sm:text-lg">{currentLine.text}</p>
                         <div className="flex gap-4 justify-center">
-                            <button 
-                                onClick={() => setDifficulty('NORMAL')} 
-                                className={`p-4 border-2 ${difficulty === 'NORMAL' ? 'bg-blue-600 border-white scale-105' : 'bg-black border-gray-600 text-gray-400'}`}
+                            <button
+                                onClick={() => setDifficulty('NORMAL')}
+                                className={`p-4 border-2 cursor-pointer ${difficulty === 'NORMAL' ? 'bg-blue-600 border-white scale-105' : 'bg-black border-gray-600 text-gray-400'}`}
                             >
                                 <div className="text-xl font-black">NORMAL</div>
-                                <div className="text-xs">Standard Budget & Expectations</div>
+                                <div className="text-xs">Standard Budget &amp; Expectations</div>
                             </button>
-                            <button 
-                                onClick={() => setDifficulty('HARD')} 
-                                className={`p-4 border-2 ${difficulty === 'HARD' ? 'bg-red-600 border-white scale-105' : 'bg-black border-gray-600 text-gray-400'}`}
+                            <button
+                                onClick={() => setDifficulty('HARD')}
+                                className={`p-4 border-2 cursor-pointer ${difficulty === 'HARD' ? 'bg-red-600 border-white scale-105' : 'bg-black border-gray-600 text-gray-400'}`}
                             >
                                 <div className="text-xl font-black">HARD</div>
-                                <div className="text-xs">Tight Budget, High Expectations</div>
+                                <div className="text-xs">Strict Board, Lower Starting Funds</div>
                             </button>
                             {difficulty === 'HACKER' && (
-                                <button 
-                                    className="p-4 border-2 bg-green-600 border-white scale-105 animate-pulse"
-                                >
-                                    <div className="text-xl font-black font-mono">HACKER</div>
-                                    <div className="text-xs">UNLIMITED POWER</div>
-                                </button>
+                                <div className="p-4 border-2 border-green-400 bg-green-900 text-green-300 animate-pulse">
+                                    <div className="text-xl font-black">SECRET HACKER MODE</div>
+                                    <div className="text-xs">GOD MODE ACTIVATED</div>
+                                </div>
                             )}
                         </div>
-                        <div className="flex justify-end mt-4">
-                            <Button onClick={handleNext}>CONFIRM DIFFICULTY</Button>
+                        <div className="flex justify-end">
+                            <Button onClick={handleNext}>SIGN CONTRACT</Button>
                         </div>
                     </div>
                 ) : currentLine.isChoice ? (
                     <div className="flex flex-col gap-4">
-                        <p className="text-white text-lg">{currentLine.text}</p>
+                        <p className="text-white text-base sm:text-lg">{currentLine.text}</p>
                         <div className="flex gap-4 justify-end">
-                            <Button onClick={() => handleChoice(true)} variant="success">YES, SHOW ME THE ROPES (TUTORIAL)</Button>
-                            <Button onClick={() => handleChoice(false)} variant="secondary">NO, I KNOW MY STUFF (SKIP)</Button>
+                            <Button onClick={() => handleChoice(true)} variant="secondary">Yes, walk me through it</Button>
+                            <Button onClick={() => handleChoice(false)} variant="primary">No thanks, I know what to do</Button>
                         </div>
                     </div>
                 ) : (
-                    <>
-                        <p className="text-white text-lg typing-effect">{currentLine.text}</p>
-                        <div className="flex justify-end mt-4">
-                            <button onClick={handleNext} className="text-yellow-400 animate-pulse text-2xl">▼</button>
+                    <div className="flex flex-col gap-4">
+                        <p className="text-white text-base sm:text-lg">{currentLine.text}</p>
+                        <div className="flex justify-end">
+                            <button onClick={handleNext} className="text-yellow-400 animate-pulse hover:underline cursor-pointer">▼</button>
                         </div>
-                    </>
+                    </div>
                 )}
             </div>
         </div>

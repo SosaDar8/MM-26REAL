@@ -11,7 +11,7 @@ import { DEFAULT_DRUM_TUNING } from '../constants';
 import { soundManager } from '../services/soundManager';
 import { BandDilemmaModal } from './BandDilemmaModal';
 import { getRandomDilemma } from '../services/dilemmaData';
-import { ICONIC_HBCU_QUOTES, campusQuadArt, stadiumClassicArt, drumlineCloseupArt } from '../services/artAssets';
+import { ICONIC_HBCU_QUOTES } from '../services/artAssets';
 import { getPlayerRankFromPoll } from '../services/worldSimEngine';
 import { getDynastyOverview } from '../services/progressionEngine';
 
@@ -284,13 +284,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
               <div className="absolute top-5 right-20 w-40 h-14 bg-white rounded-full blur-xl animate-[float_30s_linear_infinite]"></div>
           </div>
 
-          {/* Backdrop Art Layer for Atmosphere */}
-          <img
-              src={location === 'BANDHALL' ? drumlineCloseupArt : location === 'CITY' ? stadiumClassicArt : campusQuadArt}
-              alt="HBCU Campus Backdrop"
-              className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity pointer-events-none transition-all duration-700"
-              style={{ imageRendering: 'pixelated' }}
-          />
+          {/* Hand-Drawn Distant Stadium Silhouette & Lights */}
+          <svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice" className="absolute bottom-[30%] inset-x-0 w-full h-52 opacity-40 pointer-events-none" aria-hidden="true">
+              <path d="M 0 320 L 0 230 L 140 190 L 340 215 L 490 155 L 710 155 L 860 215 L 1060 190 L 1200 230 L 1200 320 Z" fill="#0f172a" />
+              <line x1="210" y1="205" x2="210" y2="118" stroke="#cbd5e1" strokeWidth="5" />
+              <rect x="190" y="108" width="40" height="16" rx="3" fill="#fef08a" />
+              <line x1="990" y1="205" x2="990" y2="118" stroke="#cbd5e1" strokeWidth="5" />
+              <rect x="970" y="108" width="40" height="16" rx="3" fill="#fef08a" />
+          </svg>
 
           {/* Ground */}
           <div className="absolute bottom-0 left-0 right-0 h-[30%] bg-gradient-to-b from-green-800 to-green-950">
@@ -867,7 +868,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
                         className="col-span-1 relative overflow-hidden bg-blue-950 border-2 border-amber-400 hover:border-white p-1.5 flex flex-col justify-center items-center cursor-pointer transition-all shadow-[2px_2px_0_0_#000] group"
                         onClick={() => setPhase(GamePhase.ALUMNI_HUB)}
                     >
-                        <img src={stadiumClassicArt} alt="HBCU Heritage" className="absolute inset-0 w-full h-full object-cover opacity-35 group-hover:scale-110 transition-transform duration-500" style={{ imageRendering: 'pixelated' }} />
+                        <svg viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full opacity-45 group-hover:scale-105 transition-transform duration-500 pointer-events-none" aria-hidden="true">
+                            <rect width="200" height="110" fill="#1e3a8a" />
+                            <polygon points="0,110 100,28 200,110" fill="#0f172a" />
+                            <circle cx="100" cy="48" r="26" fill="none" stroke="#facc15" strokeWidth="4" />
+                            <polygon points="100,28 106,42 121,42 109,51 114,65 100,56 86,65 91,51 79,42 94,42" fill="#facc15" />
+                        </svg>
                         <div className="relative z-10 flex flex-col items-center">
                             <span className="text-xl mb-0.5 group-hover:scale-110 transition-transform">✊🏾🎓</span>
                             <div className="text-[10px] font-black text-amber-300 text-center leading-tight uppercase drop-shadow">HBCU Heritage</div>

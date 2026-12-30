@@ -1,8 +1,7 @@
-
 import React, { useState, useEffect } from 'react';
 import { Director, InstrumentType, Uniform, BandIdentity } from '../types';
 import { BandMemberVisual } from './BandMemberVisual';
-import { Button } from './Button';
+import { DirectorCampusWalkSVG, BandHallEntranceSVG } from './SceneArtwork';
 
 interface DirectorWalkInProps {
     director: Director;
@@ -61,20 +60,15 @@ export const DirectorWalkIn: React.FC<DirectorWalkInProps> = ({ director, identi
 
             {/* SCENE 1: WALKING ON CAMPUS */}
             {scene === 'WALKING' && (
-                <div className="absolute inset-0 flex items-center bg-blue-300 overflow-hidden">
-                    {/* Parallax Background */}
-                    <div className="absolute bottom-16 w-[200%] h-64 bg-[#7f8c8d] flex items-end animate-[slide_10s_linear_infinite]" style={{ transform: `translateX(-${walkPos * 2}px)` }}>
-                        {/* Buildings */}
-                        {[...Array(10)].map((_, i) => (
-                            <div key={i} className="w-40 h-full mx-10 bg-gray-700 border-4 border-gray-800 relative">
-                                <div className="absolute top-4 left-4 w-8 h-8 bg-yellow-100 opacity-50"></div>
-                                <div className="absolute top-4 right-4 w-8 h-8 bg-yellow-100 opacity-50"></div>
-                                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-16 bg-black"></div>
-                            </div>
-                        ))}
+                <div className="absolute inset-0 flex items-center overflow-hidden">
+                    <div className="absolute inset-0">
+                        <DirectorCampusWalkSVG
+                            scrollOffset={Math.max(0, walkPos + 20) * 12}
+                            schoolName={identity?.schoolName}
+                            primaryColor={identity?.primaryColor}
+                            secondaryColor={identity?.secondaryColor}
+                        />
                     </div>
-                    {/* Ground */}
-                    <div className="absolute bottom-0 w-full h-24 bg-green-800 border-t-8 border-green-600"></div>
 
                     {/* Walking Director */}
                     <div className="absolute bottom-20 z-10" style={{ left: `${walkPos}%`, transition: 'left 0.1s linear' }}>
@@ -98,18 +92,14 @@ export const DirectorWalkIn: React.FC<DirectorWalkInProps> = ({ director, identi
 
             {/* SCENE 2 & 3: BAND HALL */}
             {(scene === 'ARRIVED' || scene === 'CHOICE') && (
-                <div className="absolute inset-0 bg-[#2c3e50] flex flex-col items-center justify-center animate-fade-in">
-                    <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/brick-wall.png')] opacity-30"></div>
-                    
-                    {/* Band Hall Door */}
-                    <div className="w-64 h-80 bg-[#34495e] border-8 border-[#2c3e50] relative shadow-2xl flex flex-col items-center">
-                        <div className="w-full h-12 bg-black flex items-center justify-center border-b-4 border-gray-600">
-                            <span className="text-yellow-500 font-bold tracking-widest text-xs uppercase">BAND HALL</span>
-                        </div>
-                        <div className="flex-grow w-full flex">
-                            <div className="w-1/2 h-full border-r-2 border-black bg-[#2c3e50]"></div>
-                            <div className="w-1/2 h-full border-l-2 border-black bg-[#2c3e50]"></div>
-                        </div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center animate-fade-in">
+                    <div className="absolute inset-0">
+                        <BandHallEntranceSVG
+                            schoolName={identity?.schoolName}
+                            primaryColor={identity?.primaryColor}
+                            secondaryColor={identity?.secondaryColor}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30 pointer-events-none" />
                     </div>
 
                     {/* Director Standing */}

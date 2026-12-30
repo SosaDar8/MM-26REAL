@@ -12,7 +12,8 @@ import { GreekLifeMiniGame, getGreekOrgById, getGreekOrgByName, getGreekTopId, g
 import { AcademicCutsceneModal } from './AcademicCutsceneModal';
 import { CareerIntroCutscene, CareerIntroResult } from './CareerIntroCutscene';
 import { CAMPUS_JOBS, DATE_SCENARIOS, DateScenario, advanceCareerTime, INITIAL_TIME_STATE, getCampusLocationsForSchool } from '../services/campusMapData';
-import { SECTION_CULTURAL_SPOTLIGHTS, campusQuadArt, drumlineCloseupArt } from '../services/artAssets';
+import { SECTION_CULTURAL_SPOTLIGHTS } from '../services/artAssets';
+import { DormRoomSceneSVG } from './SceneArtwork';
 import { generateAccomplishmentCelebration, getPlayerRankFromPoll } from '../services/worldSimEngine';
 import { getDynastyOverview } from '../services/progressionEngine';
 
@@ -839,44 +840,71 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
 
                 {/* Right: Dorm Room Live Visual & Wardrobe Closet */}
                 <div className="w-full lg:w-2/3 flex flex-col gap-4 lg:overflow-y-auto shrink-0">
-                    {/* Dorm Room Visual Scene */}
-                    <div className="bg-gradient-to-b from-slate-900 via-slate-800 to-amber-950/40 p-3.5 sm:p-6 rounded-2xl border-2 sm:border-4 border-slate-700 relative overflow-hidden shadow-2xl min-h-[290px] sm:min-h-[360px] flex flex-col justify-between">
-                        
-                        {/* Dorm Room Wall Posters */}
-                        <div className="absolute top-3 left-3 sm:top-4 sm:left-6 flex gap-2 sm:gap-4 opacity-90 pointer-events-none">
-                            <div className="w-16 h-20 sm:w-24 sm:h-32 bg-black border-2 border-yellow-400 rounded shadow-md overflow-hidden relative rotate-[-3deg]">
-                                <img src={drumlineCloseupArt} alt="Section Pride Poster" className="w-full h-full object-cover opacity-85" style={{ imageRendering: 'pixelated' }} />
-                                <div className="absolute inset-x-0 bottom-0 bg-black/80 p-0.5 sm:p-1 text-center">
-                                    <span className="text-[6px] sm:text-[7px] font-black text-yellow-300 block truncate uppercase">{getSectionDisplayName(gameState, career.instrument)}</span>
-                                </div>
+                    {/* Hand-Drawn Dorm Room Bedroom Scene */}
+                    <div className="bg-slate-950 rounded-2xl border-2 sm:border-4 border-slate-700 relative overflow-hidden shadow-2xl min-h-[320px] sm:min-h-[390px] flex flex-col justify-between p-3.5 sm:p-5">
+                        <div className="absolute inset-0 z-0">
+                            <DormRoomSceneSVG
+                                schoolName={gameState.identity.schoolName}
+                                sectionName={getSectionDisplayName(gameState, career.instrument)}
+                                primaryColor={gameState.identity.primaryColor || '#1d4ed8'}
+                                secondaryColor={gameState.identity.secondaryColor || '#facc15'}
+                                timeOfDay={
+                                    (career.timeState?.hour ?? 12) < 11
+                                        ? 'MORNING'
+                                        : (career.timeState?.hour ?? 12) < 17
+                                            ? 'AFTERNOON'
+                                            : (career.timeState?.hour ?? 12) < 20
+                                                ? 'EVENING'
+                                                : 'NIGHT'
+                                }
+                                compactMode={true}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/45 pointer-events-none" />
+                        </div>
+
+                        <div className="relative z-10 flex items-center justify-between gap-2 pointer-events-none">
+                            <div className="bg-slate-950/85 border border-yellow-500/40 px-2.5 py-1 rounded text-[10px] sm:text-xs font-black text-yellow-300 uppercase tracking-wider shadow">
+                                🏠 {gameState.identity.schoolName} &middot; Dorm Room
                             </div>
-                            <div className="hidden sm:block w-28 h-20 bg-black border-2 border-white rounded shadow-md overflow-hidden relative rotate-[4deg]">
-                                <img src={campusQuadArt} alt="HBCU Campus Quad" className="w-full h-full object-cover opacity-85" style={{ imageRendering: 'pixelated' }} />
-                                <div className="absolute inset-x-0 bottom-0 bg-black/80 px-1 py-0.5 text-center">
-                                    <span className="text-[7px] font-black text-white uppercase">HERITAGE 2026</span>
-                                </div>
+                            <div className="bg-slate-950/85 border border-slate-600 px-2 py-1 rounded text-[10px] font-mono text-slate-200">
+                                {career.timeState?.formattedTime || 'Daytime'}
                             </div>
                         </div>
 
-                        {/* Dorm Bed & Mini-Fridge Area */}
-                        <div className="absolute bottom-14 sm:bottom-6 right-3 sm:right-6 flex items-end gap-2 sm:gap-3 z-10">
-                            {/* Mini-Fridge */}
-                            <div className="w-20 sm:w-24 bg-gray-200 border-2 sm:border-4 border-gray-400 rounded-lg p-1.5 sm:p-2 text-black shadow-xl flex flex-col items-center">
-                                <span className="text-[7px] sm:text-[8px] font-black text-gray-700 uppercase">FRIDGE</span>
-                                <span className="text-xl sm:text-3xl my-0.5 sm:my-1">🧊</span>
-                                <button 
+                        <div className="absolute bottom-14 sm:bottom-14 right-3 sm:right-5 flex items-end gap-2 sm:gap-3 z-10">
+                            <div className="w-20 sm:w-24 bg-slate-100 border-2 sm:border-4 border-slate-500 rounded-lg p-1.5 text-black shadow-2xl flex flex-col items-center relative">
+                                <div className="w-full h-1 bg-slate-400 rounded mb-1" />
+                                <span className="text-[7px] sm:text-[8px] font-black text-slate-700 uppercase">MINI-FRIDGE</span>
+                                <span className="text-lg sm:text-2xl my-0.5">🥤</span>
+                                <button
                                     onClick={() => performAction('SNACK', 10, 0)}
-                                    className="w-full text-[8px] sm:text-[9px] bg-green-600 hover:bg-green-500 text-white font-black py-1 rounded cursor-pointer mt-0.5"
+                                    className="w-full text-[8px] sm:text-[9px] bg-emerald-600 hover:bg-emerald-500 text-white font-black py-1 rounded cursor-pointer mt-0.5 border border-emerald-800 shadow"
                                 >
                                     SNACK $10
                                 </button>
                             </div>
-                            
-                            {/* Dorm Bed */}
-                            <div className="hidden sm:flex w-44 h-24 bg-blue-700 border-4 border-blue-900 rounded-t-xl p-2 text-white shadow-xl flex-col justify-between">
-                                <div className="w-12 h-6 bg-white rounded-md mx-auto shadow-inner"></div>
-                                <span className="text-[9px] font-mono text-center opacity-80">DORM BED</span>
-                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => performAction('REST', -50, 4)}
+                                title="Click to Sleep & Recharge (+50 Energy)"
+                                className="hidden sm:flex w-44 h-24 rounded-t-xl border-4 border-slate-900 shadow-2xl flex-col justify-between p-2 text-white cursor-pointer hover:brightness-110 transition-all relative overflow-hidden"
+                                style={{ backgroundColor: gameState.identity.primaryColor || '#1d4ed8' }}
+                            >
+                                <div
+                                    className="absolute inset-x-0 top-9 h-3"
+                                    style={{ backgroundColor: gameState.identity.secondaryColor || '#facc15' }}
+                                />
+                                <div className="flex items-start justify-between w-full relative z-10">
+                                    <div className="w-12 h-6 bg-white rounded-md border border-slate-300 shadow-inner" />
+                                    <span className="text-[9px] font-black bg-black/75 text-yellow-300 px-1.5 py-0.5 rounded border border-yellow-400/50">
+                                        +50 ⚡
+                                    </span>
+                                </div>
+                                <span className="relative z-10 text-[9px] font-black tracking-widest uppercase text-center bg-black/65 rounded py-0.5">
+                                    DORM BED · SLEEP
+                                </span>
+                            </button>
                         </div>
 
                         {/* Player Student Avatar on Center Stage */}

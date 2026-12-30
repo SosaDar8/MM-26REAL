@@ -1,10 +1,50 @@
 import React, { useState } from 'react';
-import { GameState } from '../types';
+import { Appearance, GameState, InstrumentType, Uniform } from '../types';
+import { BandMemberVisual } from './BandMemberVisual';
+import { BoardroomSceneSVG } from './SceneArtwork';
+import { DEFAULT_UNIFORMS } from '../constants';
 
 interface SeasonEndMeetingProps {
     gameState: GameState;
     onComplete: () => void;
 }
+
+const BOARD_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'se_board',
+    jacketColor: '#334155',
+    pantsColor: '#0f172a',
+    hatStyle: 'none',
+    jacketStyle: 'suit',
+    pantsStyle: 'slacks',
+    accentColor: '#f87171',
+};
+
+const PRINCIPAL_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'se_principal',
+    jacketColor: '#1e293b',
+    pantsColor: '#0f172a',
+    hatStyle: 'none',
+    jacketStyle: 'suit',
+    pantsStyle: 'slacks',
+    accentColor: '#facc15',
+};
+
+const ASST_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'se_asst',
+    jacketColor: '#312e81',
+    pantsColor: '#0f172a',
+    hatStyle: 'none',
+    jacketStyle: 'polo',
+    pantsStyle: 'slacks',
+    accentColor: '#60a5fa',
+};
+
+const BOARD_APP: Appearance = { skinColor: '#a66a38', hairColor: '#1a110b', hairStyle: 2, bodyType: 'average', accessoryId: 0, height: 0.99 };
+const PRINCIPAL_APP: Appearance = { skinColor: '#5c3317', hairColor: '#cbd5e1', hairStyle: 1, bodyType: 'heavy', accessoryId: 1, height: 1.05 };
+const ASST_APP: Appearance = { skinColor: '#8d5524', hairColor: '#0f0b08', hairStyle: 4, bodyType: 'slim', accessoryId: 0, height: 1.0 };
 
 export const SeasonEndMeeting: React.FC<SeasonEndMeetingProps> = ({ gameState, onComplete }) => {
     const [step, setStep] = useState(0);
@@ -54,25 +94,37 @@ export const SeasonEndMeeting: React.FC<SeasonEndMeetingProps> = ({ gameState, o
 
     return (
         <div className="h-full bg-black flex items-center justify-center p-8 font-sans relative overflow-hidden">
-            {/* Cinematic Background */}
-            <div className="absolute inset-0 bg-[#0f172a] flex flex-col items-center justify-end">
-                {/* Board Room Visuals */}
-                <div className="absolute top-0 w-full h-1/2 bg-gradient-to-b from-[#1e293b] to-transparent flex justify-center pt-10">
-                     <div className="text-3xl font-bold tracking-[0.5em] text-white/10 uppercase">
-                         {gameState.identity.schoolName}
-                     </div>
-                </div>
-                
-                {/* Silhouettes */}
-                <div className="w-full h-1/2 bg-[#334155] border-t-8 border-[#0f172a] shadow-[0_-10px_30px_rgba(0,0,0,0.8)] relative z-10 flex justify-around items-end pb-0">
-                    <div className="w-48 h-80 bg-[#020617] rounded-t-full transform translate-y-10 relative overflow-hidden border-2 border-white/5">
-                        <div className="absolute bottom-10 w-full text-center text-white/20 text-xs font-bold tracking-widest">SCHOOL BOARD</div>
+            {/* Drawn Evening Boardroom Scene */}
+            <div className="absolute inset-0">
+                <BoardroomSceneSVG
+                    evening={true}
+                    schoolName={gameState.identity.schoolName}
+                    primaryColor={gameState.identity.primaryColor}
+                    secondaryColor={gameState.identity.secondaryColor}
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/75 pointer-events-none" />
+            </div>
+
+            {/* Drawn Panel Members */}
+            <div className="relative z-10 w-full max-w-5xl h-full flex flex-col justify-end pb-60">
+                <div className="flex justify-around items-end px-8">
+                    <div className={`flex flex-col items-center transition-all duration-300 ${currentLine.speaker === 'School Board' ? 'scale-105 opacity-100 drop-shadow-[0_0_16px_rgba(248,113,113,0.5)]' : 'scale-95 opacity-75'}`}>
+                        <div className="transform scale-150 origin-bottom">
+                            <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={BOARD_UNIFORM} appearance={BOARD_APP} scale={1} />
+                        </div>
+                        <span className="mt-1 px-2.5 py-0.5 text-[10px] font-black tracking-widest bg-black/80 text-red-300 border border-red-500/50">SCHOOL BOARD</span>
                     </div>
-                    <div className="w-56 h-96 bg-black rounded-t-full transform -translate-y-10 border-b-8 border-white/10 shadow-2xl relative overflow-hidden">
-                        <div className="absolute bottom-20 w-full text-center text-white/20 text-xs font-bold tracking-widest">PRINCIPAL</div>
+                    <div className={`flex flex-col items-center transition-all duration-300 ${currentLine.speaker === 'Principal' ? 'scale-105 opacity-100 drop-shadow-[0_0_18px_rgba(250,204,21,0.5)]' : 'scale-95 opacity-75'}`}>
+                        <div className="transform scale-[1.65] origin-bottom">
+                            <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={PRINCIPAL_UNIFORM} appearance={PRINCIPAL_APP} scale={1} />
+                        </div>
+                        <span className="mt-1 px-2.5 py-0.5 text-[10px] font-black tracking-widest bg-black/80 text-yellow-300 border border-yellow-500/60">PRINCIPAL</span>
                     </div>
-                    <div className="w-48 h-80 bg-[#020617] rounded-t-full transform translate-y-10 relative overflow-hidden border-2 border-white/5">
-                         <div className="absolute bottom-10 w-full text-center text-white/20 text-xs font-bold tracking-widest">ASSISTANT</div>
+                    <div className={`flex flex-col items-center transition-all duration-300 ${currentLine.speaker === 'Assistant' ? 'scale-105 opacity-100 drop-shadow-[0_0_16px_rgba(96,165,250,0.5)]' : 'scale-95 opacity-75'}`}>
+                        <div className="transform scale-150 origin-bottom">
+                            <BandMemberVisual instrument={InstrumentType.MACE} showInstrument={false} uniform={ASST_UNIFORM} appearance={ASST_APP} scale={1} />
+                        </div>
+                        <span className="mt-1 px-2.5 py-0.5 text-[10px] font-black tracking-widest bg-black/80 text-blue-300 border border-blue-400/50">ASSISTANT</span>
                     </div>
                 </div>
             </div>

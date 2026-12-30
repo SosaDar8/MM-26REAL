@@ -1,7 +1,51 @@
 import React, { useState } from 'react';
 import { Button } from './Button';
-import { CareerState } from '../types';
+import { Appearance, CareerState, InstrumentType, Uniform } from '../types';
 import { soundManager } from '../services/soundManager';
+import { BandMemberVisual } from './BandMemberVisual';
+import { AcademicHallSceneSVG } from './SceneArtwork';
+import { DEFAULT_UNIFORMS } from '../constants';
+
+const PROFESSOR_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'acad_prof',
+    jacketColor: '#78350f',
+    pantsColor: '#1e293b',
+    hatStyle: 'none',
+    jacketStyle: 'suit',
+    pantsStyle: 'slacks',
+    accentColor: '#facc15',
+};
+
+const PROFESSOR_APP: Appearance = {
+    skinColor: '#5c3317',
+    hairColor: '#cbd5e1',
+    hairStyle: 1,
+    bodyType: 'heavy',
+    accessoryId: 1,
+    height: 1.04,
+};
+
+const STUDY_STUDENT_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'acad_student',
+    jacketColor: '#1d4ed8',
+    pantsColor: '#0f172a',
+    hatStyle: 'cap',
+    hatColor: '#1d4ed8',
+    jacketStyle: 'varsity',
+    pantsStyle: 'jeans',
+    accentColor: '#facc15',
+};
+
+const STUDY_STUDENT_APP: Appearance = {
+    skinColor: '#8d5524',
+    hairColor: '#0f0b08',
+    hairStyle: 2,
+    bodyType: 'average',
+    accessoryId: 1,
+    height: 1.0,
+};
 
 export interface AcademicCutsceneModalProps {
     isOpen: boolean;
@@ -266,25 +310,33 @@ export const AcademicCutsceneModal: React.FC<AcademicCutsceneModalProps> = ({
                     {/* CLASS MODE: INTRO STAGE */}
                     {type === 'CLASS' && stage === 'INTRO' && (
                         <div className="space-y-5 animate-fade-in">
-                            {/* Classroom Visual Header */}
-                            <div className="bg-slate-950 border-2 border-yellow-500/40 rounded-xl p-5 relative overflow-hidden shadow-inner">
-                                <div className="absolute top-2 right-3 text-xs font-mono text-yellow-400 bg-yellow-950/60 px-2.5 py-1 rounded border border-yellow-600/40">
-                                    ROOM 304 • MUSIC HALL
-                                </div>
-                                <div className="flex items-center gap-4">
-                                    <div className="w-16 h-16 rounded-full bg-yellow-500/20 border-2 border-yellow-400 flex items-center justify-center text-3xl shadow">
-                                        👨‍🏫
+                            {/* Drawn Classroom Scene Header */}
+                            <div className="bg-slate-950 border-2 border-yellow-500/40 rounded-xl relative overflow-hidden shadow-inner">
+                                <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-yellow-500/30">
+                                    <AcademicHallSceneSVG type="CLASS" schoolName={schoolName} />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/30 pointer-events-none" />
+                                    <div className="absolute top-2 right-3 text-xs font-mono text-yellow-300 bg-black/75 px-2.5 py-1 rounded border border-yellow-600/50">
+                                        ROOM 304 • MUSIC HALL
                                     </div>
-                                    <div>
-                                        <div className="text-xs uppercase font-bold text-gray-400">Instructor on Stage</div>
-                                        <h3 className="text-xl font-black text-white">Professor Hightower</h3>
-                                        <p className="text-xs text-yellow-300 italic mt-0.5">
+                                    <div className="absolute bottom-0 left-5 transform scale-[1.15] origin-bottom">
+                                        <BandMemberVisual
+                                            instrument={InstrumentType.MACE}
+                                            showInstrument={false}
+                                            uniform={PROFESSOR_UNIFORM}
+                                            appearance={PROFESSOR_APP}
+                                            scale={1}
+                                        />
+                                    </div>
+                                    <div className="absolute bottom-2 left-28 right-3 bg-black/75 px-3 py-2 rounded-lg border border-yellow-500/30">
+                                        <div className="text-[10px] uppercase font-bold text-gray-300">Instructor on Stage</div>
+                                        <h3 className="text-base sm:text-lg font-black text-white leading-tight">Professor Hightower</h3>
+                                        <p className="text-[11px] text-yellow-300 italic mt-0.5">
                                             "Welcome class. Put your phones away and open your scores."
                                         </p>
                                     </div>
                                 </div>
 
-                                <div className="mt-4 pt-3 border-t border-gray-800 text-xs text-gray-300 leading-relaxed bg-black/40 p-3 rounded-lg">
+                                <div className="p-3.5 text-xs text-gray-300 leading-relaxed bg-black/40">
                                     The blackboard is filled with four-part chorale harmonies, dynamic markings, and marching coordinate charts. 
                                     Professor Hightower turns to the class with a pointed question. How will you participate today?
                                 </div>
@@ -402,21 +454,30 @@ export const AcademicCutsceneModal: React.FC<AcademicCutsceneModalProps> = ({
                     {/* STUDY MODE: INTRO STAGE */}
                     {type === 'STUDY' && stage === 'INTRO' && (
                         <div className="space-y-5 animate-fade-in">
-                            <div className="bg-slate-950 border-2 border-yellow-500/40 rounded-xl p-5 relative overflow-hidden shadow-inner">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-16 h-16 rounded-full bg-blue-500/20 border-2 border-blue-400 flex items-center justify-center text-3xl shadow">
-                                        📖
+                            {/* Drawn Study Hall Scene Header */}
+                            <div className="bg-slate-950 border-2 border-yellow-500/40 rounded-xl relative overflow-hidden shadow-inner">
+                                <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-yellow-500/30">
+                                    <AcademicHallSceneSVG type="STUDY" schoolName={schoolName} />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/30 pointer-events-none" />
+                                    <div className="absolute bottom-0 left-5 transform scale-[1.15] origin-bottom">
+                                        <BandMemberVisual
+                                            instrument={InstrumentType.TRUMPET}
+                                            showInstrument={false}
+                                            uniform={STUDY_STUDENT_UNIFORM}
+                                            appearance={career.appearance || STUDY_STUDENT_APP}
+                                            scale={1}
+                                        />
                                     </div>
-                                    <div>
-                                        <div className="text-xs uppercase font-bold text-gray-400">Campus Library Hall</div>
-                                        <h3 className="text-xl font-black text-white">Quiet Study Lounge</h3>
-                                        <p className="text-xs text-blue-300 italic mt-0.5">
+                                    <div className="absolute bottom-2 left-28 right-3 bg-black/75 px-3 py-2 rounded-lg border border-blue-500/30">
+                                        <div className="text-[10px] uppercase font-bold text-gray-300">Campus Library Hall</div>
+                                        <h3 className="text-base sm:text-lg font-black text-white leading-tight">Quiet Study Lounge</h3>
+                                        <p className="text-[11px] text-blue-300 italic mt-0.5">
                                             Oak desks, soft warm lamps, and the sound of autumn rain outside.
                                         </p>
                                     </div>
                                 </div>
 
-                                <div className="mt-4 pt-3 border-t border-gray-800 text-xs text-gray-300 leading-relaxed bg-black/40 p-3 rounded-lg">
+                                <div className="p-3.5 text-xs text-gray-300 leading-relaxed bg-black/40">
                                     Balancing intense daily band rehearsals with university academics requires deliberate focus. 
                                     What would you like to dedicate your study hall block toward today?
                                 </div>

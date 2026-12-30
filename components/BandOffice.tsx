@@ -13,7 +13,6 @@ import { RebrandModal, RebrandTab } from './RebrandModal';
 import { DrumTuningLab } from './DrumTuningLab';
 import { DEFAULT_DRUM_TUNING } from '../constants';
 import { soundManager } from '../services/soundManager';
-import { blackExcellenceMuralArt, stadiumClassicArt, brassMajoretteArt } from '../services/artAssets';
 
 interface BandOfficeProps {
     gameState: GameState;
@@ -456,19 +455,37 @@ export const BandOffice: React.FC<BandOfficeProps> = ({ gameState, setPhase, onB
                 </div>
             </div>
 
-            {/* Framed HBCU Black Excellence Artwork on Office Wall */}
-            <div className="hidden md:flex absolute top-32 left-48 gap-3 z-0 pointer-events-none opacity-90">
-                <div className="w-36 h-24 border-4 border-amber-500/80 shadow-xl rounded overflow-hidden bg-black transform -rotate-1">
-                    <img src={blackExcellenceMuralArt} alt="Black Excellence Heritage Mural" className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
+            {/* Framed Hand-Drawn Heritage Artwork on Office Wall */}
+            <div className="hidden md:flex absolute top-32 left-48 gap-3 z-0 pointer-events-none opacity-95">
+                <div className="w-36 h-24 border-4 border-amber-500/80 shadow-xl rounded overflow-hidden bg-slate-950 transform -rotate-1">
+                    <svg viewBox="0 0 144 96" className="w-full h-full" aria-hidden="true">
+                        <rect width="144" height="96" fill="#0f172a" />
+                        <circle cx="72" cy="48" r="34" fill={primary} opacity="0.85" stroke={secondary} strokeWidth="3" />
+                        <polygon points="72,22 78,40 96,40 81,51 87,68 72,58 57,68 63,51 48,40 66,40" fill={secondary} />
+                        <rect x="0" y="76" width="144" height="20" fill="#020617" />
+                        <text x="72" y="89" textAnchor="middle" fill="#fde047" fontSize="8" fontWeight="900">HERITAGE SOUND</text>
+                    </svg>
                 </div>
-                <div className="w-28 h-24 border-4 border-yellow-600/80 shadow-xl rounded overflow-hidden bg-black transform rotate-2">
-                    <img src={brassMajoretteArt} alt="HBCU Brass & Majorettes" className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
+                <div className="w-28 h-24 border-4 border-yellow-600/80 shadow-xl rounded overflow-hidden bg-slate-950 transform rotate-2">
+                    <svg viewBox="0 0 112 96" className="w-full h-full" aria-hidden="true">
+                        <rect width="112" height="96" fill="#1e1b4b" />
+                        <rect x="10" y="54" width="92" height="10" fill={secondary} />
+                        <polygon points="24,52 84,36 84,60 24,58" fill="#facc15" stroke="#0f172a" strokeWidth="2" />
+                        <circle cx="86" cy="48" r="14" fill="#fde047" stroke="#0f172a" strokeWidth="2" />
+                        <text x="56" y="84" textAnchor="middle" fill="#ffffff" fontSize="8" fontWeight="900">BRASS PRIDE</text>
+                    </svg>
                 </div>
             </div>
 
             {isPlaced('item_poster') && (
-                <div className={`absolute ${currentLayout.positions.poster} w-44 h-56 bg-black transform rotate-3 z-0 flex items-center justify-center shadow-xl border-4 border-amber-400/80 transition-all duration-1000 overflow-hidden`}>
-                    <img src={stadiumClassicArt} alt="Stadium Classic Poster" className="absolute inset-0 w-full h-full object-cover opacity-80" style={{ imageRendering: 'pixelated' }} />
+                <div className={`absolute ${currentLayout.positions.poster} w-44 h-56 bg-slate-950 transform rotate-3 z-0 flex items-center justify-center shadow-xl border-4 border-amber-400/80 transition-all duration-1000 overflow-hidden`}>
+                    <svg viewBox="0 0 176 224" className="absolute inset-0 w-full h-full" aria-hidden="true">
+                        <rect width="176" height="224" fill="#090d1f" />
+                        <polygon points="88,18 148,150 28,150" fill={primary} opacity="0.65" />
+                        <rect x="0" y="138" width="176" height="86" fill="#15803d" />
+                        <circle cx="88" cy="78" r="36" fill="none" stroke={secondary} strokeWidth="5" />
+                        <polygon points="88,48 96,68 118,68 100,81 107,102 88,89 69,102 76,81 58,68 80,68" fill={secondary} />
+                    </svg>
                     <div className="relative z-10 bg-black/65 w-full h-full p-2 flex flex-col items-center justify-end text-center">
                         <span className="text-lg font-black uppercase leading-none text-amber-300">GO {identity.mascot}</span>
                         <span className="text-[10px] font-bold uppercase text-white mt-1">{gameState.bandName}</span>

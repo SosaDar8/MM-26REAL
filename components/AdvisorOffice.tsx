@@ -1,8 +1,29 @@
-
 import React, { useState } from 'react';
-import { Advisor, Job, CareerState } from '../types';
-import { ADVISOR_DATA, JOBS } from '../constants';
+import { Advisor, Job, CareerState, Uniform, Appearance, InstrumentType } from '../types';
+import { ADVISOR_DATA, JOBS, DEFAULT_UNIFORMS } from '../constants';
 import { Button } from './Button';
+import { BandMemberVisual } from './BandMemberVisual';
+import { AdvisorOfficeSceneSVG } from './SceneArtwork';
+
+const ADVISOR_UNIFORM: Uniform = {
+    ...DEFAULT_UNIFORMS[0],
+    id: 'advisor_suit',
+    jacketColor: '#7c2d12',
+    pantsColor: '#1e293b',
+    hatStyle: 'none',
+    jacketStyle: 'suit',
+    pantsStyle: 'slacks',
+    accentColor: '#fef08a',
+};
+
+const ADVISOR_APP: Appearance = {
+    skinColor: '#7c4722',
+    hairColor: '#1a110b',
+    hairStyle: 5,
+    bodyType: 'average',
+    accessoryId: 1,
+    height: 0.98,
+};
 
 interface AdvisorOfficeProps {
     careerState: CareerState;
@@ -24,25 +45,40 @@ export const AdvisorOffice: React.FC<AdvisorOfficeProps> = ({ careerState, onTak
     };
 
     return (
-        <div className="w-full h-full bg-[#fdf6e3] flex items-center justify-center p-8 font-mono text-black relative">
-            <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/notebook.png')] opacity-50"></div>
+        <div className="w-full h-full bg-[#2c1a0e] flex items-center justify-center p-8 font-mono text-black relative overflow-hidden">
+            <div className="absolute inset-0 opacity-35">
+                <AdvisorOfficeSceneSVG />
+            </div>
             
-            <div className="z-10 w-full max-w-4xl bg-white border-4 border-[#8b4513] shadow-[10px_10px_0_rgba(0,0,0,0.2)] p-8 flex flex-col h-full max-h-[640px]">
+            <div className="z-10 w-full max-w-4xl bg-white/95 border-4 border-[#8b4513] shadow-[10px_10px_0_rgba(0,0,0,0.3)] p-8 flex flex-col h-full max-h-[640px]">
                 
                 {/* Header */}
                 <div className="flex justify-between items-center border-b-4 border-[#8b4513] pb-4 mb-4">
                     <div>
                         <h2 className="text-3xl font-bold uppercase">Academic Advising</h2>
-                        <p className="text-gray-500">Dr. Roberts</p>
+                        <p className="text-gray-600 font-bold">Dr. Roberts • Student Success Center</p>
                     </div>
                     <Button onClick={onLeave} variant="secondary">LEAVE OFFICE</Button>
                 </div>
 
                 <div className="flex-grow flex gap-8">
-                    {/* Advisor Visual */}
-                    <div className="w-1/3 flex flex-col items-center justify-end bg-gray-200 border-2 border-gray-400 relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/20"></div>
-                        <div className="text-9xl mb-10">👩‍🏫</div>
+                    {/* Advisor Drawn Portrait Stage */}
+                    <div className="w-1/3 flex flex-col items-center justify-end bg-[#f5e6d3] border-4 border-[#8b4513] relative overflow-hidden shadow-inner">
+                        <div className="absolute inset-0">
+                            <AdvisorOfficeSceneSVG />
+                        </div>
+                        <div className="relative z-10 transform scale-[1.85] origin-bottom mb-2">
+                            <BandMemberVisual
+                                instrument={InstrumentType.MACE}
+                                showInstrument={false}
+                                uniform={ADVISOR_UNIFORM}
+                                appearance={ADVISOR_APP}
+                                scale={1}
+                            />
+                        </div>
+                        <div className="relative z-20 w-full bg-[#8b4513] text-amber-200 text-center py-1 text-xs font-black tracking-widest uppercase">
+                            DR. ROBERTS · ADVISOR
+                        </div>
                     </div>
 
                     {/* Interaction Area */}

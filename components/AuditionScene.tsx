@@ -4,6 +4,7 @@ import { BandMember } from '../types';
 import { BandMemberVisual } from './BandMemberVisual';
 import { DEFAULT_UNIFORMS } from '../constants';
 import { Button } from './Button';
+import { AuditionStageSceneSVG } from './SceneArtwork';
 
 interface AuditionSceneProps {
     candidate: BandMember;
@@ -15,8 +16,11 @@ export const AuditionScene: React.FC<AuditionSceneProps> = ({ candidate, onDecis
 
     return (
         <div className="h-full bg-slate-900 flex items-center justify-center p-8 relative overflow-hidden">
-            {/* Stage Light */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-full bg-white/10 blur-[100px] pointer-events-none"></div>
+            {/* Drawn Audition Stage */}
+            <div className="absolute inset-0">
+                <AuditionStageSceneSVG />
+                <div className="absolute inset-0 bg-black/35 pointer-events-none" />
+            </div>
 
             <div className="z-10 w-full max-w-4xl bg-black border-4 border-yellow-600 p-8 flex gap-8 shadow-2xl">
                 <div className="w-1/3 flex flex-col items-center justify-center border-r-2 border-gray-700 pr-8">

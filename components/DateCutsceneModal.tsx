@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { DateScenario, DateDialogueChoice } from '../services/campusMapData';
-import { CareerState } from '../types';
-import { Button } from './Button';
+import { CareerState, InstrumentType } from '../types';
+import { DEFAULT_UNIFORMS } from '../constants';
+import { BandMemberVisual } from './BandMemberVisual';
+import { DateLocationSceneSVG } from './SceneArtwork';
 import { soundManager } from '../services/soundManager';
 
 interface DateCutsceneModalProps {
@@ -107,26 +109,49 @@ export const DateCutsceneModal: React.FC<DateCutsceneModalProps> = ({ scenario, 
 
                 {!isFinished ? (
                     <div className="flex-1 flex flex-col justify-between p-6 relative overflow-hidden">
-                        {/* Background visual accents */}
-                        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fbbf24_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none"></div>
+                        <div className="absolute inset-0 pointer-events-none">
+                            <DateLocationSceneSVG locationId={scenario.locationId} locationName={scenario.locationName} />
+                            <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/75" />
+                        </div>
 
-                        {/* Top Stage Scene / Character Visual */}
                         <div className="flex items-center justify-center my-auto z-10">
                             <div className="relative flex flex-col items-center">
-                                {/* Character Avatar Circle */}
-                                <div 
-                                    className="w-32 h-32 rounded-full border-4 border-yellow-400 shadow-[0_0_30px_rgba(234,179,8,0.5)] flex items-center justify-center text-6xl transition-transform duration-300 hover:scale-105"
-                                    style={{ backgroundColor: scenario.characterAvatarColor }}
-                                >
-                                    {scenario.characterName.includes('Sam') ? '🎷' : scenario.characterName.includes('Mike') ? '🥁' : scenario.characterName.includes('Jay') ? '🍕' : scenario.characterName.includes('Tina') ? '🧋' : '🎺'}
+                                <div className="transform scale-[1.55] origin-bottom drop-shadow-[0_10px_20px_rgba(0,0,0,0.85)]">
+                                    <BandMemberVisual
+                                        instrument={
+                                            scenario.characterName.includes('Mike')
+                                                ? InstrumentType.SNARE
+                                                : scenario.characterName.includes('Sam')
+                                                    ? InstrumentType.SAX
+                                                    : InstrumentType.TRUMPET
+                                        }
+                                        showInstrument={false}
+                                        uniform={{
+                                            ...DEFAULT_UNIFORMS[0],
+                                            id: 'date_char',
+                                            jacketColor: scenario.characterAvatarColor || '#7c3aed',
+                                            pantsColor: '#0f172a',
+                                            hatStyle: 'none',
+                                            jacketStyle: 'hoodie',
+                                            accentColor: '#facc15',
+                                        }}
+                                        appearance={{
+                                            skinColor: scenario.characterName.includes('Tina') ? '#a66a38' : scenario.characterName.includes('Sam') ? '#c68642' : '#7a4b2b',
+                                            hairColor: '#1a110b',
+                                            hairStyle: scenario.characterName.includes('Tina') ? 3 : 1,
+                                            bodyType: 'average',
+                                            accessoryId: 0,
+                                            height: 1.0,
+                                        }}
+                                        scale={1.0}
+                                    />
                                 </div>
 
-                                {/* Floating Emotion Bubble */}
-                                <div className="absolute -top-2 -right-2 bg-yellow-400 text-black text-2xl p-2 rounded-full border-2 border-black shadow-lg">
+                                <div className="absolute -top-6 -right-8 bg-yellow-400 text-black text-2xl p-2 rounded-full border-2 border-black shadow-lg">
                                     {renderEmotionBadge()}
                                 </div>
 
-                                <div className="mt-2 bg-black/80 px-4 py-1 rounded-full border border-yellow-500/60 text-xs font-bold text-yellow-300">
+                                <div className="mt-2 bg-black/85 px-4 py-1 rounded-full border border-yellow-500/60 text-xs font-bold text-yellow-300 shadow">
                                     {scenario.characterName} &bull; <span className="text-gray-300">{currentEmotion}</span>
                                 </div>
                             </div>
