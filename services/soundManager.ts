@@ -1,5 +1,12 @@
 
 import { SequencerTrack, DrumTuningSettings } from '../types';
+import {
+    MassBandSectionId,
+    MassBandSectionMix,
+    getEnsembleSectionGain,
+    getMassBandSectionGain,
+    mapTrackInstrumentToMassBandSection
+} from './massBandTypes';
 import { 
     generateNeckSequence, 
     generateJig2Sequence, 
@@ -99,12 +106,70 @@ class SoundManager {
         this.sectionCounts = counts;
     }
 
+    // Mass Band Multiplayer Live Section Mix (Gated Stems + Glitch/Dropout)
+    private massBandActive = false;
+    private massBandMix: Partial<Record<MassBandSectionId, MassBandSectionMix>> = {};
+
+    public enableMassBandMix(mix: Partial<Record<MassBandSectionId, MassBandSectionMix>>) {
+        this.massBandActive = true;
+        this.massBandMix = { ...mix };
+    }
+
+    public disableMassBandMix() {
+        this.massBandActive = false;
+        this.massBandMix = {};
+    }
+
+    public isMassBandMixActive(): boolean {
+        return this.massBandActive;
+    }
+
+    public getInstGate(instName: string): { allowed: boolean; count: number; gainMult: number; isGlitching: boolean } {
+        if (this.massBandActive) {
+            const sec = mapTrackInstrumentToMassBandSection(instName);
+            if (!sec) {
+                return { allowed: false, count: 0, gainMult: 0, isGlitching: false };
+            }
+            const entry = this.massBandMix[sec];
+            if (!entry || entry.totalCount <= 0 || entry.activeCount <= 0) {
+                return { allowed: false, count: 0, gainMult: 0, isGlitching: false };
+            }
+            const isGlitching = entry.glitchCount > 0 && entry.glitchCount >= entry.activeCount;
+            return {
+                allowed: true,
+                count: entry.activeCount,
+                gainMult: getMassBandSectionGain(entry.activeCount, entry.glitchCount),
+                isGlitching
+            };
+        }
+
+        const count = this.getSectionMemberCount(instName);
+        if (this.hasRosterSet && this.applyRosterFilter) {
+            if (count <= 0) {
+                return { allowed: false, count: 0, gainMult: 0, isGlitching: false };
+            }
+            return {
+                allowed: true,
+                count,
+                gainMult: getEnsembleSectionGain(count),
+                isGlitching: false
+            };
+        }
+
+        return {
+            allowed: true,
+            count,
+            gainMult: count > 1 ? Math.min(1.38, 1.0 + Math.log10(count) * 0.2) : 1.0,
+            isGlitching: false
+        };
+    }
+
     public getSectionMemberCount(instName: string): number {
         const i = (instName || '').toLowerCase().trim();
 
         if (!this.hasRosterSet || !this.applyRosterFilter) {
+            if (i.includes('kick') || i.includes('bass drum') || i.includes('concert bass') || i.includes('drop bass') || i.includes('tonal bass') || i.includes('tonbass') || i.includes('marching bass')) return 4;
             if (i === 'bass' || i.includes('tuba') || i.includes('sousa') || i.includes('bass line')) return 3;
-            if (i.includes('kick') || i.includes('bass drum') || i.includes('concert bass') || i.includes('drop bass') || i.includes('tonal bass')) return 4;
             if (i.includes('snare')) return 4;
             if (i.includes('tenor') || i.includes('quad') || i.includes('quint') || i.includes('spock')) return 3;
             if (i.includes('cymbal') || i.includes('hat') || i.includes('crash')) return 2;
@@ -115,10 +180,14 @@ class SoundManager {
             return 3; // Full ensemble preview count for BGM, opponent bands, and previews
         }
 
-        if (i === 'melody' || i.includes('trumpet')) return this.sectionCounts.trumpet || 0;
-        if (i.includes('mello') || i.includes('horn')) return this.sectionCounts.mellophone || 0;
+        // Strict roster filtering: check drum bass before low brass 'bass'
+        if (i.includes('kick') || i.includes('bass drum') || i.includes('concert bass') || i.includes('drop bass') || i.includes('tonal bass') || i.includes('tonbass') || i.includes('marching bass')) {
+            return this.sectionCounts.bass || 0;
+        }
+        if (i === 'melody' || i.includes('trumpet') || i.includes('cornet')) return this.sectionCounts.trumpet || 0;
         if (i.includes('trombone') || i.includes('bone')) return this.sectionCounts.trombone || 0;
         if (i.includes('baritone') || i.includes('euph')) return this.sectionCounts.baritone || 0;
+        if (i.includes('mello') || i.includes('horn')) return this.sectionCounts.mellophone || 0;
         if (i === 'bass' || i.includes('tuba') || i.includes('sousa') || i.includes('bass line')) return this.sectionCounts.tuba || 0;
         if (i.includes('piccolo')) return this.sectionCounts.piccolo || 0;
         if (i.includes('flute')) return this.sectionCounts.flute || 0;
@@ -126,11 +195,20 @@ class SoundManager {
         if (i.includes('sax')) return this.sectionCounts.sax || 0;
         if (i.includes('snare')) return this.sectionCounts.snare || 0;
         if (i.includes('tenor') || i.includes('quad') || i.includes('quint') || i.includes('spock')) return this.sectionCounts.tenor || 0;
-        if (i.includes('kick') || i.includes('bass drum') || i.includes('concert bass') || i.includes('drop bass') || i.includes('tonal bass')) return this.sectionCounts.bass || 0;
         if (i.includes('cymbal') || i.includes('hat') || i.includes('crash')) return this.sectionCounts.cymbals || 0;
-        if (i.includes('whistle') || i.includes('mace')) return (this.sectionCounts.mace || 0) > 0 ? (this.sectionCounts.mace || 0) : 1;
+        if (i.includes('whistle') || i.includes('mace')) return this.sectionCounts.mace || 0;
+        if (i.includes('brass')) {
+            return (this.sectionCounts.trumpet || 0) + (this.sectionCounts.mellophone || 0) + (this.sectionCounts.trombone || 0) + (this.sectionCounts.baritone || 0);
+        }
+        if (i.includes('woodwind')) {
+            return (this.sectionCounts.piccolo || 0) + (this.sectionCounts.flute || 0) + (this.sectionCounts.clarinet || 0) + (this.sectionCounts.sax || 0);
+        }
+        if (i.includes('drum') || i.includes('perc') || i.includes('battery')) {
+            return (this.sectionCounts.snare || 0) + (this.sectionCounts.tenor || 0) + (this.sectionCounts.bass || 0) + (this.sectionCounts.cymbals || 0);
+        }
 
-        return 1;
+        // Strict zero fallback so unrecognized empty ghost tracks never bleed through
+        return 0;
     }
     
     // Ambient Nodes & Shared Noise Buffers (cached per AudioContext to prevent GC pauses)
@@ -470,6 +548,7 @@ class SoundManager {
     public startOpponentBand(intensity: 'low' | 'loud', quality: 'good' | 'bad', type: 'cadence' | 'song' | 'chant', customAudioUrl?: string, customSequence?: SequencerTrack[], bpm?: number) {
         this.init();
         this.stopOpponentBand();
+        this.disableMassBandMix();
         this.applyRosterFilter = false;
         this.isOpponentPlaying = true;
         this.opponentIntensity = intensity;
@@ -586,17 +665,16 @@ class SoundManager {
     private playKick(time: number, customVol?: number) {
         if (!this.ctx) return;
 
-        const count = this.getSectionMemberCount('bass drum');
-        if (this.hasRosterSet && this.applyRosterFilter && count === 0) return;
+        const gate = this.getInstGate('bass drum');
+        if (!gate.allowed) return;
 
         let vol = customVol !== undefined ? customVol : this.musicVolume;
-        if (count > 1) {
-            vol *= Math.min(1.32, 1.0 + Math.log10(count) * 0.18);
-        }
-        vol = Math.min(vol, 1.25);
+        vol *= gate.gainMult;
+        vol = Math.min(vol, 1.45);
         if (!Number.isFinite(vol) || vol <= 0.0005) return;
 
-        const actualTime = Math.max(this.ctx.currentTime, this.isMessedUp ? time + (Math.random() * 0.08 - 0.04) : time);
+        const glitchTimeOffset = gate.isGlitching ? (Math.random() * 0.11 - 0.055) : this.isMessedUp ? (Math.random() * 0.08 - 0.04) : 0;
+        const actualTime = Math.max(this.ctx.currentTime, time + glitchTimeOffset);
         const pitchFactor = Math.pow(2, (this.drumTuning.bassPitchOffset || 0) / 12);
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
@@ -656,17 +734,16 @@ class SoundManager {
     private playSnare(time: number, customVol?: number, pitch: number = 1) {
         if (!this.ctx) return;
 
-        const count = this.getSectionMemberCount('snare');
-        if (this.hasRosterSet && this.applyRosterFilter && count === 0) return;
+        const gate = this.getInstGate('snare');
+        if (!gate.allowed) return;
 
         let vol = customVol !== undefined ? customVol : this.musicVolume;
-        if (count > 1) {
-            vol *= Math.min(1.32, 1.0 + Math.log10(count) * 0.18);
-        }
-        vol = Math.min(vol, 1.25);
+        vol *= gate.gainMult;
+        vol = Math.min(vol, 1.45);
         if (!Number.isFinite(vol) || vol <= 0.0005) return;
 
-        const actualTime = Math.max(this.ctx.currentTime, this.isMessedUp ? time + (Math.random() * 0.08 - 0.04) : time);
+        const glitchTimeOffset = gate.isGlitching ? (Math.random() * 0.11 - 0.055) : this.isMessedUp ? (Math.random() * 0.08 - 0.04) : 0;
+        const actualTime = Math.max(this.ctx.currentTime, time + glitchTimeOffset);
         const snareType = this.drumTuning.snare || 'HBCU_TRADITIONAL';
         const pitchFactor = Math.pow(2, (this.drumTuning.snarePitchOffset || 0) / 12);
         const muffle = Math.max(0, Math.min(100, this.drumTuning.muffleAmount ?? 25)) / 100;
@@ -965,17 +1042,17 @@ class SoundManager {
 
     private playCymbals(time: number, customVol?: number, pitch: number = 1) {
         if (!this.ctx) return;
-        const count = this.getSectionMemberCount('cymbals');
-        if (this.hasRosterSet && this.applyRosterFilter && count === 0) return;
+        const gate = this.getInstGate('cymbals');
+        if (!gate.allowed) return;
+        const count = gate.count;
 
         let vol = customVol !== undefined ? customVol : this.musicVolume;
-        if (count > 1) {
-            vol *= Math.min(1.28, 1.0 + Math.log10(count) * 0.16);
-        }
-        vol = Math.min(vol, 1.15);
+        vol *= gate.gainMult;
+        vol = Math.min(vol, 1.38);
         if (!Number.isFinite(vol) || vol <= 0.0005) return;
 
-        const actualTime = Math.max(this.ctx.currentTime, this.isMessedUp ? time + (Math.random() * 0.08 - 0.04) : time);
+        const glitchTimeOffset = gate.isGlitching ? (Math.random() * 0.11 - 0.055) : this.isMessedUp ? (Math.random() * 0.08 - 0.04) : 0;
+        const actualTime = Math.max(this.ctx.currentTime, time + glitchTimeOffset);
         
         // 1 = crash, 2 = choke, 3 = ride/ping, 4 = hihat
         let decay = 1.5;
@@ -1067,22 +1144,26 @@ class SoundManager {
     public playTubaNote(note: number, time: number, customVol?: number, duration: number = 0.35, detune: number = 0) {
         if (!this.ctx || note <= 0) return;
 
-        const count = this.getSectionMemberCount('tuba');
-        if (this.hasRosterSet && this.applyRosterFilter && count === 0) {
-            return; // 0 Tubas in band = silent!
+        const gate = this.getInstGate('tuba');
+        if (!gate.allowed) {
+            return; // 0 Tubas or dropped out -> silent!
         }
+        const count = gate.count;
 
         let vol = customVol !== undefined ? customVol : this.musicVolume;
-        vol *= 1.15;
-        if (count > 1) {
-            vol *= Math.min(1.32, 1.0 + Math.log10(count) * 0.18);
-        }
-        vol = Math.min(vol, 1.25);
+        vol *= 1.15 * gate.gainMult;
+        vol = Math.min(vol, 1.45);
         if (!Number.isFinite(vol) || vol <= 0.0005) return;
 
-        const actualTime = Math.max(this.ctx.currentTime, this.isMessedUp ? time + (Math.random() * 0.08 - 0.04) : time);
-        const actualDetune = this.isMessedUp ? detune + (Math.random() * 400 - 200) : detune;
-        const dur = Math.max(0.06, Number.isFinite(duration) ? duration : 0.35);
+        const glitchTimeOffset = gate.isGlitching ? (Math.random() * 0.11 - 0.055) : this.isMessedUp ? (Math.random() * 0.08 - 0.04) : 0;
+        const actualTime = Math.max(this.ctx.currentTime, time + glitchTimeOffset);
+        const actualDetune = gate.isGlitching
+            ? detune + (Math.random() * 190 - 95)
+            : this.isMessedUp
+                ? detune + (Math.random() * 400 - 200)
+                : detune;
+        const rawDur = gate.isGlitching ? duration * 0.45 : duration;
+        const dur = Math.max(0.05, Number.isFinite(rawDur) ? rawDur : 0.35);
 
         const freq = 440 * Math.pow(2, (note - 69) / 12);
         if (!Number.isFinite(freq) || freq <= 0) return;
@@ -1205,21 +1286,26 @@ class SoundManager {
             return;
         }
 
-        const count = this.getSectionMemberCount(instName);
-        if (this.hasRosterSet && this.applyRosterFilter && count === 0) {
-            return; // Section has 0 members -> silent!
+        const gate = this.getInstGate(instName);
+        if (!gate.allowed) {
+            return; // Section has 0 members or dropped out -> silent!
         }
+        const count = gate.count;
 
         let vol = customVol !== undefined ? customVol : this.musicVolume;
-        if (count > 1) {
-            vol *= Math.min(1.32, 1.0 + Math.log10(count) * 0.18);
-        }
-        vol = Math.min(vol, 1.2);
+        vol *= gate.gainMult;
+        vol = Math.min(vol, 1.45);
         if (!Number.isFinite(vol) || vol <= 0.0005) return;
 
-        const dur = Math.max(0.05, Number.isFinite(duration) ? duration : 0.3);
-        const actualTime = Math.max(this.ctx.currentTime, this.isMessedUp ? time + (Math.random() * 0.08 - 0.04) : time);
-        const actualDetune = this.isMessedUp ? detune + (Math.random() * 400 - 200) : detune;
+        const rawDur = gate.isGlitching ? duration * 0.45 : duration;
+        const dur = Math.max(0.045, Number.isFinite(rawDur) ? rawDur : 0.3);
+        const glitchTimeOffset = gate.isGlitching ? (Math.random() * 0.11 - 0.055) : this.isMessedUp ? (Math.random() * 0.08 - 0.04) : 0;
+        const actualTime = Math.max(this.ctx.currentTime, time + glitchTimeOffset);
+        const actualDetune = gate.isGlitching
+            ? detune + (Math.random() * 190 - 95)
+            : this.isMessedUp
+                ? detune + (Math.random() * 400 - 200)
+                : detune;
 
         // Multi-member ensemble chorus layers on sparse passages (skipped when tutti polyphony >= 6 to prevent audio node dropouts)
         const numSubVoices = (count > 1 && !isWhistle && this.currentStepPolyphony < 6) ? Math.min(count - 1, 2) : 0;
@@ -1658,7 +1744,7 @@ class SoundManager {
             const tr = this.currentSequence[tIdx];
             if (!tr || !Array.isArray(tr.notes) || tr.notes.length === 0) continue;
             const instName = (tr.instrument || '').toLowerCase();
-            if (this.hasRosterSet && this.applyRosterFilter && this.getSectionMemberCount(instName) === 0) continue;
+            if (!this.getInstGate(instName).allowed) continue;
             const n = tr.notes[stepNumber % tr.notes.length];
             if (!n) continue;
             if (typeof n === 'object' && Array.isArray(n.subEvents) && n.subEvents.length > 0) {
@@ -1683,10 +1769,7 @@ class SoundManager {
             this.currentSequence.forEach(track => {
                 if (!track || !Array.isArray(track.notes) || track.notes.length === 0) return;
                 const inst = (track.instrument || '').toLowerCase();
-                const sectionCount = this.getSectionMemberCount(inst);
-
-                // Respect explicit roster filtering ONLY when enabled (e.g. Music Library 'MY_ROSTER' preview)
-                if (this.hasRosterSet && this.applyRosterFilter && sectionCount === 0) {
+                if (!this.getInstGate(inst).allowed) {
                     return;
                 }
 
@@ -1787,17 +1870,16 @@ class SoundManager {
 
     private playTonalDrum(drumIndex: number, time: number, type: 'quints' | 'tonbass', customVol?: number) {
         if (!this.ctx) return;
-        const count = this.getSectionMemberCount(type === 'quints' ? 'tenor' : 'tonal bass');
-        if (this.hasRosterSet && this.applyRosterFilter && count === 0) return;
+        const gate = this.getInstGate(type === 'quints' ? 'tenor' : 'tonal bass');
+        if (!gate.allowed) return;
 
         let vol = customVol !== undefined ? customVol : this.musicVolume;
-        if (count > 1) {
-            vol *= Math.min(1.32, 1.0 + Math.log10(count) * 0.18);
-        }
-        vol = Math.min(vol, 1.2);
+        vol *= gate.gainMult;
+        vol = Math.min(vol, 1.45);
         if (!Number.isFinite(vol) || vol <= 0.0005) return;
 
-        const actualTime = Math.max(this.ctx.currentTime, this.isMessedUp ? time + (Math.random() * 0.08 - 0.04) : time);
+        const glitchTimeOffset = gate.isGlitching ? (Math.random() * 0.11 - 0.055) : this.isMessedUp ? (Math.random() * 0.08 - 0.04) : 0;
+        const actualTime = Math.max(this.ctx.currentTime, time + glitchTimeOffset);
         
         if (type === 'quints') {
             const tenorType = this.drumTuning.tenor || 'MODERN_QUINTS';
@@ -2216,10 +2298,11 @@ class SoundManager {
         }
     }
 
-    public playEventTrack(sequenceData: SequencerTrack[], bpm: number) {
-        // Stops background music temporarily for full-band live event performance (never silences missing roster parts)
+    public playEventTrack(sequenceData: SequencerTrack[], bpm: number, respectRoster: boolean = true) {
+        // Stops background music temporarily for live event performance; honors active band roster unless disabled (e.g. opponent playback)
+        this.disableMassBandMix();
         this.stopMusicCycle(false);
-        this.startSequence(sequenceData, bpm, true, undefined, false);
+        this.startSequence(sequenceData, bpm, true, undefined, respectRoster);
     }
 
     // --- BACKGROUND MUSIC & BAND RADIO SYSTEM ---
@@ -2396,6 +2479,7 @@ class SoundManager {
 
     public playRadioTrack(sequenceData?: SequencerTrack[], bpm: number = 120, audioUrl?: string, onEnded?: () => void, lyrics?: string, isCampusWave: boolean = false) {
         this.init();
+        this.disableMassBandMix();
         const myRadioToken = ++this.radioPlaybackToken;
         this.isMessedUp = false;
         this.radioModeActive = true;
@@ -2472,12 +2556,14 @@ class SoundManager {
 
     public playBGM(theme?: string) {
         this.isMessedUp = false;
+        this.disableMassBandMix();
         if (this.isBgmPausedForAudio || this.radioModeActive) return;
         this.startMusicCycle();
     }
 
     public startMusicCycle() {
         if (this.isMusicPlaying || this.isBgmPausedForAudio || this.radioModeActive) return;
+        this.disableMassBandMix();
         this.isMusicPlaying = true;
         this.playNextTrack();
     }

@@ -405,8 +405,12 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({ onBack, onComplete, 
             : getCustomTrackSequence(track?.category || (isCadence ? 'CADENCE' : 'HYPE'), bpm, track?.id);
 
         soundManager.pauseBGMForPlayback();
+        soundManager.disableMassBandMix();
+        if (gameState.members && gameState.members.length > 0) {
+            soundManager.setRosterMembers(gameState.members);
+        }
         soundManager.setFocusedSection(isCadence ? 'DRUMLINE' : null);
-        soundManager.startSequence(seq, bpm);
+        soundManager.startSequence(seq, bpm, true, undefined, true);
 
         notesRef.current = [];
         setNotes([]);

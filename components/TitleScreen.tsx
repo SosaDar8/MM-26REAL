@@ -26,7 +26,7 @@ import {
 const CREATOR_EMAIL = 'andrewdann79@gmail.com';
 
 interface TitleScreenProps {
-    onStart: (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => void;
+    onStart: (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'MASS_BAND' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => void;
     onLoad: (state: GameState) => void;
     hasSave: boolean;
     currentSettings: Settings;
@@ -569,6 +569,25 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                             >
                                 <span>Community Hub</span>
                                 <span className="text-green-400 text-base">🌍</span>
+                            </button>
+                        </div>
+
+                        <div className="group relative">
+                            <div className="absolute -inset-1 bg-gradient-to-r from-amber-500 via-rose-500 to-cyan-500 rounded blur opacity-35 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 pointer-events-none"></div>
+                            <button 
+                                onClick={() => onStart('MASS_BAND')} 
+                                className="relative w-full bg-slate-900 border-2 border-amber-500/70 hover:border-amber-300 hover:bg-slate-800 text-white font-bold py-4 px-6 uppercase tracking-widest text-sm transition-all transform hover:scale-[1.02] active:scale-95 flex justify-between items-center cursor-pointer z-30"
+                            >
+                                <span className="flex flex-col items-start text-left">
+                                    <span className="flex items-center gap-2">
+                                        <span>Mass Band</span>
+                                        <span className="text-[10px] bg-amber-400 text-black font-black px-1.5 py-0.5 rounded">CO-OP</span>
+                                    </span>
+                                    <span className="text-[10px] text-gray-300 font-mono font-normal normal-case tracking-normal">
+                                        Live Multiplayer Section Jam
+                                    </span>
+                                </span>
+                                <span className="text-amber-300 text-lg">🏟️</span>
                             </button>
                         </div>
                     </div>

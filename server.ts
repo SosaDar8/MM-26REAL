@@ -1,7 +1,9 @@
 import express from "express";
+import http from "http";
 import path from "path";
 import admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
+import { setupMassBandServer } from "./server/massBandServer";
 
 // Initialize Firebase Admin
 let isFirebaseInitialized = false;
@@ -165,6 +167,9 @@ app.post("/api/gemini/band-name", async (req, res) => {
   );
 });
 
+const httpServer = http.createServer(app);
+setupMassBandServer(httpServer, app);
+
 // Vite middleware
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
@@ -197,7 +202,7 @@ async function startServer() {
     });
   }
 
-  app.listen(3000, "0.0.0.0", () => {
+  httpServer.listen(3000, "0.0.0.0", () => {
     console.log("Server running on http://localhost:3000");
   });
 }

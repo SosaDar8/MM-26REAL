@@ -89,6 +89,7 @@ const SeasonEndMeeting = lazyNamed(() => import('./components/SeasonEndMeeting')
 const DirectorWalkIn = lazyNamed(() => import('./components/DirectorWalkIn'), 'DirectorWalkIn');
 const BusRide = lazyNamed(() => import('./components/BusRide'), 'BusRide');
 const CommunityHub = lazyNamed(() => import('./components/CommunityHub'), 'CommunityHub');
+const MassBandMode = lazyNamed(() => import('./components/MassBandMode'), 'MassBandMode');
 const CreatorMenu = lazyNamed(() => import('./components/CreatorMenu'), 'CreatorMenu');
 const ThemeStudioModal = lazyNamed(() => import('./components/ThemeStudioModal'), 'ThemeStudioModal');
 const BandRadioModal = lazyNamed(() => import('./components/BandRadioModal'), 'BandRadioModal');
@@ -1290,7 +1291,7 @@ const App: React.FC = () => {
       }
   };
 
-  const handleStartGame = (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => {
+  const handleStartGame = (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'MASS_BAND' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => {
       if (mode === 'QUICK_PLAY') {
           const rivals = [
               'Bayou Crest Brass Hurricane',
@@ -1314,6 +1315,10 @@ const App: React.FC = () => {
           setCurrentPhase(GamePhase.CAREER_SETUP);
       } else if (mode === 'COMMUNITY_HUB') {
           setCurrentPhase(GamePhase.COMMUNITY_HUB);
+      } else if (mode === 'MASS_BAND') {
+          soundManager.stopRadio(false);
+          setRadioPlaying(false);
+          setCurrentPhase(GamePhase.MASS_BAND);
       } else {
           setGameState(prev => ({ ...prev, mode: 'DIRECTOR', career: undefined }));
           setCurrentPhase(GamePhase.BOARD_MEETING); 
@@ -2276,6 +2281,9 @@ const App: React.FC = () => {
       
       case GamePhase.COMMUNITY_HUB:
           return <CommunityHub gameState={gameState} setGameState={setGameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} />;
+
+      case GamePhase.MASS_BAND:
+          return <MassBandMode gameState={gameState} onBack={() => setCurrentPhase(GamePhase.TITLE)} />;
       
       case GamePhase.BOARD_MEETING:
           if (isCareerMode) return <CareerHub gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onStartEvent={handleEventStart} updateCareerState={(u)=>setGameState(p=>({...p, career: {...p.career!, ...u}}))} setGameState={setGameState} />;
@@ -2560,7 +2568,8 @@ const App: React.FC = () => {
           GamePhase.CREDITS,
           GamePhase.TUTORIAL,
           GamePhase.BAND_OFFICE,
-          GamePhase.STAND_BATTLE
+          GamePhase.STAND_BATTLE,
+          GamePhase.MASS_BAND
       ];
       return hiddenPhases.includes(currentPhase);
   };
@@ -2772,7 +2781,8 @@ const App: React.FC = () => {
                    currentPhase !== GamePhase.GAME_DAY &&
                    currentPhase !== GamePhase.STAND_BATTLE &&
                    currentPhase !== GamePhase.PRACTICE &&
-                   currentPhase !== GamePhase.VIDEO_APP
+                   currentPhase !== GamePhase.VIDEO_APP &&
+                   currentPhase !== GamePhase.MASS_BAND
                }
                isPlaying={radioPlaying}
                stationId={activeStationId}

@@ -38,7 +38,8 @@ export enum GamePhase {
   MOMENTS = 'MOMENTS',
   CREDITS = 'CREDITS',
   BUS_RIDE = 'BUS_RIDE',
-  COMMUNITY_HUB = 'COMMUNITY_HUB'
+  COMMUNITY_HUB = 'COMMUNITY_HUB',
+  MASS_BAND = 'MASS_BAND'
 }
 
 export type GameMode = 'DIRECTOR' | 'CAREER';

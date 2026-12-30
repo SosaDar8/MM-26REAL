@@ -808,6 +808,13 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         notesRef.current = [];
         startTimeRef.current = Date.now();
         
+        if (!autoPlay) {
+            const rosterForAudio = (members && members.length > 0)
+                ? members
+                : (gameState?.members && gameState.members.length > 0 ? gameState.members : visibleMembers);
+            soundManager.setRosterMembers(rosterForAudio);
+        }
+
         if (track) {
             if (track.duration) {
                 const [mins, secs] = track.duration.split(':').map(Number);
@@ -838,7 +845,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                         ? track.sequence
                         : getCustomTrackSequence(track.category, track.bpm, track.id);
                     if (fallbackSeq && fallbackSeq.length > 0) {
-                        soundManager.playEventTrack(fallbackSeq, track.bpm);
+                        soundManager.playEventTrack(fallbackSeq, track.bpm, !autoPlay);
                     } else {
                         setAudioError(track.id);
                         setPlayState('SELECT');
@@ -851,18 +858,18 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                         ? track.sequence
                         : getCustomTrackSequence(track.category, track.bpm, track.id);
                     if (fallbackSeq && fallbackSeq.length > 0) {
-                        soundManager.playEventTrack(fallbackSeq, track.bpm);
+                        soundManager.playEventTrack(fallbackSeq, track.bpm, !autoPlay);
                     } else {
                         soundManager.startMusicCycle();
                     }
                 });
             } else if (track.sequence && track.sequence.length > 0) {
                 // Play procedural sequence
-                soundManager.playEventTrack(track.sequence, track.bpm);
+                soundManager.playEventTrack(track.sequence, track.bpm, !autoPlay);
             } else {
                 // Fallback to dedicated procedural sequence
                 const seq = getCustomTrackSequence(track.category, track.bpm, track.id);
-                soundManager.playEventTrack(seq, track.bpm);
+                soundManager.playEventTrack(seq, track.bpm, !autoPlay);
             }
         } else {
             // Freestyle / Default fallback
