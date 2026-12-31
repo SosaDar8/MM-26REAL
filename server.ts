@@ -1,29 +1,8 @@
 import express from "express";
 import http from "http";
 import path from "path";
-import admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 import { setupMassBandServer } from "./server/massBandServer";
-
-// Initialize Firebase Admin
-let isFirebaseInitialized = false;
-try {
-  const serviceAccountStr = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (serviceAccountStr) {
-    const serviceAccount = JSON.parse(serviceAccountStr);
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-    });
-    isFirebaseInitialized = true;
-    console.log("Firebase Admin initialized successfully.");
-  } else {
-    console.warn("FIREBASE_SERVICE_ACCOUNT environment variable is not set. Firebase Admin is not initialized.");
-  }
-} catch (error) {
-  console.error("Error parsing FIREBASE_SERVICE_ACCOUNT. It looks like you might have entered your email or an invalid string instead of the actual JSON service account key.");
-  console.error("Please ensure FIREBASE_SERVICE_ACCOUNT contains the full JSON string from your Firebase service account key file.");
-  console.error("Firebase Admin will not be initialized.");
-}
 
 // Server-side Gemini client (shared across requests)
 let geminiClient: GoogleGenAI | null = null;

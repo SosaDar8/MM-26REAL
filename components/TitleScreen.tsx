@@ -5,7 +5,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { Settings, GameState } from '../types';
 import { soundManager } from '../services/soundManager';
 import { GAME_NAME, COLORS, GAME_VERSION, SPLASH_TEXTS } from '../constants';
-import { auth, onAuthStateChanged } from '../firebase';
+import { SizzlBrickBadge } from './SizzlBrickBadge';
 import {
     ARTWORK_GALLERY,
     BLACK_EXCELLENCE_EXHIBITS,
@@ -26,7 +26,7 @@ import {
 const CREATOR_EMAIL = 'andrewdann79@gmail.com';
 
 interface TitleScreenProps {
-    onStart: (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'MASS_BAND' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => void;
+    onStart: (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'MASS_BAND' | 'ONLINE_LEAGUE' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => void;
     onLoad: (state: GameState) => void;
     hasSave: boolean;
     currentSettings: Settings;
@@ -48,11 +48,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
     const [unreadCount, setUnreadCount] = useState(0);
 
     useEffect(() => {
-        setHasAutoSave(!!localStorage.getItem('MF_GAME_STATE'));
-        
-        // Check for unread messages
         try {
             const savedData = localStorage.getItem('MF_GAME_STATE');
+            setHasAutoSave(!!savedData);
             if (savedData) {
                 const parsed = JSON.parse(savedData);
                 const inbox = parsed.inbox || [];
@@ -60,6 +58,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                 setUnreadCount(unread);
             }
         } catch (e) {
+            setHasAutoSave(false);
             console.error("Error checking unread messages:", e);
         }
     }, [showLoadMenu, showProfile]);
@@ -81,23 +80,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
     const [bgIndex, setBgIndex] = useState(0);
     const [fieldPalette, setFieldPalette] = useState([COLORS[0].hex, COLORS[7].hex]); // Default Red/White
 
-    // Auth State
-    const [user, setUser] = useState<any>(null);
-
     // Konami Code Buffer
     const inputBuffer = useRef<string[]>([]);
     const KONAMI_CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-            setUser(currentUser);
-        });
 
         setSplashText(SPLASH_TEXTS[Math.floor(Math.random() * SPLASH_TEXTS.length)]);
         // Init Sound (User interaction required usually, but we prepare)
         // Check local storage for unlock
-        const unlocked = localStorage.getItem('MF_CAREER_UNLOCKED') === 'true';
-        setCareerUnlocked(unlocked);
+        try {
+            const unlocked = localStorage.getItem('MF_CAREER_UNLOCKED') === 'true';
+            setCareerUnlocked(unlocked);
+        } catch {
+            setCareerUnlocked(false);
+        }
 
         // Start Background Cycle
         const bgInterval = setInterval(() => {
@@ -115,8 +112,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
         const handleKeyDown = (e: KeyboardEvent) => {
             inputBuffer.current = [...inputBuffer.current, e.key].slice(-10);
             if (JSON.stringify(inputBuffer.current) === JSON.stringify(KONAMI_CODE)) {
-                if (localStorage.getItem('MF_CAREER_UNLOCKED') !== 'true') {
-                    localStorage.setItem('MF_CAREER_UNLOCKED', 'true');
+                try {
+                    if (localStorage.getItem('MF_CAREER_UNLOCKED') !== 'true') {
+                        localStorage.setItem('MF_CAREER_UNLOCKED', 'true');
+                        setCareerUnlocked(true);
+                        soundManager.playSuccess();
+                        setTitleToast("CHEAT CODE ACTIVATED: CAREER MODE UNLOCKED");
+                        setTimeout(() => setTitleToast(null), 4000);
+                    }
+                } catch {
                     setCareerUnlocked(true);
                     soundManager.playSuccess();
                     setTitleToast("CHEAT CODE ACTIVATED: CAREER MODE UNLOCKED");
@@ -129,7 +133,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
         return () => {
             clearInterval(bgInterval);
             window.removeEventListener('keydown', handleKeyDown);
-            unsubscribe();
         };
     }, []);
 
@@ -362,30 +365,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                     )}
                 </div>
                 <div className="absolute top-3 right-3 sm:top-6 sm:right-6 z-50 animate-fade-in-down flex items-center gap-2 sm:gap-3">
-                    {user && (
-                        <div className="hidden sm:flex bg-slate-900/80 border border-slate-700 px-3 py-1 rounded-full items-center gap-2 backdrop-blur-sm">
-                            <span className="text-white font-bold text-sm tracking-wider">{user.displayName || 'Marcher'}</span>
-                            {user?.email && user.email.toLowerCase() === (CREATOR_EMAIL || '').toLowerCase() && (
-                                <span className="text-yellow-400 text-sm" title="Creator">👑</span>
-                            )}
-                        </div>
-                    )}
-                    <button 
-                        onClick={() => setShowProfile(true)} 
-                        className={`relative w-10 h-10 sm:w-14 sm:h-14 bg-slate-900 border-2 ${user?.email && user.email.toLowerCase() === (CREATOR_EMAIL || '').toLowerCase() ? 'border-yellow-500 shadow-[0_0_15px_rgba(250,204,21,0.5)]' : 'border-slate-700'} rounded-full flex items-center justify-center text-lg sm:text-2xl hover:bg-slate-800 hover:border-yellow-400 hover:shadow-[0_0_15px_rgba(250,204,21,0.5)] transition-all shadow-lg group overflow-hidden`}
-                        title="Profile & Cloud"
-                    >
-                        {user?.photoURL ? (
-                            <img src={user.photoURL} alt="Profile" className="w-full h-full object-cover group-hover:scale-110 transition-transform" referrerPolicy="no-referrer" />
-                        ) : (
-                            <span className="group-hover:scale-110 transition-transform">👤</span>
-                        )}
-                        {unreadCount > 0 && (
-                            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] sm:text-xs font-bold w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center rounded-full border-2 border-slate-900 z-10 animate-pulse">
-                                {unreadCount > 9 ? '9+' : unreadCount}
-                            </span>
-                        )}
-                    </button>
+                    <SizzlBrickBadge
+                        unreadCount={unreadCount}
+                        onClick={() => setShowProfile(true)}
+                    />
                 </div>
 
                 {/* Floating Load Game Button */}
@@ -588,6 +571,25 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart, onLoad, hasSa
                                     </span>
                                 </span>
                                 <span className="text-amber-300 text-lg">🏟️</span>
+                            </button>
+                        </div>
+
+                        <div className="group relative">
+                            <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500 via-cyan-500 to-blue-500 rounded blur opacity-35 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 pointer-events-none"></div>
+                            <button 
+                                onClick={() => onStart('ONLINE_LEAGUE')} 
+                                className="relative w-full bg-slate-900 border-2 border-emerald-500/70 hover:border-emerald-300 hover:bg-slate-800 text-white font-bold py-4 px-6 uppercase tracking-widest text-sm transition-all transform hover:scale-[1.02] active:scale-95 flex justify-between items-center cursor-pointer z-30"
+                            >
+                                <span className="flex flex-col items-start text-left">
+                                    <span className="flex items-center gap-2">
+                                        <span>Online League</span>
+                                        <span className="text-[10px] bg-emerald-400 text-black font-black px-1.5 py-0.5 rounded">SEASON</span>
+                                    </span>
+                                    <span className="text-[10px] text-gray-300 font-mono font-normal normal-case tracking-normal">
+                                        Public &amp; Private Leagues · Weekly Battles
+                                    </span>
+                                </span>
+                                <span className="text-emerald-300 text-lg">🏆</span>
                             </button>
                         </div>
                     </div>

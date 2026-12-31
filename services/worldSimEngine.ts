@@ -9,6 +9,7 @@ import {
     setDoc
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { sizzlbrickAccount } from './sizzlbrickAccount';
 import { SCHOOLS_DATA } from '../constants';
 import {
     CelebrationPayload,
@@ -374,13 +375,16 @@ export const syncMyBandToCommunityPoll = async (
         members: (gameState.members || []).slice(0, 8).map(m => ({ appearance: m.appearance }))
     });
 
+    const sb = sizzlbrickAccount.getSnapshot();
     const docPayload = {
         uid,
+        username: sb.username || undefined,
+        photoURL: sb.photoURL || undefined,
         bandName: (gameState.bandName || gameState.identity?.bandName || 'My Marching Band').slice(0, 80),
         directorName: (
             gameState.mode === 'CAREER' && gameState.career
                 ? gameState.career.playerName
-                : (gameState.director?.name || auth.currentUser.displayName || 'Director')
+                : (gameState.director?.name || sb.displayName || auth.currentUser.displayName || 'Director')
         ).slice(0, 80),
         style: String(gameState.style || 'SHOW'),
         reputation: Math.round(gameState.reputation || 0),

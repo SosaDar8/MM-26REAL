@@ -2167,9 +2167,13 @@ class SoundManager {
         }
     }
 
-    public startSequence(sequence: SequencerTrack[], bpm: number, loop: boolean = true, onComplete?: () => void, respectRoster: boolean = false) {
+    public startSequence(sequence: SequencerTrack[], bpm: number, loop: boolean = true, onComplete?: () => void, respectRoster: boolean = false, isBgmCaller: boolean = false) {
         this.init();
-        this.stopAudioUrl();
+        if (!isBgmCaller) {
+            this.stopMusicCycle(true);
+            this.isBgmPausedForAudio = true;
+            this.stopAudioUrl();
+        }
         this.isMessedUp = false;
         if (this.isPlayingSequence) {
             this.stopSequence(false); // Reset without firing stale completion callback
@@ -2303,6 +2307,13 @@ class SoundManager {
         this.disableMassBandMix();
         this.stopMusicCycle(false);
         this.startSequence(sequenceData, bpm, true, undefined, respectRoster);
+    }
+
+    public startMassBandSequence(sequenceData: SequencerTrack[], bpm: number, loop: boolean = true) {
+        // Preserves live Mass Band stem mix and plays without single-player roster fallback filtering
+        this.stopMusicCycle(false);
+        this.massBandActive = true;
+        this.startSequence(sequenceData, bpm, loop, undefined, false);
     }
 
     // --- BACKGROUND MUSIC & BAND RADIO SYSTEM ---
@@ -2562,7 +2573,7 @@ class SoundManager {
     }
 
     public startMusicCycle() {
-        if (this.isMusicPlaying || this.isBgmPausedForAudio || this.radioModeActive) return;
+        if (this.isMusicPlaying || this.isBgmPausedForAudio || this.radioModeActive || this.isPlayingSequence) return;
         this.disableMassBandMix();
         this.isMusicPlaying = true;
         this.playNextTrack();
@@ -2651,7 +2662,7 @@ class SoundManager {
 
         const track = this.playlist[this.currentTrackIndex];
         // Background soundtrack always plays full band ensemble (tuba, drums, brass)
-        this.startSequence(track.seq, track.bpm, true, undefined, false);
+        this.startSequence(track.seq, track.bpm, true, undefined, false, true);
 
         // Schedule next track
         this.playlistTimer = setTimeout(() => {

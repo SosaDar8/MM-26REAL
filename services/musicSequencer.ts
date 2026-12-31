@@ -24,6 +24,11 @@ import { DROWNING_STEPS, DROWNING_TRACKS } from './drowningScoreData';
 import { LIL_DEMON_STEPS, LIL_DEMON_TRACKS } from './lilDemonScoreData';
 import { TWO_THOUSAND_EXCURSION_STEPS, TWO_THOUSAND_EXCURSION_TRACKS } from './twoThousandExcursionScoreData';
 import { MONEY_ON_MONEY_STEPS, MONEY_ON_MONEY_TRACKS } from './moneyOnMoneyScoreData';
+import {
+    generateSchoolCadenceSequence,
+    generateSchoolFightSongSequence as buildSchoolFightSongSequence,
+    isCadenceSlotId,
+} from './schoolMusicEngine';
 
 // Full Marching Band Track Indices
 const KICK = 0;
@@ -708,59 +713,9 @@ export const generateFightForGlorySequence = (): SequencerTrack[] => {
     return t;
 };
 
-// 1.9 SCHOOL FIGHT SONG (F Major, 135 BPM)
-export const generateSchoolFightSongSequence = (): SequencerTrack[] => {
-    const steps = 128;
-    const t = createBlankTracks(steps);
-    // Key: F Major (F1=29, C2=36, Bb1=34)
-
-    const fightHook: NoteSpec[] = [
-        { s: 0, p: 65, d: 3 }, { s: 4, p: 69, d: 3 }, { s: 8, p: 72, d: 3 }, { s: 12, p: 77, d: 4 },
-        { s: 16, p: 77, d: 2 }, { s: 18, p: 76, d: 2 }, { s: 20, p: 74, d: 2 }, { s: 22, p: 72, d: 2 },
-        { s: 24, p: 70, d: 3 }, { s: 28, p: 69, d: 2 }, { s: 30, p: 65, d: 2 }
-    ];
-
-    const fightTuba: NoteSpec[] = [
-        { s: 0, p: 29, d: 3 }, { s: 4, p: 36, d: 3 }, { s: 8, p: 29, d: 3 }, { s: 12, p: 36, d: 3 },
-        { s: 16, p: 34, d: 3 }, { s: 20, p: 29, d: 3 }, { s: 24, p: 36, d: 3 }, { s: 28, p: 29, d: 3 }
-    ];
-
-    // PART 1 (0..31): Melody
-    orchestrateFullBandStatement(t, fightHook, [29, 34], 0, false);
-    putList(t, TUBA, fightTuba, 0, 0, 'f');
-    addBatteryGroove(t, 0, 32, 'MARCH', false);
-
-    // PART 2 (32..63): Tuba & Battery Drum Break
-    const tubaBreak: NoteSpec[] = [
-        { s: 32, p: 29, d: 2 }, { s: 34, p: 31, d: 2 }, { s: 36, p: 33, d: 2 }, { s: 38, p: 34, d: 2 },
-        { s: 40, p: 36, d: 2 }, { s: 42, p: 38, d: 2 }, { s: 44, p: 41, d: 4 },
-        { s: 48, p: 41, d: 2 }, { s: 50, p: 38, d: 2 }, { s: 52, p: 36, d: 2 }, { s: 54, p: 34, d: 2 },
-        { s: 56, p: 33, d: 2 }, { s: 58, p: 31, d: 2 }, { s: 60, p: 29, d: 4 }
-    ];
-    putList(t, TUBA, tubaBreak, 0, 0, 'ff', ['accent']);
-    addBatteryGroove(t, 32, 32, 'BREAK', false);
-
-    // PART 3 (64..95): Fight Song Verse ("Stand up and cheer!")
-    const fightVerse: NoteSpec[] = [
-        { s: 64, p: 53, d: 4 }, { s: 68, p: 57, d: 4 }, { s: 72, p: 58, d: 4 }, { s: 76, p: 60, d: 4 },
-        { s: 80, p: 62, d: 2 }, { s: 82, p: 60, d: 2 }, { s: 84, p: 58, d: 4 },
-        { s: 88, p: 57, d: 2 }, { s: 90, p: 55, d: 2 }, { s: 92, p: 53, d: 4 }
-    ];
-    putList(t, TROMBONE, fightVerse, 0, 0, 'f');
-    putList(t, BARITONE, fightVerse, 0, 0, 'f');
-    putList(t, SAX, fightVerse, 0, 12, 'f');
-    putList(t, MELLOPHONE, fightVerse, 0, 12, 'mf');
-    putList(t, CLARINET, fightVerse, 0, 12, 'mf');
-    putList(t, FLUTE, fightVerse, 0, 24, 'mf');
-    putList(t, TUBA, fightTuba, 64, 0, 'f');
-    addBatteryGroove(t, 64, 32, 'MARCH', false);
-
-    // PART 4 (96..127): WAY LOUDER FIGHT SONG FINALE (fff + accents!)
-    orchestrateFullBandStatement(t, fightHook, [29, 34], 96, true);
-    putList(t, TUBA, fightTuba, 96, 0, 'fff', ['accent']);
-    addBatteryGroove(t, 96, 32, 'MARCH', true);
-
-    return t;
+// 1.9 SCHOOL FIGHT SONG (School-unique collegiate fight song with fanfare intro, oom-pah tuba & stinger finale!)
+export const generateSchoolFightSongSequence = (schoolKey?: string): SequencerTrack[] => {
+    return buildSchoolFightSongSequence(schoolKey);
 };
 
 // =========================================================================
@@ -1329,7 +1284,7 @@ export const generatePodcastLoFiBedSequence = (): SequencerTrack[] => {
 // =========================================================================
 // 4. MASTER ROUTER: Dispatches every song & cadence to its dedicated sequence!
 // =========================================================================
-export const getCustomTrackSequence = (category: SongCategory, bpm: number, trackId?: string): SequencerTrack[] => {
+export const getCustomTrackSequence = (category: SongCategory, bpm: number, trackId?: string, schoolKey?: string): SequencerTrack[] => {
     const id = (trackId || '').toLowerCase();
 
     // --- CAMPUS WAVE: R&B / HIP-HOP & PODCASTS (NO MARCHING BAND SONGS!) ---
@@ -1359,6 +1314,9 @@ export const getCustomTrackSequence = (category: SongCategory, bpm: number, trac
 
     // --- CADENCES ---
     if (category === 'CADENCE' || id.includes('cad')) {
+        if (schoolKey && isCadenceSlotId(id)) {
+            return generateSchoolCadenceSequence(schoolKey, id);
+        }
         if (id === 't_cad_2' || id.includes('jig')) return generateJig2Sequence();
         if (id === 't_cad_1' || id.includes('spider')) return generateSpiderWebSequence();
         if (id === 't_cad_3' || id.includes('buck')) return generateBuckWildSequence();
@@ -1367,6 +1325,7 @@ export const getCustomTrackSequence = (category: SongCategory, bpm: number, trac
         if (id === 't_cad_series_2' || id.includes('section b')) return generateCadenceSeriesBSequence();
         if (id === 't_cad_series_3' || id.includes('section c')) return generateCadenceSeriesCSequence();
         if (id === 't_cad_series_full' || id.includes('series')) return generateSeriesFullSequence();
+        if (schoolKey) return generateSchoolCadenceSequence(schoolKey, 't_cad_1');
         return generateJig2Sequence();
     }
 
@@ -1402,7 +1361,7 @@ export const getCustomTrackSequence = (category: SongCategory, bpm: number, trac
     if (id === 't_tuba_break_2' || (id.includes('tuba') && id.includes('groove'))) return generateDownSouthTubaSequence();
     if (id === 't_fight_1' || id.includes('victory')) return generateVictoryMarchSequence();
     if (id === 't_fight_2' || id.includes('glory')) return generateFightForGlorySequence();
-    if (id === 't_fight_song' || id.includes('fight song')) return generateSchoolFightSongSequence();
+    if (id === 't_fight_song' || id.includes('fight song')) return generateSchoolFightSongSequence(schoolKey);
 
     // Fallbacks based on category if custom ID didn't match
     if (category === 'HYPE') return generateNeckSequence();

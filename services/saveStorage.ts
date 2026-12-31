@@ -1,6 +1,7 @@
 import { INITIAL_TRACKS } from '../constants';
 import { GameState, MusicTrack, VideoContent } from '../types';
 import { getCustomTrackSequence } from './musicSequencer';
+import { applySchoolSignatureTracks, SchoolMusicContext } from './schoolMusicEngine';
 
 export const AUTO_SAVE_KEY = 'MF_GAME_STATE';
 export const SAVE_SLOT_PREFIX = 'MF_SAVE_';
@@ -27,7 +28,16 @@ export interface SaveSlotSummary {
     membersCount?: number;
 }
 
-const isBrowser = typeof window !== 'undefined';
+const hasStorage = () => {
+    try {
+        if (typeof localStorage === 'undefined') return false;
+        const testKey = '__mf_storage_test__';
+        localStorage.getItem(testKey);
+        return true;
+    } catch {
+        return false;
+    }
+};
 
 let recompactDone = false;
 
@@ -35,8 +45,11 @@ let recompactDone = false;
  * Rebuild full procedural/authored sequences for all system tracks while preserving
  * user-created/imported custom tracks intact.
  */
-export const buildSessionMusicLibrary = (savedMusicLibrary?: MusicTrack[]): MusicTrack[] => {
-    const sessionMusic: MusicTrack[] = INITIAL_TRACKS.map((track) => {
+export const buildSessionMusicLibrary = (
+    savedMusicLibrary?: MusicTrack[],
+    schoolContext?: SchoolMusicContext | string
+): MusicTrack[] => {
+    const baseSystemTracks: MusicTrack[] = INITIAL_TRACKS.map((track) => {
         if (track.category === 'CHANT' && !track.id.startsWith('t_pod_')) {
             return { ...track };
         }
@@ -45,6 +58,10 @@ export const buildSessionMusicLibrary = (savedMusicLibrary?: MusicTrack[]): Musi
             sequence: getCustomTrackSequence(track.category, track.bpm, track.id),
         };
     });
+
+    const sessionMusic = schoolContext
+        ? applySchoolSignatureTracks(baseSystemTracks, schoolContext)
+        : baseSystemTracks;
 
     const seenIds = new Set(sessionMusic.map((t) => t.id));
     const customTracks: MusicTrack[] = [];
@@ -104,7 +121,18 @@ export const compactGameStateForSave = (state: GameState): GameState => {
 export const hydrateLoadedGameState = <T extends Partial<GameState>>(parsed: T): T => {
     if (!parsed || typeof parsed !== 'object') return parsed;
 
-    const musicLibrary = buildSessionMusicLibrary(parsed.musicLibrary as MusicTrack[] | undefined);
+    const schoolContext: SchoolMusicContext | undefined =
+        parsed.career?.schoolId || parsed.identity?.schoolName
+            ? {
+                  schoolId: parsed.career?.schoolId,
+                  schoolName: parsed.identity?.schoolName,
+                  bandName: parsed.bandName,
+                  mascot: parsed.identity?.mascot,
+                  style: parsed.identity?.schoolStyle,
+                  drumlineName: parsed.sectionNames?.DRUMLINE,
+              }
+            : undefined;
+    const musicLibrary = buildSessionMusicLibrary(parsed.musicLibrary as MusicTrack[] | undefined, schoolContext);
     const trackMap = new Map(musicLibrary.map((t) => [t.id, t]));
 
     const uploadedVideos = Array.isArray(parsed.uploadedVideos)
@@ -123,7 +151,12 @@ export const hydrateLoadedGameState = <T extends Partial<GameState>>(parsed: T):
                   ...vid,
                   track: {
                       ...vid.track,
-                      sequence: getCustomTrackSequence(vid.track.category || 'SHOW', vid.track.bpm || 120, vid.track.id),
+                      sequence: getCustomTrackSequence(
+                          vid.track.category || 'SHOW',
+                          vid.track.bpm || 120,
+                          vid.track.id,
+                          vid.track.schoolMusicKey || parsed.career?.schoolId || parsed.identity?.schoolName
+                      ),
                   },
               };
           })
@@ -137,7 +170,7 @@ export const hydrateLoadedGameState = <T extends Partial<GameState>>(parsed: T):
 };
 
 const openStorageDB = (): Promise<IDBDatabase | null> => {
-    if (!isBrowser || typeof indexedDB === 'undefined') {
+    if (!hasStorage() || typeof indexedDB === 'undefined') {
         return Promise.resolve(null);
     }
     return new Promise((resolve) => {
@@ -389,7 +422,7 @@ const stripHeavyMediaSync = (state: GameState): GameState => {
  * localStorage so multi-MB duplicate sequence arrays are freed immediately.
  */
 export const recompactExistingLocalStorageSlots = (force = false): void => {
-    if (!isBrowser || (recompactDone && !force)) return;
+    if (!hasStorage() || (recompactDone && !force)) return;
     recompactDone = true;
 
     const keys = [AUTO_SAVE_KEY];
@@ -427,7 +460,7 @@ export const recompactExistingLocalStorageSlots = (force = false): void => {
  * Compacts state first (~99% smaller) and spills large blobs/full snapshot to IndexedDB if needed.
  */
 export const writeAutoSaveSync = (state: GameState): boolean => {
-    if (!isBrowser) return false;
+    if (!hasStorage()) return false;
     recompactExistingLocalStorageSlots();
     const compacted = compactGameStateForSave(state);
 
@@ -497,7 +530,7 @@ export const writeSaveKey = async (
     state: GameState
 ): Promise<{ ok: boolean; storage: 'localStorage' | 'indexeddb' }> => {
     const compacted = compactGameStateForSave(state);
-    if (!isBrowser) return { ok: false, storage: 'localStorage' };
+    if (!hasStorage()) return { ok: false, storage: 'localStorage' };
 
     recompactExistingLocalStorageSlots();
 
@@ -559,7 +592,7 @@ export const saveGameWithSlots = async (
 };
 
 export const readRawLocalStorageCompacted = (key: string): string | null => {
-    if (!isBrowser) return null;
+    if (!hasStorage()) return null;
     try {
         const raw = localStorage.getItem(key);
         if (!raw) return null;
@@ -572,7 +605,7 @@ export const readRawLocalStorageCompacted = (key: string): string | null => {
 };
 
 export const readSaveKeySync = (key: string): GameState | null => {
-    if (!isBrowser) return null;
+    if (!hasStorage()) return null;
     try {
         const raw = localStorage.getItem(key);
         if (!raw) return null;
@@ -585,7 +618,7 @@ export const readSaveKeySync = (key: string): GameState | null => {
 };
 
 export const readSaveKeyAsync = async (key: string): Promise<GameState | null> => {
-    if (!isBrowser) return null;
+    if (!hasStorage()) return null;
     let candidate: any = null;
     try {
         const raw = localStorage.getItem(key);
@@ -612,7 +645,7 @@ export const readSaveKeyAsync = async (key: string): Promise<GameState | null> =
 };
 
 export const deleteSaveKey = async (key: string): Promise<void> => {
-    if (!isBrowser) return;
+    if (!hasStorage()) return;
     try {
         localStorage.removeItem(key);
     } catch {
@@ -626,7 +659,7 @@ export const getSaveSlotsSummarySync = (maxSlots = 3): SaveSlotSummary[] => {
     for (let i = 1; i <= maxSlots; i++) {
         const key = `${SAVE_SLOT_PREFIX}${i}`;
         try {
-            const raw = isBrowser ? localStorage.getItem(key) : null;
+            const raw = hasStorage() ? localStorage.getItem(key) : null;
             if (raw) {
                 const parsed = JSON.parse(raw);
                 slots.push({

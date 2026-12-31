@@ -402,7 +402,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({ onBack, onComplete, 
         const bpm = track?.bpm || (isCadence ? 132 : 128);
         const seq: SequencerTrack[] = (track?.sequence && track.sequence.length > 0)
             ? track.sequence
-            : getCustomTrackSequence(track?.category || (isCadence ? 'CADENCE' : 'HYPE'), bpm, track?.id);
+            : getCustomTrackSequence(track?.category || (isCadence ? 'CADENCE' : 'HYPE'), bpm, track?.id, track?.schoolMusicKey);
 
         soundManager.pauseBGMForPlayback();
         soundManager.disableMassBandMix();
@@ -555,7 +555,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({ onBack, onComplete, 
             setIsAuditioningScenario(false);
         } else {
             const track = activeScenario.proposedTrack;
-            const seq = track.sequence || getCustomTrackSequence(track.category, track.bpm, track.id);
+            const seq = track.sequence || getCustomTrackSequence(track.category, track.bpm, track.id, track.schoolMusicKey);
             soundManager.pauseBGMForPlayback();
             soundManager.setFocusedSection(
                 activeScenario.kind === 'CADENCE'
@@ -584,7 +584,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({ onBack, onComplete, 
                 ...base,
                 bpm: tunedBpm,
                 title: choice.bpmDelta ? `${base.title} (${tunedBpm} BPM)` : base.title,
-                sequence: getCustomTrackSequence(base.category, tunedBpm, base.id),
+                sequence: getCustomTrackSequence(base.category, tunedBpm, base.id, base.schoolMusicKey),
             };
             setApprovedTracks(prev => [...prev, finalTrack]);
             soundManager.playSuccess();

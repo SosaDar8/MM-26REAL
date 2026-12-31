@@ -281,6 +281,43 @@ export function computeMassBandMixFromPlayers(
   return mix;
 }
 
+export function parseTrackDurationSec(duration?: string): number {
+  if (!duration || typeof duration !== 'string') return 0;
+  const parts = duration.trim().split(':').map(Number);
+  if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+    return Math.max(0, parts[0] * 60 + parts[1]);
+  }
+  if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
+    return Math.max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+  }
+  return 0;
+}
+
+/**
+ * Computes the full song duration in seconds using both the track's declared duration ("M:SS")
+ * and the full note sequence length (steps * 15 / bpm), whichever captures the complete arrangement.
+ */
+export function getTrackFullDurationSec(
+  track?: { duration?: string; bpm?: number; sequence?: { notes?: unknown[] }[] } | null,
+  sequence?: { notes?: unknown[] }[]
+): number {
+  const declaredSec = parseTrackDurationSec(track?.duration);
+  const seqTracks = (sequence && sequence.length > 0 ? sequence : track?.sequence) || [];
+  const bpm = track?.bpm && Number.isFinite(track.bpm) && track.bpm > 0 ? track.bpm : 120;
+  const maxSteps = seqTracks.reduce((max, t) => Math.max(max, t?.notes?.length || 0), 0);
+  const seqSec = maxSteps > 0 ? Math.round((maxSteps * 15) / bpm) : 0;
+  const raw = Math.max(declaredSec, seqSec);
+  if (raw <= 0) return 60;
+  return Math.min(900, Math.max(10, raw));
+}
+
+export function formatDurationClock(totalSec: number): string {
+  const safe = Math.max(0, Math.round(totalSec));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
 export type MassBandClientMessage =
   | { type: 'clock:ping'; clientTime: number }
   | { type: 'rooms:list' }

@@ -1128,7 +1128,7 @@ const MusicLibApp = ({ gameState, onSaveTrack, onDeleteTrack, onBulkDeleteTracks
             } else {
                 const seq = (track.sequence && track.sequence.length > 0)
                     ? track.sequence
-                    : getCustomTrackSequence(track.category, track.bpm || 120, track.id);
+                    : getCustomTrackSequence(track.category, track.bpm || 120, track.id, track.schoolMusicKey);
                 soundManager.startSequence(seq, track.bpm || 120, false, () => {
                     finishTrackPlayback(track.id, true);
                 }, false);

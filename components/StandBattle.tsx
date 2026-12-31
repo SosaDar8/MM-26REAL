@@ -8,6 +8,7 @@ import { BandMemberVisual } from './BandMemberVisual';
 import { getRandomAppearance, generateOpponentIdentity, BATTLE_MOVES, DEFAULT_UNIFORMS, getSectionDisplayName } from '../constants';
 import { soundManager } from '../services/soundManager';
 import { getCustomTrackSequence } from '../services/musicSequencer';
+import { applySchoolSignatureTracks } from '../services/schoolMusicEngine';
 import { HackerMenu } from './HackerMenu';
 import { PerformanceGradeOverview } from './PerformanceGradeOverview';
 import { evaluatePerformance } from '../services/gradeEvaluator';
@@ -243,10 +244,22 @@ export const StandBattle: React.FC<StandBattleProps> = ({
       } else {
           // Play a regular track from the library as opponent
           const stdTracks = gameState?.musicLibrary ? gameState.musicLibrary.filter(t => !t.isCustom) : [];
-          if (stdTracks.length > 0) stolenTrackRef = stdTracks[Math.floor(Math.random() * stdTracks.length)];
+          if (stdTracks.length > 0) {
+              const rawPick = stdTracks[Math.floor(Math.random() * stdTracks.length)];
+              // Give the rival school its own unique fight song / cadence / series instead of playing the player's!
+              const rivalSchool = gameState?.rivalIdentity;
+              const opponentKey = rivalSchool?.schoolName || opponentName;
+              stolenTrackRef = opponentKey
+                  ? applySchoolSignatureTracks([rawPick], {
+                        schoolName: opponentKey,
+                        mascot: rivalSchool?.mascot,
+                        style: rivalSchool?.schoolStyle,
+                    })[0]
+                  : rawPick;
+          }
           if (stolenTrackRef) {
               customAudioUrl = stolenTrackRef.audioUrl;
-              customSequence = stolenTrackRef.sequence || getCustomTrackSequence(stolenTrackRef.category, stolenTrackRef.bpm, stolenTrackRef.id);
+              customSequence = stolenTrackRef.sequence || getCustomTrackSequence(stolenTrackRef.category, stolenTrackRef.bpm, stolenTrackRef.id, stolenTrackRef.schoolMusicKey);
               customBpm = stolenTrackRef.bpm;
           }
       }

@@ -39,7 +39,8 @@ export enum GamePhase {
   CREDITS = 'CREDITS',
   BUS_RIDE = 'BUS_RIDE',
   COMMUNITY_HUB = 'COMMUNITY_HUB',
-  MASS_BAND = 'MASS_BAND'
+  MASS_BAND = 'MASS_BAND',
+  ONLINE_LEAGUE = 'ONLINE_LEAGUE'
 }
 
 export type GameMode = 'DIRECTOR' | 'CAREER';
@@ -498,6 +499,8 @@ export interface MusicTrack {
     lyrics?: string; // New field for Chants
     loopToggle?: boolean; // Controls whether this track should loop
     isSecret?: boolean; // Hidden/Secret track in music library (podcasts & hit songs)
+    cadenceSeriesName?: string; // School-unique cadence series name
+    schoolMusicKey?: string; // Deterministic school key for signature fight song & cadences
 }
 
 export type PhotoScene = 'FULL_BAND' | 'DRUMLINE' | 'TRUMPET' | 'TROMBONES' | 'TUBA' | 'WOODWINDS' | 'MAJORETTES' | 'GUARD' | 'STAND_BATTLE';

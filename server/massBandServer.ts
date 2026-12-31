@@ -343,7 +343,7 @@ export class MassBandCoordinator {
             trackTitle: cleanText(msg.trackTitle, 64, 'Neck (HBCU Anthem)'),
             bpm: clampNum(msg.bpm, 100, 60, 220),
             difficulty,
-            durationSec: clampNum(msg.durationSec, 55, 25, 180),
+            durationSec: clampNum(msg.durationSec, 80, 10, 900),
             sectionLimits: {},
             players: [player],
             songStartServerMs: null,
@@ -467,7 +467,7 @@ export class MassBandCoordinator {
         if (msg.trackId !== undefined) room.state.trackId = cleanText(msg.trackId, 64, room.state.trackId);
         if (msg.trackTitle !== undefined) room.state.trackTitle = cleanText(msg.trackTitle, 64, room.state.trackTitle);
         if (msg.bpm !== undefined) room.state.bpm = clampNum(msg.bpm, room.state.bpm, 60, 220);
-        if (msg.durationSec !== undefined) room.state.durationSec = clampNum(msg.durationSec, room.state.durationSec, 25, 180);
+        if (msg.durationSec !== undefined) room.state.durationSec = clampNum(msg.durationSec, room.state.durationSec, 10, 900);
         if (msg.difficulty && VALID_DIFFICULTIES.has(msg.difficulty)) {
           room.state.difficulty = msg.difficulty;
         }

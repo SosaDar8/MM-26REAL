@@ -5,6 +5,7 @@ import { Button } from './Button';
 import { TRAIT_DESCRIPTIONS, MASCOTS, COLORS, SCHOOL_PREFIXES, SCHOOL_NOUNS, BAND_ADJECTIVES, BAND_NOUNS, SCHOOL_PRESETS, getRandomAppearance, OG_MEMBERS, containsProfanity, FORMER_DIRECTORS, TINY_FONT, GRID_SIZE, RECRUIT_NAMES, RECRUIT_SURNAMES, INITIAL_DRILL } from '../constants';
 import { BandMemberVisual } from './BandMemberVisual';
 import { PoseSelector } from './PoseSelector';
+import { ImportedSchoolPayload, SchoolImportModal } from './SchoolImportModal';
 
 interface CustomizationProps {
   onComplete: (director: Director, identity: BandIdentity, bandName: string, initialLineup: BandMember[], initialUniform: Uniform, initialDrill?: Drill) => void;
@@ -31,6 +32,7 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
   const [errorMsg, setErrorMsg] = useState("");
   const [previewInstrument, setPreviewInstrument] = useState<InstrumentType>(InstrumentType.MACE);
   const [previewPose, setPreviewPose] = useState<BandPose>('NONE');
+  const [showSchoolLocker, setShowSchoolLocker] = useState(false);
 
   // Memoize random former director to ensure consistency in text
   const previousDirectorName = useMemo(() => FORMER_DIRECTORS[Math.floor(Math.random() * FORMER_DIRECTORS.length)], []);
@@ -360,11 +362,16 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
              {errorMsg && <div className="bg-red-600 text-white p-2 font-bold text-center border-2 border-white animate-pulse">{errorMsg}</div>}
              
              <div className="bg-black/30 p-4 border border-gray-700">
-                 <div className="flex justify-between items-center mb-3">
+                 <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
                     <span className="text-yellow-400 text-sm font-black italic">QUICK OPTIONS</span>
-                    <Button onClick={handleRandomize} className="bg-purple-600 hover:bg-purple-500 border-purple-400 text-[10px] py-1">
-                        🎲 ROLL RANDOM
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button onClick={() => setShowSchoolLocker(true)} className="bg-cyan-700 hover:bg-cyan-600 border-cyan-400 text-[10px] py-1 whitespace-nowrap">
+                          🏫 IMPORT SCHOOL (YARD 26)
+                      </Button>
+                      <Button onClick={handleRandomize} className="bg-purple-600 hover:bg-purple-500 border-purple-400 text-[10px] py-1 whitespace-nowrap">
+                          🎲 ROLL RANDOM
+                      </Button>
+                    </div>
                  </div>
                  <div className="grid grid-cols-3 gap-2">
                      {SCHOOL_PRESETS.map((p, i) => (
@@ -582,6 +589,24 @@ export const Customization: React.FC<CustomizationProps> = ({ onComplete, preSet
           <Button onClick={handleNext} className="text-xl px-12 py-4">{step < 3 ? "NEXT >>" : "FINALIZE ROSTER"}</Button>
         </div>
       </div>
+      {showSchoolLocker && (
+        <SchoolImportModal
+          onClose={() => setShowSchoolLocker(false)}
+          onImport={(school: ImportedSchoolPayload) => {
+            setSchoolName(school.schoolName);
+            setSchoolType(school.schoolType);
+            setLocation(school.location || 'Campus');
+            setFoundingYear(school.foundingYear || 1892);
+            setBandName(school.bandName || `${school.schoolName} Marching ${school.mascot}`);
+            setIsCustomMascot(true);
+            setCustomMascot(school.mascot);
+            setPrimaryColor(school.primaryColor);
+            setSecondaryColor(school.secondaryColor);
+            setPresetLogo(undefined);
+            setErrorMsg('');
+          }}
+        />
+      )}
     </div>
   );
 };

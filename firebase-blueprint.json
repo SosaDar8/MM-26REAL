@@ -2,107 +2,533 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "A user's profile information.",
+      "description": "Private SizzlBrick Studios account identity including verified/auth email (owner-read only).",
       "type": "object",
       "properties": {
         "uid": {
           "type": "string",
-          "description": "The user's unique ID."
+          "description": "The user's unique Firebase Auth ID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_]{3,24}$",
+          "description": "Player's chosen SizzlBrick handle."
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9_]{3,24}$",
+          "description": "Lowercase normalized handle matching usernames index."
         },
         "displayName": {
           "type": "string",
-          "description": "The user's display name."
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "The player's display name across all SizzlBrick Studios games."
         },
         "email": {
           "type": "string",
-          "description": "The user's email address."
+          "maxLength": 254,
+          "description": "The user's email address (empty only while anonymous guest)."
         },
         "photoURL": {
           "type": "string",
-          "description": "The user's profile photo URL."
+          "maxLength": 1000,
+          "description": "Profile picture URL or built-in SizzlBrick avatar key (sb:...)."
         },
         "bio": {
           "type": "string",
-          "description": "The user's bio."
+          "maxLength": 280,
+          "description": "Player bio."
+        },
+        "isGuest": {
+          "type": "boolean",
+          "description": "True if backed by a guest session prior to full account upgrade."
         },
         "createdAt": {
           "type": "number",
-          "description": "Timestamp of when the profile was created."
+          "description": "Epoch ms timestamp when the account was created."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch ms timestamp when the profile was last updated."
         }
       },
       "required": ["uid", "displayName", "email"]
     },
+    "SizzlBrickProfile": {
+      "title": "SizzlBrickProfile",
+      "description": "Public cross-game SizzlBrick Studios profile (zero PII; username, displayName, avatar, and studio trophies follow the player across all titles).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The player's unique Firebase Auth ID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_]{3,24}$",
+          "description": "Unique handle displayed as @username."
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9_]{3,24}$",
+          "description": "Lowercase normalized handle."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name shown in lobbies, standings, and community."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Avatar preset ID (sb:...) or HTTPS image URL."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Public studio bio."
+        },
+        "activeGameId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]{2,40}$",
+          "description": "Identifier of the SizzlBrick Studios game most recently played."
+        },
+        "gamesPlayed": {
+          "type": "array",
+          "description": "Bounded list of SizzlBrick Studios game IDs linked to this account (max 25)."
+        },
+        "upgradedFromGuest": {
+          "type": "boolean",
+          "description": "True if this account was upgraded from an earlier guest session."
+        },
+        "trophyCount": {
+          "type": "number",
+          "description": "Total studio-wide trophies earned."
+        },
+        "championships": {
+          "type": "number",
+          "description": "Total online league championships won."
+        },
+        "leagueHonors": {
+          "type": "array",
+          "description": "Up to 12 earned league honor titles displayed on the studio passport."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Epoch ms creation timestamp."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch ms last update timestamp."
+        }
+      },
+      "required": ["uid", "username", "usernameLower", "displayName", "photoURL", "activeGameId", "gamesPlayed", "createdAt", "updatedAt"]
+    },
     "UsernameRecord": {
       "title": "UsernameRecord",
-      "description": "Maps a lowercase username to a user ID to enforce uniqueness.",
+      "description": "Maps a lowercase username to a user ID to enforce global SizzlBrick handle uniqueness.",
       "type": "object",
       "properties": {
         "uid": {
           "type": "string",
           "description": "The user's unique ID."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Optional timestamp when claimed."
         }
       },
       "required": ["uid"]
+    },
+    "StudioGameSave": {
+      "title": "StudioGameSave",
+      "description": "Per-game cloud save document keyed as {uid}__{gameId} enabling one SizzlBrick login to carry saves across every SizzlBrick Studios game.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]{2,40}$",
+          "description": "SizzlBrick Studios game slug."
+        },
+        "gameTitle": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Human-readable game title."
+        },
+        "saveData": {
+          "type": "string",
+          "maxLength": 900000,
+          "description": "Compacted JSON game save payload."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Short save summary."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch ms timestamp of save."
+        }
+      },
+      "required": ["uid", "gameId", "gameTitle", "saveData", "updatedAt"]
+    },
+    "OnlineLeague": {
+      "title": "OnlineLeague",
+      "description": "Shared seasonal online marching band league (public or private with 6-char invite code).",
+      "type": "object",
+      "properties": {
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "inviteCode": { "type": "string", "maxLength": 6 },
+        "commissionerUid": { "type": "string", "maxLength": 128 },
+        "commissionerUsername": { "type": "string", "maxLength": 24 },
+        "status": { "type": "string", "enum": ["RECRUITING", "ACTIVE", "CHAMPIONSHIP", "COMPLETED"] },
+        "currentWeek": { "type": "number" },
+        "totalWeeks": { "type": "number" },
+        "maxTeams": { "type": "number" },
+        "memberCount": { "type": "number" },
+        "weekDeadlineAt": { "type": "number" },
+        "championBandName": { "type": "string", "maxLength": 80 },
+        "championUid": { "type": "string", "maxLength": 128 },
+        "spotlightSummary": { "type": "string", "maxLength": 240 },
+        "rivalryHeadline": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["leagueId", "name", "visibility", "inviteCode", "commissionerUid", "commissionerUsername", "status", "currentWeek", "totalWeeks", "maxTeams", "memberCount", "createdAt", "updatedAt"]
+    },
+    "LeagueInvite": {
+      "title": "LeagueInvite",
+      "description": "Private or public 6-character league invite code lookup document.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9]{6}$" },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "leagueName": { "type": "string", "maxLength": 60 },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "commissionerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["code", "leagueId", "leagueName", "visibility", "commissionerUid", "createdAt"]
+    },
+    "UserLeagueMembership": {
+      "title": "UserLeagueMembership",
+      "description": "Per-user league membership index keyed as {uid}__{leagueId} so players see all public & private leagues they belong to.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "leagueName": { "type": "string", "maxLength": 60 },
+        "bandName": { "type": "string", "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "inviteCode": { "type": "string", "maxLength": 6 },
+        "role": { "type": "string", "enum": ["COMMISSIONER", "MEMBER"] },
+        "joinedAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["uid", "leagueId", "leagueName", "bandName", "visibility", "role", "joinedAt", "updatedAt"]
+    },
+    "OnlineLeagueTeam": {
+      "title": "OnlineLeagueTeam",
+      "description": "A human or CPU band competing inside an OnlineLeague.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "maxLength": 128 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "isCpu": { "type": "boolean" },
+        "joinInviteCode": { "type": "string", "maxLength": 6 },
+        "username": { "type": "string", "maxLength": 24 },
+        "displayName": { "type": "string", "maxLength": 40 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "bandName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "mascot": { "type": "string", "maxLength": 40 },
+        "style": { "type": "string", "maxLength": 40 },
+        "primaryColor": { "type": "string", "maxLength": 20 },
+        "secondaryColor": { "type": "string", "maxLength": 20 },
+        "ovrSkill": { "type": "number" },
+        "rosterSize": { "type": "number" },
+        "lastWeekPrepDone": { "type": "number" },
+        "prepPracticeScore": { "type": "number" },
+        "prepRecruitScore": { "type": "number" },
+        "prepShowScore": { "type": "number" },
+        "showTheme": { "type": "string", "maxLength": 80 },
+        "showSongTitle": { "type": "string", "maxLength": 80 },
+        "showComplexity": { "type": "number" },
+        "rivalTeamId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["teamId", "leagueId", "ownerUid", "isCpu", "username", "displayName", "bandName", "schoolName", "style", "primaryColor", "secondaryColor", "ovrSkill", "rosterSize", "lastWeekPrepDone", "prepPracticeScore", "prepRecruitScore", "prepShowScore", "updatedAt"]
+    },
+    "OnlineLeagueMatchup": {
+      "title": "OnlineLeagueMatchup",
+      "description": "Weekly head-to-head Battle of the Bands matchup in an OnlineLeague.",
+      "type": "object",
+      "properties": {
+        "matchupId": { "type": "string", "maxLength": 80 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "week": { "type": "number" },
+        "isChampionship": { "type": "boolean" },
+        "homeTeamId": { "type": "string", "maxLength": 128 },
+        "awayTeamId": { "type": "string", "maxLength": 128 },
+        "homeOwnerUid": { "type": "string", "maxLength": 128 },
+        "awayOwnerUid": { "type": "string", "maxLength": 128 },
+        "homeBandName": { "type": "string", "maxLength": 80 },
+        "awayBandName": { "type": "string", "maxLength": 80 },
+        "homeIsCpu": { "type": "boolean" },
+        "awayIsCpu": { "type": "boolean" },
+        "homeScore": { "type": "number" },
+        "awayScore": { "type": "number" },
+        "homePrepBonus": { "type": "number" },
+        "awayPrepBonus": { "type": "number" },
+        "homeAccuracy": { "type": "number" },
+        "awayAccuracy": { "type": "number" },
+        "homeSongTitle": { "type": "string", "maxLength": 80 },
+        "awaySongTitle": { "type": "string", "maxLength": 80 },
+        "homeSubmitted": { "type": "boolean" },
+        "awaySubmitted": { "type": "boolean" },
+        "homeAutoCpu": { "type": "boolean" },
+        "awayAutoCpu": { "type": "boolean" },
+        "winnerTeamId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["PENDING", "FINAL"] },
+        "rivalryBoost": { "type": "boolean" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["matchupId", "leagueId", "week", "isChampionship", "homeTeamId", "awayTeamId", "homeOwnerUid", "awayOwnerUid", "homeBandName", "awayBandName", "homeIsCpu", "awayIsCpu", "homeScore", "awayScore", "homeSubmitted", "awaySubmitted", "winnerTeamId", "status", "updatedAt"]
+    },
+    "SizzlBrickFriendEdge": {
+      "title": "SizzlBrickFriendEdge",
+      "description": "Friend or rival link between two SizzlBrick Studios players keyed as {uid}__{targetUid}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "relation": { "type": "string", "enum": ["FRIEND", "RIVAL"] },
+        "targetUsername": { "type": "string", "maxLength": 24 },
+        "targetDisplayName": { "type": "string", "maxLength": 40 },
+        "targetPhotoURL": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["uid", "targetUid", "relation", "targetUsername", "targetDisplayName", "createdAt", "updatedAt"]
+    },
+    "SizzlBrickSchool": {
+      "title": "SizzlBrickSchool",
+      "description": "Portable SizzlBrick Series school identity shared across The Yard 26, March Madness '26, and future studio titles.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 200 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerUsername": { "type": "string", "maxLength": 24 },
+        "schoolName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "schoolType": { "type": "string", "enum": ["College", "High School"] },
+        "mascot": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 80 },
+        "foundingYear": { "type": "number" },
+        "primaryColor": { "type": "string", "maxLength": 20 },
+        "secondaryColor": { "type": "string", "maxLength": 20 },
+        "logoText": { "type": "string", "maxLength": 8 },
+        "bandName": { "type": "string", "maxLength": 80 },
+        "schoolStyle": { "type": "string", "maxLength": 40 },
+        "bannerQuote": { "type": "string", "maxLength": 140 },
+        "sourceGame": { "type": "string", "maxLength": 40, "pattern": "^[a-z0-9\\-]{2,40}$" },
+        "shareCode": { "type": "string", "maxLength": 6 },
+        "isPublic": { "type": "boolean" },
+        "legacyBadges": { "type": "array", "description": "Up to 8 cross-game legacy badges." },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["schoolId", "ownerUid", "ownerUsername", "schoolName", "schoolType", "mascot", "primaryColor", "secondaryColor", "sourceGame", "isPublic", "createdAt", "updatedAt"]
+    },
+    "SchoolCodeRecord": {
+      "title": "SchoolCodeRecord",
+      "description": "6-character share code snapshot allowing players or guests to import a school from The Yard 26 or March Madness '26.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9]{6}$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerUsername": { "type": "string", "maxLength": 24 },
+        "schoolName": { "type": "string", "maxLength": 80 },
+        "schoolType": { "type": "string", "enum": ["College", "High School"] },
+        "mascot": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 80 },
+        "foundingYear": { "type": "number" },
+        "primaryColor": { "type": "string", "maxLength": 20 },
+        "secondaryColor": { "type": "string", "maxLength": 20 },
+        "logoText": { "type": "string", "maxLength": 8 },
+        "bandName": { "type": "string", "maxLength": 80 },
+        "schoolStyle": { "type": "string", "maxLength": 40 },
+        "bannerQuote": { "type": "string", "maxLength": 140 },
+        "sourceGame": { "type": "string", "maxLength": 40, "pattern": "^[a-z0-9\\-]{2,40}$" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["code", "ownerUid", "ownerUsername", "schoolName", "schoolType", "mascot", "primaryColor", "secondaryColor", "sourceGame", "createdAt"]
+    },
+    "LeagueReaction": {
+      "title": "LeagueReaction",
+      "description": "Live spectator crowd reaction emitted during a league battle.",
+      "type": "object",
+      "properties": {
+        "reactionId": { "type": "string", "maxLength": 80 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "matchupId": { "type": "string", "maxLength": 80 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "authorUsername": { "type": "string", "maxLength": 24 },
+        "authorDisplayName": { "type": "string", "maxLength": 40 },
+        "authorPhotoURL": { "type": "string", "maxLength": 1000 },
+        "emote": { "type": "string", "enum": ["FIRE", "CLAP", "BRASS", "DRUM", "CROWN", "WAVE"] },
+        "label": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["reactionId", "leagueId", "matchupId", "authorUid", "authorUsername", "authorDisplayName", "emote", "label", "createdAt"]
+    },
+    "LeagueVote": {
+      "title": "LeagueVote",
+      "description": "Fan or judge matchup vote keyed as {matchupId}__{voterUid} with server-enforced no-self-vote rule.",
+      "type": "object",
+      "properties": {
+        "voteId": { "type": "string", "maxLength": 220 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "matchupId": { "type": "string", "maxLength": 80 },
+        "voterUid": { "type": "string", "maxLength": 128 },
+        "voterUsername": { "type": "string", "maxLength": 24 },
+        "voteRole": { "type": "string", "enum": ["FAN", "JUDGE"] },
+        "choice": { "type": "string", "enum": ["HOME", "AWAY"] },
+        "weight": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["voteId", "leagueId", "matchupId", "voterUid", "voterUsername", "voteRole", "choice", "weight", "createdAt", "updatedAt"]
+    },
+    "LeagueRecruit": {
+      "title": "LeagueRecruit",
+      "description": "Star recruit available for contested recruiting battles inside an Online League.",
+      "type": "object",
+      "properties": {
+        "recruitId": { "type": "string", "maxLength": 80 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "week": { "type": "number" },
+        "name": { "type": "string", "maxLength": 60 },
+        "instrument": { "type": "string", "maxLength": 40 },
+        "hometown": { "type": "string", "maxLength": 60 },
+        "stars": { "type": "number" },
+        "ovrBonus": { "type": "number" },
+        "status": { "type": "string", "enum": ["OPEN", "SIGNED"] },
+        "winnerTeamId": { "type": "string", "maxLength": 128 },
+        "winnerBandName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["recruitId", "leagueId", "week", "name", "instrument", "stars", "ovrBonus", "status", "createdAt", "updatedAt"]
+    },
+    "LeagueRecruitBid": {
+      "title": "LeagueRecruitBid",
+      "description": "A band's scholarship pitch on a star recruit keyed as {recruitId}__{bidderUid}.",
+      "type": "object",
+      "properties": {
+        "bidId": { "type": "string", "maxLength": 220 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "recruitId": { "type": "string", "maxLength": 80 },
+        "bidderUid": { "type": "string", "maxLength": 128 },
+        "bidderUsername": { "type": "string", "maxLength": 24 },
+        "bandName": { "type": "string", "maxLength": 80 },
+        "points": { "type": "number" },
+        "pitchLabel": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["bidId", "leagueId", "recruitId", "bidderUid", "bidderUsername", "bandName", "points", "pitchLabel", "updatedAt"]
+    },
+    "LeagueChatMessage": {
+      "title": "LeagueChatMessage",
+      "description": "Preset chat line or emote message inside an Online League locker room.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 80 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderUsername": { "type": "string", "maxLength": 24 },
+        "senderDisplayName": { "type": "string", "maxLength": 40 },
+        "senderPhotoURL": { "type": "string", "maxLength": 1000 },
+        "kind": { "type": "string", "enum": ["PRESET", "EMOTE"] },
+        "presetCode": { "type": "string", "maxLength": 40 },
+        "text": { "type": "string", "maxLength": 100 },
+        "matchupId": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["messageId", "leagueId", "senderUid", "senderUsername", "senderDisplayName", "kind", "presetCode", "text", "createdAt"]
+    },
+    "SizzlBrickBlockEdge": {
+      "title": "SizzlBrickBlockEdge",
+      "description": "Owner-isolated block list entry keyed as {uid}__{targetUid}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetUsername": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["uid", "targetUid", "targetUsername", "createdAt"]
+    },
+    "SizzlBrickReport": {
+      "title": "SizzlBrickReport",
+      "description": "Write-only player behavior report submitted for SizzlBrick Studios moderation.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128 },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetUsername": { "type": "string", "maxLength": 24 },
+        "leagueId": { "type": "string", "maxLength": 80 },
+        "reason": { "type": "string", "enum": ["SPAM", "SPORTSMANSHIP", "NAME_ABUSE", "OTHER"] },
+        "context": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["reportId", "reporterUid", "targetUid", "reason", "createdAt"]
     },
     "CommunityBand": {
       "title": "CommunityBand",
       "description": "A player's uploaded band for asynchronous multiplayer.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "The user's unique ID."
-        },
-        "bandName": {
-          "type": "string",
-          "description": "The name of the band."
-        },
-        "directorName": {
-          "type": "string",
-          "description": "The name of the director."
-        },
-        "style": {
-          "type": "string",
-          "description": "The style of the band."
-        },
-        "reputation": {
-          "type": "number",
-          "description": "The band's reputation."
-        },
-        "fans": {
-          "type": "number",
-          "description": "The band's fan count."
-        },
-        "bandData": {
-          "type": "string",
-          "maxLength": 900000,
-          "description": "JSON stringified band data (members, uniforms, identity)."
-        },
-        "updatedAt": {
-          "type": "number",
-          "description": "Timestamp of last upload."
-        }
+        "uid": { "type": "string" },
+        "username": { "type": "string", "maxLength": 24 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "bandName": { "type": "string", "maxLength": 120 },
+        "directorName": { "type": "string", "maxLength": 120 },
+        "style": { "type": "string", "maxLength": 60 },
+        "reputation": { "type": "number" },
+        "fans": { "type": "number" },
+        "bandData": { "type": "string", "maxLength": 900000 },
+        "updatedAt": { "type": "number" }
       },
       "required": ["uid", "bandName", "directorName", "style", "reputation", "fans", "bandData", "updatedAt"]
     },
     "UserSave": {
       "title": "UserSave",
-      "description": "A player's full game state saved to the cloud.",
+      "description": "Legacy single-game cloud save document synced alongside studio_saves.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "The user's unique ID."
-        },
-        "saveData": {
-          "type": "string",
-          "maxLength": 900000,
-          "description": "JSON stringified full game state."
-        },
-        "updatedAt": {
-          "type": "number",
-          "description": "Timestamp of last save."
-        }
+        "uid": { "type": "string" },
+        "saveData": { "type": "string", "maxLength": 900000 },
+        "updatedAt": { "type": "number" }
       },
       "required": ["uid", "saveData", "updatedAt"]
     },
@@ -111,20 +537,9 @@
       "description": "A game save shared via a short code.",
       "type": "object",
       "properties": {
-        "code": {
-          "type": "string",
-          "pattern": "^[A-Z0-9]{6}$",
-          "description": "The 6-character share code."
-        },
-        "saveData": {
-          "type": "string",
-          "maxLength": 900000,
-          "description": "JSON stringified game state."
-        },
-        "createdAt": {
-          "type": "number",
-          "description": "Timestamp of when the save was shared."
-        }
+        "code": { "type": "string", "pattern": "^[A-Z0-9]{6}$" },
+        "saveData": { "type": "string", "maxLength": 900000 },
+        "createdAt": { "type": "number" }
       },
       "required": ["code", "saveData", "createdAt"]
     }
@@ -132,11 +547,79 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Stores user profiles."
+      "description": "Stores private owner-only account details (PII isolated)."
+    },
+    "/sizzlbrick_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/SizzlBrickProfile" },
+      "description": "Stores public SizzlBrick Studios cross-game profiles (no PII)."
     },
     "/usernames/{username}": {
       "schema": { "$ref": "#/entities/UsernameRecord" },
-      "description": "Stores claimed usernames."
+      "description": "Stores claimed lowercase usernames for uniqueness checks."
+    },
+    "/studio_saves/{saveId}": {
+      "schema": { "$ref": "#/entities/StudioGameSave" },
+      "description": "Stores per-game SizzlBrick Studios cloud saves keyed as {uid}__{gameId}."
+    },
+    "/online_leagues/{leagueId}": {
+      "schema": { "$ref": "#/entities/OnlineLeague" },
+      "description": "Stores public & private Online League season state."
+    },
+    "/online_leagues/{leagueId}/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/OnlineLeagueTeam" },
+      "description": "Stores bands competing inside an Online League."
+    },
+    "/online_leagues/{leagueId}/matchups/{matchupId}": {
+      "schema": { "$ref": "#/entities/OnlineLeagueMatchup" },
+      "description": "Stores weekly head-to-head Battle of the Bands matchups."
+    },
+    "/online_leagues/{leagueId}/reactions/{reactionId}": {
+      "schema": { "$ref": "#/entities/LeagueReaction" },
+      "description": "Stores live spectator crowd reactions for matchups."
+    },
+    "/online_leagues/{leagueId}/votes/{voteId}": {
+      "schema": { "$ref": "#/entities/LeagueVote" },
+      "description": "Stores fan and judge matchup votes (no self-voting)."
+    },
+    "/online_leagues/{leagueId}/recruits/{recruitId}": {
+      "schema": { "$ref": "#/entities/LeagueRecruit" },
+      "description": "Stores contested weekly star recruits."
+    },
+    "/online_leagues/{leagueId}/recruit_bids/{bidId}": {
+      "schema": { "$ref": "#/entities/LeagueRecruitBid" },
+      "description": "Stores per-band scholarship pitches on star recruits."
+    },
+    "/online_leagues/{leagueId}/chat/{messageId}": {
+      "schema": { "$ref": "#/entities/LeagueChatMessage" },
+      "description": "Stores preset chat lines and emotes inside a league."
+    },
+    "/league_invites/{code}": {
+      "schema": { "$ref": "#/entities/LeagueInvite" },
+      "description": "Stores 6-character league invite code mappings."
+    },
+    "/user_leagues/{entryId}": {
+      "schema": { "$ref": "#/entities/UserLeagueMembership" },
+      "description": "Stores per-user league memberships keyed as {uid}__{leagueId}."
+    },
+    "/sizzlbrick_friends/{edgeId}": {
+      "schema": { "$ref": "#/entities/SizzlBrickFriendEdge" },
+      "description": "Stores SizzlBrick Studios friends and rivals by @username."
+    },
+    "/sizzlbrick_schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/SizzlBrickSchool" },
+      "description": "Stores portable SizzlBrick Series school cards synced with The Yard 26."
+    },
+    "/school_codes/{code}": {
+      "schema": { "$ref": "#/entities/SchoolCodeRecord" },
+      "description": "Stores 6-character school import codes."
+    },
+    "/sizzlbrick_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/SizzlBrickBlockEdge" },
+      "description": "Stores per-user blocked accounts for chat/reactions."
+    },
+    "/sizzlbrick_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SizzlBrickReport" },
+      "description": "Stores write-only player moderation reports."
     },
     "/community_bands/{userId}": {
       "schema": { "$ref": "#/entities/CommunityBand" },
@@ -144,7 +627,7 @@
     },
     "/user_saves/{userId}": {
       "schema": { "$ref": "#/entities/UserSave" },
-      "description": "Stores full game saves for cloud sync."
+      "description": "Stores March Madness '26 cloud saves."
     },
     "/shared_saves/{code}": {
       "schema": { "$ref": "#/entities/SharedSave" },

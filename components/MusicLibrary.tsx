@@ -69,7 +69,7 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ tracks, drumTuning, 
         } else if (track.lyrics && track.lyrics.trim() !== '') {
             const seq = (track.sequence && track.sequence.length > 0)
                 ? track.sequence
-                : getCustomTrackSequence(track.category, track.bpm || 120, track.id);
+                : getCustomTrackSequence(track.category, track.bpm || 120, track.id, track.schoolMusicKey);
             soundManager.startSequence(seq, track.bpm || 120, true, undefined, false);
             soundManager.speakMultiVoiceDialogue(track.lyrics, () => {
                 if (playingTrackIdRef.current === track.id) {
@@ -91,7 +91,7 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ tracks, drumTuning, 
         } else {
             const seq = (track.sequence && track.sequence.length > 0)
                 ? track.sequence
-                : getCustomTrackSequence(track.category, track.bpm || 120, track.id);
+                : getCustomTrackSequence(track.category, track.bpm || 120, track.id, track.schoolMusicKey);
             soundManager.startSequence(seq, track.bpm || 120, true, undefined, mode === 'MY_ROSTER');
         }
     };
@@ -226,9 +226,19 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ tracks, drumTuning, 
                                                     📯 TUBA BREAK
                                                 </span>
                                             )}
-                                            {isCadence && (
+                                            {track.id === 't_fight_song' && (
+                                                <span className="text-[10px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-1.5 py-0.5 rounded font-mono">
+                                                    🏫 FIGHT SONG
+                                                </span>
+                                            )}
+                                            {track.cadenceSeriesName && (
+                                                <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded font-mono">
+                                                    {track.cadenceSeriesName}
+                                                </span>
+                                            )}
+                                            {isCadence && !track.cadenceSeriesName && (
                                                 <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/40 px-1.5 py-0.5 rounded font-mono">
-                                                    🥁 GROOVY
+                                                    🥁 SIGNATURE
                                                 </span>
                                             )}
                                         </div>

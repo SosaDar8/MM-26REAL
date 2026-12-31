@@ -16,6 +16,7 @@ import { SECTION_CULTURAL_SPOTLIGHTS } from '../services/artAssets';
 import { DormRoomSceneSVG } from './SceneArtwork';
 import { generateAccomplishmentCelebration, getPlayerRankFromPoll } from '../services/worldSimEngine';
 import { getDynastyOverview } from '../services/progressionEngine';
+import { SizzlBrickBadge } from './SizzlBrickBadge';
 
 interface CareerHubProps {
     gameState: GameState;
@@ -1780,6 +1781,7 @@ export const CareerHub: React.FC<CareerHubProps> = ({ gameState, setPhase, onSta
                     <div className="text-[10px] sm:text-xs font-mono font-bold text-green-400 bg-black/40 px-2 py-1 rounded border border-green-500/30 shrink-0">
                         ${career.wallet || 0}
                     </div>
+                    <SizzlBrickBadge compact className="!py-0.5 !px-1.5" />
                 </div>
             </div>
 

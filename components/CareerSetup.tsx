@@ -7,6 +7,7 @@ import { AvatarEditor } from './AvatarEditor';
 import { CareerIntroCutscene, CareerIntroRewards } from './CareerIntroCutscene';
 import { SchoolCrestLogo } from './SchoolCrestLogo';
 import { BandMemberVisual } from './BandMemberVisual';
+import { ImportedSchoolPayload, SchoolImportModal } from './SchoolImportModal';
 
 interface CareerSetupProps {
     onComplete: (careerState: CareerState, identity: any) => void;
@@ -30,6 +31,7 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
     const [studentOutfit, setStudentOutfit] = useState<DirectorOutfit>({ ...DEFAULT_STUDENT_OUTFITS[0] });
     const [selectedSchoolId, setSelectedSchoolId] = useState<string>('');
     const [schoolSearch, setSchoolSearch] = useState('');
+    const [showSchoolLocker, setShowSchoolLocker] = useState(false);
     
     // Mock director for editing visuals
     const mockDirector: Director = {
@@ -52,6 +54,73 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
         setSelectedSchoolId(schoolId);
         // Fraternities and Greek life are now optional and explored on campus during Career Mode
         finalizeSetup(schoolId, '');
+    };
+
+    const handleEnrollImportedSchool = (imported: ImportedSchoolPayload) => {
+        const initials = (imported.logoText || imported.schoolName.slice(0, 2)).toUpperCase().slice(0, 3);
+        const schoolLogo = generateProceduralLogo(imported.primaryColor, imported.secondaryColor, initials, `imp_${imported.schoolName}`);
+        const initialSectionMembers = [
+            { id: 'sec-1', name: 'Mike (Section Leader)', rank: 'SECTION LEADER', instrument, chemistry: 60, avatarColor: '#3b82f6', bio: 'Senior caption leader. Demands clean tempo and high knees.' },
+            { id: 'sec-2', name: 'Jay (Roommate)', rank: 'P1 (STARTER)', instrument, chemistry: 85, avatarColor: '#10b981', bio: 'Freshman roommate. Loves dining hall pizza and late-night pad sessions.' },
+            { id: 'sec-3', name: 'Jessica', rank: 'P2 (CORE)', instrument, chemistry: 70, avatarColor: '#f59e0b', bio: 'Sophomore powerhouse. Has every drill coordinate memorized.' },
+            { id: 'sec-4', name: 'Alex', rank: 'P3 (RESERVE)', instrument, chemistry: 55, avatarColor: '#8b5cf6', bio: 'Junior alternate working hard to regain starter chair.' }
+        ];
+        const bonusWallet = familyBonuses?.wallet || 0;
+        const baseSkill = careerPath === 'HS' ? 30 : 50;
+        const initialState: CareerState = {
+            playerName: name,
+            gender,
+            socialGroup: '',
+            playerAppearance: appearance,
+            instrument,
+            level: 'Freshman',
+            schoolId: `imported_${imported.sourceGame}_${Date.now()}`,
+            energy: Math.max(25, Math.min(100, 100 + (familyBonuses?.energy || 0))),
+            academics: Math.max(0, Math.min(100, 85 + (familyBonuses?.academics || 0))),
+            skill: Math.max(0, Math.min(100, baseSkill + (familyBonuses?.skill || 0))),
+            xp: familyBonuses?.xp || 0,
+            directorTrust: Math.max(0, Math.min(100, 50 + (familyBonuses?.directorTrust || 0))),
+            sectionHype: Math.max(0, Math.min(100, 50 + (familyBonuses?.sectionHype || 0))),
+            rank: 'P4 (ALTERNATE)',
+            rankIndex: 0,
+            week: 1,
+            timeSlots: 5,
+            seenTutorial: false,
+            hasCompletedOnboarding: false,
+            hasCompletedBandCamp: false,
+            casualOutfit: { ...studentOutfit },
+            outfits: DEFAULT_STUDENT_OUTFITS.map(o => ({ ...o })),
+            messages: INITIAL_CAREER_MESSAGES.map(m => ({ ...m })),
+            unlockedItems: ['item_freshman_tee'],
+            dormDecor: ['item_dorm_poster'],
+            transactions: [{ id: `tx-init-${Date.now()}`, date: 'Today', type: 'INCOME', category: 'PERFORMANCE', amount: 50, description: 'Freshman Band Stipend' }],
+            currentLocation: 'DORM',
+            wallet: 50 + bonusWallet,
+            perks: [],
+            skillPoints: 1,
+            history: [`Imported ${imported.schoolName} from ${imported.sourceGame} and enrolled as a ${instrument} marcher.`],
+            practiceStats: { totalSessions: 0, highScore: 0, streak: 0 },
+            sectionMembers: initialSectionMembers
+        };
+        const identity = {
+            schoolName: imported.schoolName,
+            schoolType: imported.schoolType,
+            foundingYear: imported.foundingYear || 1892,
+            mascot: customMascot || imported.mascot || 'Marchers',
+            primaryColor: imported.primaryColor,
+            secondaryColor: imported.secondaryColor,
+            schoolLogo,
+            bandLogo: schoolLogo,
+            schoolLogoText: initials,
+            bandLogoText: initials,
+            useSchoolLogo: true,
+            bandName: bandName || imported.bandName || `${imported.schoolName} Band`,
+            directorName: 'Dr. Director',
+            schoolLocation: location || imported.location || 'Campus',
+            schoolStyle: imported.schoolStyle,
+            sectionNames: { ...DEFAULT_SECTION_NAMES },
+        };
+        onComplete(initialState, identity);
     };
 
     const finalizeSetup = (schoolId: string, group: string) => {
@@ -298,7 +367,16 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                     {/* Search & Custom Override Bar */}
                     <div className="max-w-4xl mx-auto mb-6 bg-black/90 p-4 border-2 border-gray-700 rounded-lg shadow-xl">
                         <div className="mb-4">
-                            <label className="block text-yellow-400 text-xs font-bold uppercase mb-1">🔍 SEARCH SCHOOLS OR BANDS</label>
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                              <label className="block text-yellow-400 text-xs font-bold uppercase">🔍 SEARCH SCHOOLS OR BANDS</label>
+                              <button
+                                type="button"
+                                onClick={() => setShowSchoolLocker(true)}
+                                className="bg-cyan-700 hover:bg-cyan-600 border border-cyan-300 text-white text-[10px] font-black px-3 py-1 rounded cursor-pointer whitespace-nowrap"
+                              >
+                                🏫 IMPORT FROM THE YARD 26 / CODE
+                              </button>
+                            </div>
                             <input 
                                 value={schoolSearch}
                                 onChange={(e) => setSchoolSearch(e.target.value)}
@@ -477,6 +555,12 @@ export const CareerSetup: React.FC<CareerSetupProps> = ({ onComplete, onBack }) 
                         <Button onClick={() => setStep('CHARACTER')} variant="secondary">BACK TO CHARACTER</Button>
                     </div>
                 </div>
+            )}
+            {showSchoolLocker && (
+                <SchoolImportModal
+                    onClose={() => setShowSchoolLocker(false)}
+                    onImport={handleEnrollImportedSchool}
+                />
             )}
         </div>
     );

@@ -5,6 +5,8 @@ import { db, auth } from '../firebase';
 import { collection, getDocs, doc, getDoc, query, orderBy, limit } from 'firebase/firestore';
 import { BandMemberVisual } from './BandMemberVisual';
 import { getRandomAppearance } from '../constants';
+import { SizzlBrickAvatar } from './SizzlBrickAvatar';
+import { SizzlBrickBadge } from './SizzlBrickBadge';
 
 interface CommunityHubProps {
     gameState: GameState;
@@ -188,9 +190,21 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({ gameState, setGameSt
                     
                     <div className="bg-slate-800 p-8 rounded-xl border-2 border-slate-600 mb-8">
                         <div className="flex justify-between items-start mb-6">
-                            <div>
-                                <h1 className="text-4xl font-bold text-yellow-400 mb-2">{selectedBand.bandName}</h1>
-                                <p className="text-xl text-gray-300">Directed by {selectedBand.directorName}</p>
+                            <div className="flex items-center gap-4">
+                                {(selectedBand.photoURL || selectedBand.username) && (
+                                    <SizzlBrickAvatar
+                                        photoURL={selectedBand.photoURL}
+                                        displayName={selectedBand.directorName}
+                                        sizeClass="w-14 h-14"
+                                    />
+                                )}
+                                <div>
+                                    <h1 className="text-4xl font-bold text-yellow-400 mb-2">{selectedBand.bandName}</h1>
+                                    <p className="text-xl text-gray-300">
+                                        Directed by {selectedBand.directorName}
+                                        {selectedBand.username ? <span className="text-sm font-mono text-cyan-300 ml-2">@{selectedBand.username}</span> : null}
+                                    </p>
+                                </div>
                             </div>
                             <div className="text-right">
                                 <div className="text-2xl font-bold text-blue-400">{selectedBand.reputation} Rep</div>
@@ -266,9 +280,12 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({ gameState, setGameSt
     return (
         <div className="w-full h-full bg-slate-900 p-8 flex flex-col items-center text-white overflow-y-auto">
             <div className="max-w-4xl w-full">
-                <div className="flex justify-between items-center mb-8">
+                <div className="flex justify-between items-center gap-3 mb-8">
                     <h1 className="text-4xl font-bold text-yellow-400 font-pixel">Community Hub</h1>
-                    <Button onClick={handleBack} variant="secondary">Back to Menu</Button>
+                    <div className="flex items-center gap-2">
+                        <SizzlBrickBadge compact={false} className="!py-1 hidden sm:flex" />
+                        <Button onClick={handleBack} variant="secondary">Back to Menu</Button>
+                    </div>
                 </div>
                 
                 <p className="text-gray-300 mb-8 text-center">Browse bands created by other directors around the world!</p>
@@ -289,7 +306,15 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({ gameState, setGameSt
                                     <h3 className="text-xl font-bold text-white truncate pr-2">{band.bandName}</h3>
                                     <span className="bg-blue-900 text-blue-200 text-xs px-2 py-1 rounded font-bold">{band.reputation} Rep</span>
                                 </div>
-                                <p className="text-gray-400 text-sm mb-4">Dir. {band.directorName}</p>
+                                <div className="flex items-center gap-2.5 mb-4">
+                                    {(band.photoURL || band.username) && (
+                                        <SizzlBrickAvatar photoURL={band.photoURL} displayName={band.directorName} sizeClass="w-8 h-8" />
+                                    )}
+                                    <p className="text-gray-400 text-sm truncate">
+                                        Dir. {band.directorName}
+                                        {band.username ? <span className="text-xs font-mono text-cyan-300 ml-1.5">@{band.username}</span> : null}
+                                    </p>
+                                </div>
                                 <div className="mt-auto flex justify-between items-center text-xs text-gray-500">
                                     <span>{band.style}</span>
                                     <span>{band.fans.toLocaleString()} Fans</span>

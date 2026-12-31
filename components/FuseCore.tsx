@@ -71,7 +71,13 @@ export const FuseCore: React.FC<FuseCoreProps> = ({ gameState, onClose, onSaveTr
     const [selectedOrnament, setSelectedOrnament] = useState('none');
     const [selectedPitch, setSelectedPitch] = useState(60); // Default middle C
     const [selectedDuration, setSelectedDuration] = useState(1); // Default sixteenth note (1 tick)
-    const [showOnboarding, setShowOnboarding] = useState(() => localStorage.getItem('MF_FUSE_ONBOARDING_SEEN') !== 'true');
+    const [showOnboarding, setShowOnboarding] = useState(() => {
+        try {
+            return localStorage.getItem('MF_FUSE_ONBOARDING_SEEN') !== 'true';
+        } catch {
+            return false;
+        }
+    });
     const [fuseToast, setFuseToast] = useState<string | null>(null);
 
     const showFuseToast = (msg: string) => {
@@ -81,7 +87,11 @@ export const FuseCore: React.FC<FuseCoreProps> = ({ gameState, onClose, onSaveTr
 
     const handleDismissOnboarding = () => {
         setShowOnboarding(false);
-        localStorage.setItem('MF_FUSE_ONBOARDING_SEEN', 'true');
+        try {
+            localStorage.setItem('MF_FUSE_ONBOARDING_SEEN', 'true');
+        } catch {
+            // ignore storage errors
+        }
     };
 
     const getNoteName = (pitch: number, instrument: string) => {

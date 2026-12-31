@@ -17,6 +17,7 @@ const PREDEFINED_LOGOS = [
 import { DEFAULT_UNIFORMS, DEFAULT_INSTRUMENT_DESIGNS, INITIAL_TRACKS, GRID_SIZE, DEFAULT_DRUM_TUNING, getSectionDisplayName } from '../constants';
 import { soundManager } from '../services/soundManager';
 import { getCustomTrackSequence } from '../services/musicSequencer';
+import { MassBandSectionId, SectionGateState, getTrackFullDurationSec } from '../services/massBandTypes';
 import { BandMemberVisual } from './BandMemberVisual';
 import { Button } from './Button';
 import { DrumTuningLab } from './DrumTuningLab';
@@ -91,6 +92,33 @@ const getSectionCameraAngle = (inst?: InstrumentType): CameraAngle => {
   }
 };
 
+export interface MassBandStageConfig {
+  waitForStart: boolean;
+  countdownLabel: string | null;
+  roomSeed: string;
+  initialTimeLeftSec?: number;
+  localGate: SectionGateState;
+  sectionLabel: string;
+  sectionIcon: string;
+  myPlayerId: string;
+  feedbackBanner?: { text: string; tone: 'good' | 'glitch' | 'drop' } | null;
+  sectionsSummary: Array<{
+    id: MassBandSectionId;
+    shortLabel: string;
+    icon: string;
+    activeCount: number;
+    glitchCount: number;
+    totalCount: number;
+    gain: number;
+    isMine: boolean;
+    players: Array<{ id: string; name: string; score: number; gateState: SectionGateState }>;
+  }>;
+  memberGates: Record<string, SectionGateState>;
+  onGateHit: (stats: { score: number; combo: number; maxCombo: number; hitNotes: number; missCount: number; isPerfect: boolean }) => void;
+  onGateMiss: (missDelta: number, stats: { score: number; combo: number; maxCombo: number; hitNotes: number; missCount: number }) => void;
+  onGateBadTap: (stats: { score: number; combo: number; maxCombo: number; hitNotes: number; missCount: number }) => void;
+}
+
 interface RhythmGameProps {
   onComplete: (score: number, crowdEnergy: number, accuracy?: number, playedTrack?: MusicTrack, stats?: RhythmPerformanceStats) => void;
   onCaptureMoment?: (moment: Moment) => void;
@@ -120,6 +148,7 @@ interface RhythmGameProps {
   isMarchingOut?: boolean;
   forcedCameraAngle?: CameraAngle | null;
   onCameraAngleChange?: (angle: CameraAngle) => void;
+  massBandConfig?: MassBandStageConfig;
 }
 
 interface HitFeedback {
@@ -157,7 +186,8 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     isMarchingOut,
     forceTrack,
     forcedCameraAngle,
-    onCameraAngleChange
+    onCameraAngleChange,
+    massBandConfig
 }) => {
     const getDirectorUniform = (): Uniform | undefined => {
         if (!director) return undefined;
@@ -215,16 +245,34 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         } as Uniform;
     };
 
+    const isMassBand = Boolean(massBandConfig);
+    const massBandWaiting = Boolean(massBandConfig?.waitForStart);
+    const massBandConfigRef = useRef(massBandConfig);
+    massBandConfigRef.current = massBandConfig;
+    const massBandWaitingRef = useRef(massBandWaiting);
+    massBandWaitingRef.current = massBandWaiting;
+    const massBandStartedAudioRef = useRef(false);
+    const massBandPrngRef = useRef<() => number>(() => Math.random());
+    const [showMassBandMixer, setShowMassBandMixer] = useState(true);
+
     // Game State
-    const [playState, setPlayState] = useState<'SELECT' | 'PLAYING'>('SELECT');
+    const [playState, setPlayState] = useState<'SELECT' | 'PLAYING'>(() => (massBandConfig && forceTrack ? 'PLAYING' : 'SELECT'));
     const [selectedCategory, setSelectedCategory] = useState<SongCategory>(allowedCategories ? allowedCategories[0] : 'HYPE');
-    const [currentTrack, setCurrentTrack] = useState<MusicTrack | null>(null);
+    const [currentTrack, setCurrentTrack] = useState<MusicTrack | null>(() => (massBandConfig && forceTrack ? forceTrack : null));
     const notesRef = useRef<RhythmNote[]>([]);
     const [score, setScore] = useState(0);
     const [combo, setCombo] = useState(0);
     const [health, setHealth] = useState(50);
     const [crowdEnergy, setCrowdEnergy] = useState(50);
-    const [timeLeft, setTimeLeft] = useState(environment === 'PARADE' ? 120 : 60); 
+    const [timeLeft, setTimeLeft] = useState(() => {
+        if (massBandConfig?.initialTimeLeftSec && massBandConfig.initialTimeLeftSec > 0) {
+            return massBandConfig.initialTimeLeftSec;
+        }
+        if (massBandConfig && forceTrack) {
+            return getTrackFullDurationSec(forceTrack);
+        }
+        return environment === 'PARADE' ? 120 : 60;
+    }); 
     const [hitFeedbacks, setHitFeedbacks] = useState<HitFeedback[]>([]);
     const [audioError, setAudioError] = useState<string | null>(null);
     const [activeLanes, setActiveLanes] = useState<boolean[]>([false, false, false, false]);
@@ -292,7 +340,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     const [evaluationData, setEvaluationData] = useState<PerformanceGradeOverviewData | null>(null);
 
     // Career Solo Mode Detection (player plays for themselves, camera locked on their section)
-    const isCareerStudent = gameState?.mode === 'CAREER';
+    const isCareerStudent = gameState?.mode === 'CAREER' && !isMassBand;
     const isCareerSolo = isCareerStudent && Boolean(gameState?.career) && !autoPlay;
     const careerPlayerInstrument = gameState?.career?.instrument;
     const careerSectionAngle = getSectionCameraAngle(careerPlayerInstrument);
@@ -416,7 +464,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     const pauseTimeRef = useRef<number>(0); 
     const totalPauseDurationRef = useRef<number>(0); 
     const lastNoteTime = useRef<number>(0);
-    const timeLeftRef = useRef<number>(environment === 'PARADE' ? 120 : 60);
+    const timeLeftRef = useRef<number>(timeLeft);
 
     useEffect(() => {
         timeLeftRef.current = timeLeft;
@@ -808,7 +856,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         notesRef.current = [];
         startTimeRef.current = Date.now();
         
-        if (!autoPlay) {
+        if (!autoPlay && !isMassBand) {
             const rosterForAudio = (members && members.length > 0)
                 ? members
                 : (gameState?.members && gameState.members.length > 0 ? gameState.members : visibleMembers);
@@ -816,14 +864,20 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         }
 
         if (track) {
-            if (track.duration) {
-                const [mins, secs] = track.duration.split(':').map(Number);
-                if (!isNaN(mins) && !isNaN(secs)) {
-                    const dur = Math.max(10, mins * 60 + secs);
-                    timeLeftRef.current = dur;
-                    setTimeLeft(dur);
-                }
+            const resolvedSeq = (track.sequence && track.sequence.length > 0)
+                ? track.sequence
+                : getCustomTrackSequence(track.category, track.bpm, track.id, track.schoolMusicKey);
+            const fullDur = isMassBand && massBandConfigRef.current?.initialTimeLeftSec
+                ? Math.max(10, massBandConfigRef.current.initialTimeLeftSec)
+                : getTrackFullDurationSec(track, resolvedSeq);
+            timeLeftRef.current = fullDur;
+            setTimeLeft(fullDur);
+
+            if (isMassBand) {
+                soundManager.startMassBandSequence(resolvedSeq, track.bpm, true);
+                return;
             }
+
             if (track.audioUrl && track.audioUrl.trim() !== '') {
                 audioRef.current = new Audio(track.audioUrl);
                 audioRef.current.volume = isCrankingRef.current ? 1.0 : 0.5;
@@ -841,11 +895,8 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 audioRef.current.addEventListener('error', (e) => {
                     console.error("Audio load error", e);
                     audioRef.current = null;
-                    const fallbackSeq = (track.sequence && track.sequence.length > 0)
-                        ? track.sequence
-                        : getCustomTrackSequence(track.category, track.bpm, track.id);
-                    if (fallbackSeq && fallbackSeq.length > 0) {
-                        soundManager.playEventTrack(fallbackSeq, track.bpm, !autoPlay);
+                    if (resolvedSeq && resolvedSeq.length > 0) {
+                        soundManager.playEventTrack(resolvedSeq, track.bpm, !autoPlay);
                     } else {
                         setAudioError(track.id);
                         setPlayState('SELECT');
@@ -854,28 +905,40 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 audioRef.current.play().catch(e => {
                     console.error("Audio play error", e);
                     audioRef.current = null;
-                    const fallbackSeq = (track.sequence && track.sequence.length > 0)
-                        ? track.sequence
-                        : getCustomTrackSequence(track.category, track.bpm, track.id);
-                    if (fallbackSeq && fallbackSeq.length > 0) {
-                        soundManager.playEventTrack(fallbackSeq, track.bpm, !autoPlay);
+                    if (resolvedSeq && resolvedSeq.length > 0) {
+                        soundManager.playEventTrack(resolvedSeq, track.bpm, !autoPlay);
                     } else {
                         soundManager.startMusicCycle();
                     }
                 });
-            } else if (track.sequence && track.sequence.length > 0) {
-                // Play procedural sequence
-                soundManager.playEventTrack(track.sequence, track.bpm, !autoPlay);
+            } else if (resolvedSeq && resolvedSeq.length > 0) {
+                soundManager.playEventTrack(resolvedSeq, track.bpm, !autoPlay);
             } else {
-                // Fallback to dedicated procedural sequence
-                const seq = getCustomTrackSequence(track.category, track.bpm, track.id);
-                soundManager.playEventTrack(seq, track.bpm, !autoPlay);
+                soundManager.startMusicCycle();
             }
         } else {
             // Freestyle / Default fallback
             soundManager.startMusicCycle(); 
         }
     };
+
+    // Initialize / synchronize Mass Band live track & PRNG
+    useEffect(() => {
+        if (!isMassBand || !forceTrack) return;
+
+        let seed = (massBandConfig?.roomSeed || forceTrack.id)
+            .split('')
+            .reduce((acc, ch) => acc + ch.charCodeAt(0) * 31, 17);
+        massBandPrngRef.current = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 0xffffffff;
+        };
+
+        if (!massBandWaiting && !massBandStartedAudioRef.current) {
+            massBandStartedAudioRef.current = true;
+            startGame(forceTrack);
+        }
+    }, [isMassBand, forceTrack?.id, massBandWaiting, massBandConfig?.roomSeed]);
 
     // Initialize Game Loop
     useEffect(() => {
@@ -896,6 +959,12 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         if (playState !== 'PLAYING') return;
 
         requestRef.current = requestAnimationFrame(gameLoop);
+
+        if (isMassBand && massBandWaiting) {
+            return () => {
+                cancelAnimationFrame(requestRef.current);
+            };
+        }
         
         let spawnRate = difficulty === 'hard' ? 250 : difficulty === 'medium' ? 500 : 800;
         if (currentTrack && currentTrack.bpm) {
@@ -906,22 +975,23 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         }
 
         const noteTravelTime = 1500; 
+        const nextRand = () => (isMassBand ? massBandPrngRef.current() : Math.random());
 
         // Note Spawner (stops spawning in final ~2s so notes never finish unreachable)
         const spawnInterval = setInterval(() => {
-            if (isPaused) return;
+            if (isPaused || massBandWaitingRef.current) return;
             if (timeLeftRef.current <= 2) return;
 
             const time = Date.now() - startTimeRef.current - totalPauseDurationRef.current;
             
             if (time - lastNoteTime.current > spawnRate) {
-                const lane = Math.floor(Math.random() * 4);
+                const lane = Math.floor(nextRand() * 4);
                 spawnNote(time + noteTravelTime, lane);
                 statsRef.current.totalNotes += 1;
                 setTotalNotes(prev => prev + 1); 
                 
-                if (difficulty !== 'easy' && Math.random() > 0.8) {
-                    const lane2 = (lane + Math.floor(Math.random() * 3) + 1) % 4;
+                if (difficulty !== 'easy' && nextRand() > 0.8) {
+                    const lane2 = (lane + Math.floor(nextRand() * 3) + 1) % 4;
                     spawnNote(time + noteTravelTime, lane2);
                     statsRef.current.totalNotes += 1;
                     setTotalNotes(prev => prev + 1);
@@ -932,7 +1002,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
 
         // Game Timer
         const timerInterval = setInterval(() => {
-            if (isPaused) return;
+            if (isPaused || massBandWaitingRef.current) return;
 
             // Use audio duration to set time left if it is an audio file
             if (audioRef.current && !isNaN(audioRef.current.duration)) {
@@ -954,7 +1024,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
             cancelAnimationFrame(requestRef.current);
             // We do NOT stop audio here, because isPaused triggers this effect and we want audio to persist
         };
-    }, [isPaused, playState]);  
+    }, [isPaused, playState, massBandWaiting, isMassBand]);    
 
     const hasCompletedRef = useRef(false);
 
@@ -998,8 +1068,8 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 crankHits
             };
             
-            if (autoPlay) {
-                // When automatically observing other bands, bypass player report card
+            if (autoPlay || isMassBand) {
+                // Bypass player report card in autoPlay or live Mass Band multiplayer
                 const timeout = setTimeout(() => {
                     onComplete(score, crowdEnergy, accuracy, currentTrack || undefined, perfStats);
                 }, 0);
@@ -1021,7 +1091,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                 setEvaluationData(evalData);
             }
         }
-    }, [timeLeft, playState, onComplete, autoPlay, currentTrack, director, gameState?.director?.name, gameState?.career?.playerName, isMarching, tuneType, isCareerSolo, careerSectionLabel]);
+    }, [timeLeft, playState, onComplete, autoPlay, isMassBand, currentTrack, director, gameState?.director?.name, gameState?.career?.playerName, isMarching, tuneType, isCareerSolo, careerSectionLabel]);
 
     // Juice: Shake & Impact Decay
     useEffect(() => {
@@ -1243,6 +1313,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     };
 
     const togglePause = () => {
+        if (isMassBand) return;
         if (isPaused) {
             const now = Date.now();
             totalPauseDurationRef.current += (now - pauseTimeRef.current);
@@ -1274,20 +1345,30 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
         const penalty = isCrankingRef.current ? 10 : 5; // Higher penalty for cranking
         setHealth(h => Math.max(0, h - (penalty * count)));
         setCrowdEnergy(e => Math.max(0, e - (isCrankingRef.current ? 5 : 2)));
-        
-        // Play miss cue without detuning or glitching the band's song playback
-        soundManager.playRecordScratch();
-        if (missTimeoutRef.current) clearTimeout(missTimeoutRef.current);
-        if (!audioRef.current) {
-            const { sfx, music } = getUserVolumes();
-            soundManager.setVolume(Math.max(25, sfx * 0.75), Math.max(25, music * 0.75));
-            missTimeoutRef.current = setTimeout(() => {
-                if (isCrankingRef.current) {
-                    soundManager.setVolume(Math.min(125, Math.max(sfx * 1.2, 85)), Math.min(120, Math.max(music * 1.35, 78)));
-                } else {
-                    soundManager.setVolume(sfx, music);
-                }
-            }, 300);
+
+        if (isMassBand) {
+            massBandConfigRef.current?.onGateMiss(count, {
+                score: statsRef.current.score,
+                combo: 0,
+                maxCombo: statsRef.current.maxCombo,
+                hitNotes: statsRef.current.hitNotes,
+                missCount: statsRef.current.missCount,
+            });
+        } else {
+            // Play miss cue without detuning or glitching the band's song playback
+            soundManager.playRecordScratch();
+            if (missTimeoutRef.current) clearTimeout(missTimeoutRef.current);
+            if (!audioRef.current) {
+                const { sfx, music } = getUserVolumes();
+                soundManager.setVolume(Math.max(25, sfx * 0.75), Math.max(25, music * 0.75));
+                missTimeoutRef.current = setTimeout(() => {
+                    if (isCrankingRef.current) {
+                        soundManager.setVolume(Math.min(125, Math.max(sfx * 1.2, 85)), Math.min(120, Math.max(music * 1.35, 78)));
+                    } else {
+                        soundManager.setVolume(sfx, music);
+                    }
+                }, 300);
+            }
         }
 
         addHitFeedback("MISS", "text-red-500", 1);
@@ -1310,7 +1391,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
     };
 
     const handleHit = (lane: number, isAutomated = false, swipeDirection?: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT') => {
-        if (isPaused) return;
+        if (isPaused || massBandWaitingRef.current) return;
 
         const currentTime = Date.now() - startTimeRef.current - totalPauseDurationRef.current;
         triggerLaneFlash(lane);
@@ -1412,6 +1493,29 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
             }
 
             notesRef.current[noteIndex] = { ...note, hit: true };
+
+            if (isMassBand) {
+                massBandConfigRef.current?.onGateHit({
+                    score: statsRef.current.score,
+                    combo: statsRef.current.maxCombo > 0 ? statsRef.current.maxCombo : 1,
+                    maxCombo: statsRef.current.maxCombo,
+                    hitNotes: statsRef.current.hitNotes,
+                    missCount: statsRef.current.missCount,
+                    isPerfect: points === 200,
+                });
+            }
+        } else if (!isAutomated && isMassBand && currentTime > 500) {
+            setCombo(0);
+            statsRef.current.missCount += 1;
+            setMissCount(m => m + 1);
+            addHitFeedback("SLIP", "text-amber-400", lane);
+            massBandConfigRef.current?.onGateBadTap({
+                score: statsRef.current.score,
+                combo: 0,
+                maxCombo: statsRef.current.maxCombo,
+                hitNotes: statsRef.current.hitNotes,
+                missCount: statsRef.current.missCount,
+            });
         }
     };
 
@@ -1793,10 +1897,61 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                         className="absolute inset-0 w-full h-full pointer-events-none z-10"
                         style={{ filter: 'drop-shadow(0 0 10px rgba(255,255,255,0.2))' }}
                     />
+
+                    {/* Mass Band Synchronized Countdown Overlay */}
+                    {isMassBand && massBandConfig?.countdownLabel && (
+                        <div className="absolute inset-0 z-40 bg-black/55 backdrop-blur-[1px] flex flex-col items-center justify-center pointer-events-none">
+                            <div className="text-xs font-mono uppercase tracking-[0.3em] text-amber-300 mb-2">
+                                Mass Band Live Sync
+                            </div>
+                            <div className="text-7xl font-black tracking-widest text-amber-400 drop-shadow-[0_0_25px_rgba(245,158,11,0.9)] animate-bounce">
+                                {massBandConfig.countdownLabel}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Mass Band Section Stem Feedback Banner */}
+                    {isMassBand && massBandConfig?.feedbackBanner && (
+                        <div className="absolute top-28 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+                            <div
+                                className={`px-4 py-1 text-[11px] font-black uppercase tracking-wider border shadow-lg ${
+                                    massBandConfig.feedbackBanner.tone === 'good'
+                                        ? 'bg-emerald-500 text-black border-emerald-200'
+                                        : massBandConfig.feedbackBanner.tone === 'glitch'
+                                          ? 'bg-amber-400 text-black border-amber-100'
+                                          : 'bg-rose-600 text-white border-rose-300'
+                                }`}
+                            >
+                                {massBandConfig.feedbackBanner.text}
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* HUD Elements */}
                 <div className="absolute top-4 left-4 z-20 pointer-events-none">
+                    {isMassBand && massBandConfig && (
+                        <div
+                            className={`mb-2 inline-flex items-center gap-2 border px-2.5 py-1 text-[11px] font-mono font-black uppercase tracking-wider shadow ${
+                                massBandConfig.localGate === 'LOCKED'
+                                    ? 'bg-emerald-950/90 border-emerald-400 text-emerald-300'
+                                    : massBandConfig.localGate === 'GLITCH'
+                                      ? 'bg-amber-950/90 border-amber-400 text-amber-300 animate-pulse'
+                                      : 'bg-rose-950/90 border-rose-400 text-rose-300'
+                            }`}
+                        >
+                            <span>{massBandConfig.sectionIcon}</span>
+                            <span>{massBandConfig.sectionLabel}</span>
+                            <span>•</span>
+                            <span>
+                                {massBandConfig.localGate === 'LOCKED'
+                                    ? 'STEM LOCKED'
+                                    : massBandConfig.localGate === 'GLITCH'
+                                      ? 'GLITCHING!'
+                                      : 'SILENT (HIT CUES)'}
+                            </span>
+                        </div>
+                    )}
                     {isCareerSolo && (
                         <div className="mb-1.5 inline-flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-400/80 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300">
                             <span>🎯</span>
@@ -1959,10 +2114,77 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                              )}
                          </div>
                      )}
-                     <button onClick={togglePause} className="w-12 h-12 bg-gray-900 border-2 border-white text-white flex items-center justify-center font-bold text-xl hover:bg-gray-700 shadow-[2px_2px_0_0_#000]">
-                         II
-                     </button>
+                     {isMassBand && (
+                         <button
+                             type="button"
+                             onClick={() => setShowMassBandMixer((prev) => !prev)}
+                             className={`h-12 px-3 border-2 font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[2px_2px_0_0_#000] transition-colors cursor-pointer ${
+                                 showMassBandMixer
+                                     ? 'bg-amber-500 text-black border-white'
+                                     : 'bg-gray-900/90 text-white border-white/70 hover:bg-gray-800'
+                             }`}
+                             title="Toggle Party Section Stems"
+                         >
+                             <span>🎛️</span>
+                             <span className="hidden sm:inline">STEMS</span>
+                         </button>
+                     )}
+                     {!isMassBand && (
+                         <button onClick={togglePause} className="w-12 h-12 bg-gray-900 border-2 border-white text-white flex items-center justify-center font-bold text-xl hover:bg-gray-700 shadow-[2px_2px_0_0_#000]">
+                             II
+                         </button>
+                     )}
                  </div>
+
+                 {/* LIVE MASS BAND PARTY STEMS HUD OVERLAY */}
+                 {isMassBand && massBandConfig && showMassBandMixer && !isStudentCam && (
+                     <div className="absolute top-3 left-3 z-40 w-[230px] sm:w-[270px] bg-black/85 border border-amber-400/60 p-2 shadow-2xl pointer-events-auto">
+                         <div className="flex items-center justify-between border-b border-white/15 pb-1 mb-1.5">
+                             <span className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                                 PARTY STEMS MIXER
+                             </span>
+                             <span className="text-[9px] font-mono text-gray-400">
+                                 {massBandConfig.sectionsSummary.filter((s) => s.totalCount > 0).length} ACTIVE
+                             </span>
+                         </div>
+                         <div className="space-y-1 max-h-48 overflow-y-auto pr-0.5">
+                             {massBandConfig.sectionsSummary
+                                 .filter((sec) => sec.totalCount > 0)
+                                 .map((sec) => {
+                                     const isGlitch = sec.activeCount > 0 && sec.glitchCount >= sec.activeCount;
+                                     const isDropped = sec.activeCount === 0;
+                                     return (
+                                         <div
+                                             key={sec.id}
+                                             className={`px-1.5 py-1 border text-[10px] font-mono ${
+                                                 isDropped
+                                                     ? 'bg-rose-950/60 border-rose-500/50 text-rose-200'
+                                                     : isGlitch
+                                                       ? 'bg-amber-950/70 border-amber-400 text-amber-200 animate-pulse'
+                                                       : 'bg-emerald-950/50 border-emerald-500/50 text-emerald-200'
+                                             } ${sec.isMine ? 'ring-1 ring-amber-300' : ''}`}
+                                         >
+                                             <div className="flex items-center justify-between gap-1 font-bold">
+                                                 <span className="truncate">
+                                                     {sec.icon} {sec.shortLabel} {sec.isMine ? '(YOU)' : ''}
+                                                 </span>
+                                                 <span>
+                                                     {isDropped
+                                                         ? 'OFF'
+                                                         : isGlitch
+                                                           ? `GLITCH`
+                                                           : `${sec.activeCount} ON ${sec.gain.toFixed(1)}x`}
+                                                 </span>
+                                             </div>
+                                             <div className="text-[9px] text-gray-300 truncate mt-0.5">
+                                                 {sec.players.map((p) => `${p.name}:${p.score}`).join(' · ')}
+                                             </div>
+                                         </div>
+                                     );
+                                 })}
+                         </div>
+                     </div>
+                 )}
 
                  {/* STUDENT CAM (MEMBER POV) HUD SWITCHER */}
                  {isStudentCam && activeCamSectionGroup && activeCamMember && (
@@ -2265,7 +2487,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                 instrument={member.instrument}
                                                 uniform={dmUniform || uniform || DEFAULT_UNIFORMS[0]}
                                                 appearance={member.appearance}
-                                                isPlaying={!isPaused}
+                                                isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                 isMarching={isMarchingNow}
                                                 pose={getMemberRhythmPose(member.instrument)}
                                                 scale={0.9} 
@@ -2284,7 +2506,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                 instrument={member.instrument}
                                                 uniform={uniform || DEFAULT_UNIFORMS[0]}
                                                 appearance={member.appearance}
-                                                isPlaying={!isPaused}
+                                                isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                 isMarching={isMarchingNow}
                                                 pose={getMemberRhythmPose(member.instrument)}
                                                 scale={0.9} 
@@ -2311,7 +2533,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                             instrument={member.instrument}
                                                             uniform={uniform || DEFAULT_UNIFORMS[0]}
                                                             appearance={member.appearance}
-                                                            isPlaying={!isPaused}
+                                                            isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                             isMarching={isMarchingNow}
                                                             pose={getMemberRhythmPose(member.instrument)}
                                                             inStands={isInStandsStage}
@@ -2336,7 +2558,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                         instrument={member.instrument}
                                                         uniform={uniform || DEFAULT_UNIFORMS[0]}
                                                         appearance={member.appearance}
-                                                        isPlaying={!isPaused}
+                                                        isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                         isMarching={isMarchingNow}
                                                         pose={getMemberRhythmPose(member.instrument)}
                                                         scale={0.9} 
@@ -2359,7 +2581,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                         instrument={member.instrument}
                                                         uniform={uniform || DEFAULT_UNIFORMS[0]}
                                                         appearance={member.appearance}
-                                                        isPlaying={!isPaused}
+                                                        isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                         isMarching={isMarchingNow}
                                                         pose={getMemberRhythmPose(member.instrument)}
                                                         scale={0.9} 
@@ -2382,7 +2604,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                         instrument={member.instrument}
                                                         uniform={member.instrument === InstrumentType.MAJORETTE ? (majoretteUniform || uniform || DEFAULT_UNIFORMS[0]) : (guardUniform || uniform || DEFAULT_UNIFORMS[0])}
                                                         appearance={member.appearance}
-                                                        isPlaying={!isPaused}
+                                                        isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                         isMarching={isMarchingNow}
                                                         pose={getMemberRhythmPose(member.instrument)}
                                                         scale={0.9} 
@@ -2406,7 +2628,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                 instrument={member.instrument}
                                                 uniform={dmUniform || uniform || DEFAULT_UNIFORMS[0]}
                                                 appearance={member.appearance}
-                                                isPlaying={!isPaused}
+                                                isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                 isMarching={isMarchingNow}
                                                 pose={getMemberRhythmPose(member.instrument)}
                                                 scale={0.9} 
@@ -2425,7 +2647,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                 instrument={member.instrument}
                                                 uniform={uniform || DEFAULT_UNIFORMS[0]}
                                                 appearance={member.appearance}
-                                                isPlaying={!isPaused}
+                                                isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                 isMarching={isMarchingNow}
                                                 pose={getMemberRhythmPose(member.instrument)}
                                                 scale={0.9} 
@@ -2449,7 +2671,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                 instrument={member.instrument}
                                                 uniform={dmUniform || uniform || DEFAULT_UNIFORMS[0]}
                                                 appearance={member.appearance}
-                                                isPlaying={!isPaused}
+                                                isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                 isMarching={isMarchingNow}
                                                 pose={getMemberRhythmPose(member.instrument)}
                                                 scale={0.9} 
@@ -2474,7 +2696,7 @@ export const RhythmGame: React.FC<RhythmGameProps> = ({
                                                 instrument={member.instrument}
                                                 uniform={member.instrument === InstrumentType.MAJORETTE ? (majoretteUniform || uniform || DEFAULT_UNIFORMS[0]) : (guardUniform || uniform || DEFAULT_UNIFORMS[0])}
                                                 appearance={member.appearance}
-                                                isPlaying={!isPaused}
+                                                isPlaying={!isPaused && !massBandWaiting && (!isMassBand || massBandConfig?.memberGates[member.id] !== 'DROPPED')}
                                                 isMarching={isMarchingNow}
                                                 pose={getMemberRhythmPose(member.instrument)}
                                                 scale={0.9} 

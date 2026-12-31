@@ -2,28 +2,10 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ===============================================================
-    // Assumed Data Model
-    // ===============================================================
-    //
-    // Collection: users/{userId}
-    // Fields: uid (string, req), displayName (string, req), email (string, req),
-    //         photoURL (string, opt), bio (string, opt), createdAt (number, opt)
-    //
-    // Collection: usernames/{username}
-    // Fields: uid (string, req)
-    //
-    // Collection: community_bands/{userId}
-    // Fields: uid, bandName, directorName, style, reputation, fans,
-    //         bandData (string <= 900000 bytes), updatedAt (number)
-    //
-    // Collection: user_saves/{userId}
-    // Fields: uid (string), saveData (string <= 900000 bytes), updatedAt (number)
-    //
-    // Collection: shared_saves/{code}  (code matches ^[A-Z0-9]{6}$)
-    // Fields: code (string == path code), saveData (string <= 900000 bytes), createdAt (number)
-    //
-    // ===============================================================
+    // Pillar 4 Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
 
     // ===============================================================
     // Helper Functions
@@ -41,7 +23,38 @@ service cloud.firestore {
     }
 
     function isValidUsernameKey(username) {
-      return username is string && username.size() > 0 && username.size() <= 100 && !username.matches('.*[/].*');
+      return username is string &&
+             username.size() >= 3 &&
+             username.size() <= 24 &&
+             username.matches('^[a-z0-9_]{3,24}$');
+    }
+
+    function isValidUsernameMixed(username) {
+      return username is string &&
+             username.size() >= 3 &&
+             username.size() <= 24 &&
+             username.matches('^[a-zA-Z0-9_]{3,24}$');
+    }
+
+    function isValidGameId(gameId) {
+      return gameId is string &&
+             gameId.size() >= 2 &&
+             gameId.size() <= 40 &&
+             gameId.matches('^[a-z0-9\\-]{2,40}$');
+    }
+
+    function isValidStudioSaveId(saveId) {
+      return saveId is string &&
+             saveId.size() >= 5 &&
+             saveId.size() <= 170 &&
+             saveId.matches('^[a-zA-Z0-9_\\-]+__[a-z0-9\\-]{2,40}$');
+    }
+
+    function isValidCompositeId(docId) {
+      return docId is string &&
+             docId.size() >= 5 &&
+             docId.size() <= 260 &&
+             docId.matches('^[a-zA-Z0-9_\\-]+__[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidShareCode(code) {
@@ -56,33 +69,351 @@ service cloud.firestore {
       return request.resource.data.keys().hasAll(fields);
     }
 
-    function isValidEmail(email) {
-      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    function isValidEmailOrEmptyForAnon(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             (
+               email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$") ||
+               (email == "" && request.auth.token.firebase.sign_in_provider == 'anonymous')
+             );
     }
 
     function isValidUser() {
-      return hasOnlyAllowedFields(['uid', 'displayName', 'email', 'photoURL', 'bio', 'createdAt']) &&
+      return hasOnlyAllowedFields([
+               'uid', 'username', 'usernameLower', 'displayName', 'email',
+               'photoURL', 'bio', 'isGuest', 'createdAt', 'updatedAt'
+             ]) &&
              hasRequiredFields(['uid', 'displayName', 'email']) &&
              request.resource.data.uid == request.auth.uid &&
              request.resource.data.displayName is string &&
              request.resource.data.displayName.size() > 0 &&
              request.resource.data.displayName.size() <= 100 &&
-             isValidEmail(request.resource.data.email) &&
+             isValidEmailOrEmptyForAnon(request.resource.data.email) &&
+             (!('username' in request.resource.data) || isValidUsernameMixed(request.resource.data.username)) &&
+             (!('usernameLower' in request.resource.data) || isValidUsernameKey(request.resource.data.usernameLower)) &&
              (!('photoURL' in request.resource.data) || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 1000)) &&
              (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 500)) &&
-             (!('createdAt' in request.resource.data) || request.resource.data.createdAt is number);
+             (!('isGuest' in request.resource.data) || request.resource.data.isGuest is bool) &&
+             (!('createdAt' in request.resource.data) || request.resource.data.createdAt is number) &&
+             (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is number);
+    }
+
+    function isValidSizzlBrickProfile() {
+      return hasOnlyAllowedFields([
+               'uid', 'username', 'usernameLower', 'displayName', 'photoURL',
+               'bio', 'activeGameId', 'gamesPlayed', 'upgradedFromGuest',
+               'trophyCount', 'championships', 'leagueHonors',
+               'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'uid', 'username', 'usernameLower', 'displayName', 'photoURL',
+               'activeGameId', 'gamesPlayed', 'createdAt', 'updatedAt'
+             ]) &&
+             request.resource.data.uid == request.auth.uid &&
+             isValidUsernameMixed(request.resource.data.username) &&
+             isValidUsernameKey(request.resource.data.usernameLower) &&
+             request.resource.data.displayName is string &&
+             request.resource.data.displayName.size() > 0 &&
+             request.resource.data.displayName.size() <= 40 &&
+             request.resource.data.photoURL is string &&
+             request.resource.data.photoURL.size() <= 1000 &&
+             (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 280)) &&
+             isValidGameId(request.resource.data.activeGameId) &&
+             request.resource.data.gamesPlayed is list &&
+             request.resource.data.gamesPlayed.size() > 0 &&
+             request.resource.data.gamesPlayed.size() <= 25 &&
+             isValidGameId(request.resource.data.gamesPlayed[0]) &&
+             (!('upgradedFromGuest' in request.resource.data) || request.resource.data.upgradedFromGuest is bool) &&
+             (!('trophyCount' in request.resource.data) || (request.resource.data.trophyCount is number && request.resource.data.trophyCount >= 0 && request.resource.data.trophyCount <= 1000)) &&
+             (!('championships' in request.resource.data) || (request.resource.data.championships is number && request.resource.data.championships >= 0 && request.resource.data.championships <= 200)) &&
+             (!('leagueHonors' in request.resource.data) || (request.resource.data.leagueHonors is list && request.resource.data.leagueHonors.size() <= 12 && (request.resource.data.leagueHonors.size() == 0 || (request.resource.data.leagueHonors[0] is string && request.resource.data.leagueHonors[0].size() <= 100)))) &&
+             request.resource.data.createdAt is number &&
+             request.resource.data.updatedAt is number;
     }
 
     function isValidUsernameRecord() {
-      return hasOnlyAllowedFields(['uid']) &&
+      return hasOnlyAllowedFields(['uid', 'updatedAt']) &&
              hasRequiredFields(['uid']) &&
-             request.resource.data.uid == request.auth.uid;
+             request.resource.data.uid == request.auth.uid &&
+             (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is number);
+    }
+
+    function isValidStudioGameSave(saveId) {
+      return hasOnlyAllowedFields(['uid', 'gameId', 'gameTitle', 'saveData', 'summary', 'updatedAt']) &&
+             hasRequiredFields(['uid', 'gameId', 'gameTitle', 'saveData', 'updatedAt']) &&
+             request.resource.data.uid == request.auth.uid &&
+             isValidGameId(request.resource.data.gameId) &&
+             saveId == (request.auth.uid + '__' + request.resource.data.gameId) &&
+             request.resource.data.gameTitle is string &&
+             request.resource.data.gameTitle.size() > 0 &&
+             request.resource.data.gameTitle.size() <= 80 &&
+             request.resource.data.saveData is string &&
+             request.resource.data.saveData.size() > 0 &&
+             request.resource.data.saveData.size() <= 900000 &&
+             (!('summary' in request.resource.data) || (request.resource.data.summary is string && request.resource.data.summary.size() <= 200)) &&
+             request.resource.data.updatedAt is number;
+    }
+
+    // Online League Helpers
+    function leagueParent(leagueId) {
+      return get(/databases/$(database)/documents/online_leagues/$(leagueId));
+    }
+
+    function isLeagueCommissioner(leagueId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+             leagueParent(leagueId).data.commissionerUid == request.auth.uid;
+    }
+
+    function isLeagueParticipant(leagueId) {
+      return isAuthenticated() &&
+             (
+               isLeagueCommissioner(leagueId) ||
+               exists(/databases/$(database)/documents/online_leagues/$(leagueId)/teams/$(request.auth.uid))
+             );
+    }
+
+    function isValidOnlineLeague(leagueId) {
+      return hasOnlyAllowedFields([
+               'leagueId', 'name', 'visibility', 'inviteCode', 'commissionerUid',
+               'commissionerUsername', 'status', 'currentWeek', 'totalWeeks',
+               'maxTeams', 'memberCount', 'weekDeadlineAt', 'championBandName',
+               'championUid', 'spotlightSummary', 'rivalryHeadline', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'leagueId', 'name', 'visibility', 'inviteCode', 'commissionerUid',
+               'commissionerUsername', 'status', 'currentWeek', 'totalWeeks',
+               'maxTeams', 'memberCount', 'createdAt', 'updatedAt'
+             ]) &&
+             request.resource.data.leagueId == leagueId &&
+             request.resource.data.name is string &&
+             request.resource.data.name.size() >= 3 &&
+             request.resource.data.name.size() <= 60 &&
+             request.resource.data.visibility in ['PUBLIC', 'PRIVATE'] &&
+             request.resource.data.inviteCode is string &&
+             (
+               (request.resource.data.visibility == 'PUBLIC' && (request.resource.data.inviteCode == '' || isValidShareCode(request.resource.data.inviteCode))) ||
+               (request.resource.data.visibility == 'PRIVATE' && isValidShareCode(request.resource.data.inviteCode))
+             ) &&
+             request.resource.data.commissionerUid is string &&
+             isValidId(request.resource.data.commissionerUid) &&
+             request.resource.data.commissionerUsername is string &&
+             request.resource.data.commissionerUsername.size() > 0 &&
+             request.resource.data.commissionerUsername.size() <= 24 &&
+             request.resource.data.status in ['RECRUITING', 'ACTIVE', 'CHAMPIONSHIP', 'COMPLETED'] &&
+             request.resource.data.currentWeek is number &&
+             request.resource.data.currentWeek >= 1 &&
+             request.resource.data.currentWeek <= 12 &&
+             request.resource.data.totalWeeks is number &&
+             request.resource.data.totalWeeks >= 4 &&
+             request.resource.data.totalWeeks <= 10 &&
+             request.resource.data.maxTeams is number &&
+             request.resource.data.maxTeams >= 4 &&
+             request.resource.data.maxTeams <= 16 &&
+             request.resource.data.memberCount is number &&
+             request.resource.data.memberCount >= 1 &&
+             request.resource.data.memberCount <= request.resource.data.maxTeams &&
+             (!('weekDeadlineAt' in request.resource.data) || request.resource.data.weekDeadlineAt is number) &&
+             (!('championBandName' in request.resource.data) || (request.resource.data.championBandName is string && request.resource.data.championBandName.size() <= 80)) &&
+             (!('championUid' in request.resource.data) || (request.resource.data.championUid is string && request.resource.data.championUid.size() <= 128)) &&
+             (!('spotlightSummary' in request.resource.data) || (request.resource.data.spotlightSummary is string && request.resource.data.spotlightSummary.size() <= 240)) &&
+             (!('rivalryHeadline' in request.resource.data) || (request.resource.data.rivalryHeadline is string && request.resource.data.rivalryHeadline.size() <= 240)) &&
+             request.resource.data.createdAt is number &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isValidLeagueInvite(code) {
+      return hasOnlyAllowedFields(['code', 'leagueId', 'leagueName', 'visibility', 'commissionerUid', 'createdAt']) &&
+             hasRequiredFields(['code', 'leagueId', 'leagueName', 'visibility', 'commissionerUid', 'createdAt']) &&
+             request.resource.data.code == code &&
+             isValidId(request.resource.data.leagueId) &&
+             request.resource.data.leagueId.size() <= 80 &&
+             request.resource.data.leagueName is string &&
+             request.resource.data.leagueName.size() > 0 &&
+             request.resource.data.leagueName.size() <= 60 &&
+             request.resource.data.visibility in ['PUBLIC', 'PRIVATE'] &&
+             request.resource.data.commissionerUid == request.auth.uid &&
+             request.resource.data.createdAt is number;
+    }
+
+    function isValidUserLeagueEntry(entryId) {
+      return hasOnlyAllowedFields(['uid', 'leagueId', 'leagueName', 'bandName', 'visibility', 'inviteCode', 'role', 'joinedAt', 'updatedAt']) &&
+             hasRequiredFields(['uid', 'leagueId', 'leagueName', 'bandName', 'visibility', 'role', 'joinedAt', 'updatedAt']) &&
+             request.resource.data.uid == request.auth.uid &&
+             isValidId(request.resource.data.leagueId) &&
+             request.resource.data.leagueId.size() <= 80 &&
+             entryId == (request.auth.uid + '__' + request.resource.data.leagueId) &&
+             request.resource.data.leagueName is string &&
+             request.resource.data.leagueName.size() > 0 &&
+             request.resource.data.leagueName.size() <= 60 &&
+             request.resource.data.bandName is string &&
+             request.resource.data.bandName.size() > 0 &&
+             request.resource.data.bandName.size() <= 80 &&
+             request.resource.data.visibility in ['PUBLIC', 'PRIVATE'] &&
+             (!('inviteCode' in request.resource.data) || (request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() <= 6)) &&
+             request.resource.data.role in ['COMMISSIONER', 'MEMBER'] &&
+             request.resource.data.joinedAt is number &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isValidLeagueTeam(leagueId, teamId) {
+      return hasOnlyAllowedFields([
+               'teamId', 'leagueId', 'ownerUid', 'isCpu', 'joinInviteCode',
+               'username', 'displayName', 'photoURL', 'bandName', 'schoolName',
+               'mascot', 'style', 'primaryColor', 'secondaryColor',
+               'ovrSkill', 'rosterSize', 'lastWeekPrepDone', 'prepPracticeScore',
+               'prepRecruitScore', 'prepShowScore', 'showTheme', 'showSongTitle',
+               'showComplexity', 'rivalTeamId', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'teamId', 'leagueId', 'ownerUid', 'isCpu', 'username',
+               'displayName', 'bandName', 'schoolName', 'style',
+               'primaryColor', 'secondaryColor', 'ovrSkill', 'rosterSize',
+               'lastWeekPrepDone', 'prepPracticeScore', 'prepRecruitScore',
+               'prepShowScore', 'updatedAt'
+             ]) &&
+             request.resource.data.teamId == teamId &&
+             request.resource.data.leagueId == leagueId &&
+             request.resource.data.ownerUid is string &&
+             isValidId(request.resource.data.ownerUid) &&
+             request.resource.data.isCpu is bool &&
+             (!('joinInviteCode' in request.resource.data) || (request.resource.data.joinInviteCode is string && request.resource.data.joinInviteCode.size() <= 6)) &&
+             request.resource.data.username is string &&
+             request.resource.data.username.size() > 0 &&
+             request.resource.data.username.size() <= 24 &&
+             request.resource.data.displayName is string &&
+             request.resource.data.displayName.size() > 0 &&
+             request.resource.data.displayName.size() <= 40 &&
+             (!('photoURL' in request.resource.data) || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 1000)) &&
+             request.resource.data.bandName is string &&
+             request.resource.data.bandName.size() > 0 &&
+             request.resource.data.bandName.size() <= 80 &&
+             request.resource.data.schoolName is string &&
+             request.resource.data.schoolName.size() > 0 &&
+             request.resource.data.schoolName.size() <= 80 &&
+             (!('mascot' in request.resource.data) || (request.resource.data.mascot is string && request.resource.data.mascot.size() <= 40)) &&
+             request.resource.data.style is string &&
+             request.resource.data.style.size() > 0 &&
+             request.resource.data.style.size() <= 40 &&
+             request.resource.data.primaryColor is string &&
+             request.resource.data.primaryColor.size() >= 4 &&
+             request.resource.data.primaryColor.size() <= 20 &&
+             request.resource.data.secondaryColor is string &&
+             request.resource.data.secondaryColor.size() >= 4 &&
+             request.resource.data.secondaryColor.size() <= 20 &&
+             request.resource.data.ovrSkill is number &&
+             request.resource.data.ovrSkill >= 10 &&
+             request.resource.data.ovrSkill <= 100 &&
+             request.resource.data.rosterSize is number &&
+             request.resource.data.rosterSize >= 10 &&
+             request.resource.data.rosterSize <= 250 &&
+             request.resource.data.lastWeekPrepDone is number &&
+             request.resource.data.lastWeekPrepDone >= 0 &&
+             request.resource.data.lastWeekPrepDone <= 12 &&
+             request.resource.data.prepPracticeScore is number &&
+             request.resource.data.prepPracticeScore >= 0 &&
+             request.resource.data.prepPracticeScore <= 100 &&
+             request.resource.data.prepRecruitScore is number &&
+             request.resource.data.prepRecruitScore >= 0 &&
+             request.resource.data.prepRecruitScore <= 100 &&
+             request.resource.data.prepShowScore is number &&
+             request.resource.data.prepShowScore >= 0 &&
+             request.resource.data.prepShowScore <= 100 &&
+             (!('showTheme' in request.resource.data) || (request.resource.data.showTheme is string && request.resource.data.showTheme.size() <= 80)) &&
+             (!('showSongTitle' in request.resource.data) || (request.resource.data.showSongTitle is string && request.resource.data.showSongTitle.size() <= 80)) &&
+             (!('showComplexity' in request.resource.data) || (request.resource.data.showComplexity is number && request.resource.data.showComplexity >= 0 && request.resource.data.showComplexity <= 100)) &&
+             (!('rivalTeamId' in request.resource.data) || (request.resource.data.rivalTeamId is string && request.resource.data.rivalTeamId.size() <= 128)) &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isValidLeagueMatchup(leagueId, matchupId) {
+      return hasOnlyAllowedFields([
+               'matchupId', 'leagueId', 'week', 'isChampionship',
+               'homeTeamId', 'awayTeamId', 'homeOwnerUid', 'awayOwnerUid',
+               'homeBandName', 'awayBandName', 'homeIsCpu', 'awayIsCpu',
+               'homeScore', 'awayScore', 'homePrepBonus', 'awayPrepBonus',
+               'homeAccuracy', 'awayAccuracy', 'homeSongTitle', 'awaySongTitle',
+               'homeSubmitted', 'awaySubmitted', 'homeAutoCpu', 'awayAutoCpu',
+               'winnerTeamId', 'status', 'rivalryBoost', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'matchupId', 'leagueId', 'week', 'isChampionship',
+               'homeTeamId', 'awayTeamId', 'homeOwnerUid', 'awayOwnerUid',
+               'homeBandName', 'awayBandName', 'homeIsCpu', 'awayIsCpu',
+               'homeScore', 'awayScore', 'homeSubmitted', 'awaySubmitted',
+               'winnerTeamId', 'status', 'updatedAt'
+             ]) &&
+             request.resource.data.matchupId == matchupId &&
+             request.resource.data.leagueId == leagueId &&
+             request.resource.data.week is number &&
+             request.resource.data.week >= 1 &&
+             request.resource.data.week <= 12 &&
+             request.resource.data.isChampionship is bool &&
+             isValidId(request.resource.data.homeTeamId) &&
+             isValidId(request.resource.data.awayTeamId) &&
+             isValidId(request.resource.data.homeOwnerUid) &&
+             isValidId(request.resource.data.awayOwnerUid) &&
+             request.resource.data.homeBandName is string &&
+             request.resource.data.homeBandName.size() <= 80 &&
+             request.resource.data.awayBandName is string &&
+             request.resource.data.awayBandName.size() <= 80 &&
+             request.resource.data.homeIsCpu is bool &&
+             request.resource.data.awayIsCpu is bool &&
+             request.resource.data.homeScore is number &&
+             request.resource.data.homeScore >= 0 &&
+             request.resource.data.homeScore <= 1000000 &&
+             request.resource.data.awayScore is number &&
+             request.resource.data.awayScore >= 0 &&
+             request.resource.data.awayScore <= 1000000 &&
+             (!('homePrepBonus' in request.resource.data) || request.resource.data.homePrepBonus is number) &&
+             (!('awayPrepBonus' in request.resource.data) || request.resource.data.awayPrepBonus is number) &&
+             (!('homeAccuracy' in request.resource.data) || request.resource.data.homeAccuracy is number) &&
+             (!('awayAccuracy' in request.resource.data) || request.resource.data.awayAccuracy is number) &&
+             (!('homeSongTitle' in request.resource.data) || (request.resource.data.homeSongTitle is string && request.resource.data.homeSongTitle.size() <= 80)) &&
+             (!('awaySongTitle' in request.resource.data) || (request.resource.data.awaySongTitle is string && request.resource.data.awaySongTitle.size() <= 80)) &&
+             request.resource.data.homeSubmitted is bool &&
+             request.resource.data.awaySubmitted is bool &&
+             (!('homeAutoCpu' in request.resource.data) || request.resource.data.homeAutoCpu is bool) &&
+             (!('awayAutoCpu' in request.resource.data) || request.resource.data.awayAutoCpu is bool) &&
+             request.resource.data.winnerTeamId is string &&
+             request.resource.data.winnerTeamId.size() <= 128 &&
+             request.resource.data.status in ['PENDING', 'FINAL'] &&
+             (!('rivalryBoost' in request.resource.data) || request.resource.data.rivalryBoost is bool) &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isValidFriendEdge(edgeId) {
+      return hasOnlyAllowedFields([
+               'uid', 'targetUid', 'relation', 'targetUsername',
+               'targetDisplayName', 'targetPhotoURL', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'uid', 'targetUid', 'relation', 'targetUsername',
+               'targetDisplayName', 'createdAt', 'updatedAt'
+             ]) &&
+             request.resource.data.uid == request.auth.uid &&
+             isValidId(request.resource.data.targetUid) &&
+             request.resource.data.targetUid != request.auth.uid &&
+             edgeId == (request.auth.uid + '__' + request.resource.data.targetUid) &&
+             request.resource.data.relation in ['FRIEND', 'RIVAL'] &&
+             isValidUsernameMixed(request.resource.data.targetUsername) &&
+             request.resource.data.targetDisplayName is string &&
+             request.resource.data.targetDisplayName.size() > 0 &&
+             request.resource.data.targetDisplayName.size() <= 40 &&
+             (!('targetPhotoURL' in request.resource.data) || (request.resource.data.targetPhotoURL is string && request.resource.data.targetPhotoURL.size() <= 1000)) &&
+             request.resource.data.createdAt is number &&
+             request.resource.data.updatedAt is number;
     }
 
     function isValidCommunityBand() {
-      return hasOnlyAllowedFields(['uid', 'bandName', 'directorName', 'style', 'reputation', 'fans', 'bandData', 'updatedAt']) &&
+      return hasOnlyAllowedFields([
+               'uid', 'username', 'photoURL', 'bandName', 'directorName',
+               'style', 'reputation', 'fans', 'bandData', 'updatedAt'
+             ]) &&
              hasRequiredFields(['uid', 'bandName', 'directorName', 'style', 'reputation', 'fans', 'bandData', 'updatedAt']) &&
              request.resource.data.uid == request.auth.uid &&
+             (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.size() <= 24)) &&
+             (!('photoURL' in request.resource.data) || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 1000)) &&
              request.resource.data.bandName is string &&
              request.resource.data.bandName.size() > 0 &&
              request.resource.data.bandName.size() <= 120 &&
@@ -120,30 +451,321 @@ service cloud.firestore {
              request.resource.data.createdAt is number;
     }
 
+    // Phase 3 & Cross-Game School Locker Validators
+    function isValidSizzlBrickSchool(schoolId) {
+      return hasOnlyAllowedFields([
+               'schoolId', 'ownerUid', 'ownerUsername', 'schoolName', 'schoolType',
+               'mascot', 'location', 'foundingYear', 'primaryColor', 'secondaryColor',
+               'logoText', 'bandName', 'schoolStyle', 'bannerQuote', 'sourceGame',
+               'shareCode', 'isPublic', 'legacyBadges', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'schoolId', 'ownerUid', 'ownerUsername', 'schoolName', 'schoolType',
+               'mascot', 'primaryColor', 'secondaryColor', 'sourceGame',
+               'isPublic', 'createdAt', 'updatedAt'
+             ]) &&
+             request.resource.data.schoolId == schoolId &&
+             request.resource.data.ownerUid == request.auth.uid &&
+             schoolId.split('__')[0] == request.auth.uid &&
+             request.resource.data.ownerUsername is string &&
+             request.resource.data.ownerUsername.size() > 0 &&
+             request.resource.data.ownerUsername.size() <= 24 &&
+             request.resource.data.schoolName is string &&
+             request.resource.data.schoolName.size() >= 2 &&
+             request.resource.data.schoolName.size() <= 80 &&
+             request.resource.data.schoolType in ['College', 'High School'] &&
+             request.resource.data.mascot is string &&
+             request.resource.data.mascot.size() <= 40 &&
+             (!('location' in request.resource.data) || (request.resource.data.location is string && request.resource.data.location.size() <= 80)) &&
+             (!('foundingYear' in request.resource.data) || (request.resource.data.foundingYear is number && request.resource.data.foundingYear >= 1700 && request.resource.data.foundingYear <= 2100)) &&
+             request.resource.data.primaryColor is string &&
+             request.resource.data.primaryColor.size() >= 4 &&
+             request.resource.data.primaryColor.size() <= 20 &&
+             request.resource.data.secondaryColor is string &&
+             request.resource.data.secondaryColor.size() >= 4 &&
+             request.resource.data.secondaryColor.size() <= 20 &&
+             (!('logoText' in request.resource.data) || (request.resource.data.logoText is string && request.resource.data.logoText.size() <= 8)) &&
+             (!('bandName' in request.resource.data) || (request.resource.data.bandName is string && request.resource.data.bandName.size() <= 80)) &&
+             (!('schoolStyle' in request.resource.data) || (request.resource.data.schoolStyle is string && request.resource.data.schoolStyle.size() <= 40)) &&
+             (!('bannerQuote' in request.resource.data) || (request.resource.data.bannerQuote is string && request.resource.data.bannerQuote.size() <= 140)) &&
+             isValidGameId(request.resource.data.sourceGame) &&
+             (!('shareCode' in request.resource.data) || (request.resource.data.shareCode is string && (request.resource.data.shareCode == '' || isValidShareCode(request.resource.data.shareCode)))) &&
+             request.resource.data.isPublic is bool &&
+             (!('legacyBadges' in request.resource.data) || (request.resource.data.legacyBadges is list && request.resource.data.legacyBadges.size() <= 8 && (request.resource.data.legacyBadges.size() == 0 || (request.resource.data.legacyBadges[0] is string && request.resource.data.legacyBadges[0].size() <= 60)))) &&
+             request.resource.data.createdAt is number &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isValidSchoolCodeRecord(code) {
+      return hasOnlyAllowedFields([
+               'code', 'ownerUid', 'ownerUsername', 'schoolName', 'schoolType',
+               'mascot', 'location', 'foundingYear', 'primaryColor', 'secondaryColor',
+               'logoText', 'bandName', 'schoolStyle', 'bannerQuote', 'sourceGame', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'code', 'ownerUid', 'ownerUsername', 'schoolName', 'schoolType',
+               'mascot', 'primaryColor', 'secondaryColor', 'sourceGame', 'createdAt'
+             ]) &&
+             request.resource.data.code == code &&
+             request.resource.data.ownerUid == request.auth.uid &&
+             request.resource.data.ownerUsername is string &&
+             request.resource.data.ownerUsername.size() > 0 &&
+             request.resource.data.ownerUsername.size() <= 24 &&
+             request.resource.data.schoolName is string &&
+             request.resource.data.schoolName.size() >= 2 &&
+             request.resource.data.schoolName.size() <= 80 &&
+             request.resource.data.schoolType in ['College', 'High School'] &&
+             request.resource.data.mascot is string &&
+             request.resource.data.mascot.size() <= 40 &&
+             (!('location' in request.resource.data) || (request.resource.data.location is string && request.resource.data.location.size() <= 80)) &&
+             (!('foundingYear' in request.resource.data) || (request.resource.data.foundingYear is number && request.resource.data.foundingYear >= 1700 && request.resource.data.foundingYear <= 2100)) &&
+             request.resource.data.primaryColor is string &&
+             request.resource.data.primaryColor.size() >= 4 &&
+             request.resource.data.primaryColor.size() <= 20 &&
+             request.resource.data.secondaryColor is string &&
+             request.resource.data.secondaryColor.size() >= 4 &&
+             request.resource.data.secondaryColor.size() <= 20 &&
+             (!('logoText' in request.resource.data) || (request.resource.data.logoText is string && request.resource.data.logoText.size() <= 8)) &&
+             (!('bandName' in request.resource.data) || (request.resource.data.bandName is string && request.resource.data.bandName.size() <= 80)) &&
+             (!('schoolStyle' in request.resource.data) || (request.resource.data.schoolStyle is string && request.resource.data.schoolStyle.size() <= 40)) &&
+             (!('bannerQuote' in request.resource.data) || (request.resource.data.bannerQuote is string && request.resource.data.bannerQuote.size() <= 140)) &&
+             isValidGameId(request.resource.data.sourceGame) &&
+             request.resource.data.createdAt is number;
+    }
+
+    function isValidLeagueReaction(leagueId, reactionId) {
+      return hasOnlyAllowedFields([
+               'reactionId', 'leagueId', 'matchupId', 'authorUid', 'authorUsername',
+               'authorDisplayName', 'authorPhotoURL', 'emote', 'label', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'reactionId', 'leagueId', 'matchupId', 'authorUid', 'authorUsername',
+               'authorDisplayName', 'emote', 'label', 'createdAt'
+             ]) &&
+             request.resource.data.reactionId == reactionId &&
+             request.resource.data.leagueId == leagueId &&
+             isValidId(request.resource.data.matchupId) &&
+             request.resource.data.matchupId.size() <= 80 &&
+             request.resource.data.authorUid == request.auth.uid &&
+             request.resource.data.authorUsername is string &&
+             request.resource.data.authorUsername.size() > 0 &&
+             request.resource.data.authorUsername.size() <= 24 &&
+             request.resource.data.authorDisplayName is string &&
+             request.resource.data.authorDisplayName.size() > 0 &&
+             request.resource.data.authorDisplayName.size() <= 40 &&
+             (!('authorPhotoURL' in request.resource.data) || (request.resource.data.authorPhotoURL is string && request.resource.data.authorPhotoURL.size() <= 1000)) &&
+             request.resource.data.emote in ['FIRE', 'CLAP', 'BRASS', 'DRUM', 'CROWN', 'WAVE'] &&
+             request.resource.data.label is string &&
+             request.resource.data.label.size() > 0 &&
+             request.resource.data.label.size() <= 40 &&
+             request.resource.data.createdAt is number;
+    }
+
+    function isValidLeagueVote(leagueId, voteId) {
+      return hasOnlyAllowedFields([
+               'voteId', 'leagueId', 'matchupId', 'voterUid', 'voterUsername',
+               'voteRole', 'choice', 'weight', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'voteId', 'leagueId', 'matchupId', 'voterUid', 'voterUsername',
+               'voteRole', 'choice', 'weight', 'createdAt', 'updatedAt'
+             ]) &&
+             request.resource.data.voteId == voteId &&
+             request.resource.data.leagueId == leagueId &&
+             isValidId(request.resource.data.matchupId) &&
+             request.resource.data.matchupId.size() <= 80 &&
+             request.resource.data.voterUid == request.auth.uid &&
+             voteId == (request.resource.data.matchupId + '__' + request.auth.uid) &&
+             request.resource.data.voterUsername is string &&
+             request.resource.data.voterUsername.size() > 0 &&
+             request.resource.data.voterUsername.size() <= 24 &&
+             request.resource.data.voteRole in ['FAN', 'JUDGE'] &&
+             request.resource.data.choice in ['HOME', 'AWAY'] &&
+             request.resource.data.weight is number &&
+             (
+               (request.resource.data.voteRole == 'FAN' && request.resource.data.weight == 1) ||
+               (request.resource.data.voteRole == 'JUDGE' && request.resource.data.weight == 2 && isLeagueCommissioner(leagueId))
+             ) &&
+             request.resource.data.createdAt is number &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isNotSelfVote(leagueId, matchupId, choice) {
+      let m = get(/databases/$(database)/documents/online_leagues/$(leagueId)/matchups/$(matchupId)).data;
+      return (choice == 'HOME' && (m.homeIsCpu == true || m.homeOwnerUid != request.auth.uid)) ||
+             (choice == 'AWAY' && (m.awayIsCpu == true || m.awayOwnerUid != request.auth.uid));
+    }
+
+    function isValidLeagueRecruit(leagueId, recruitId) {
+      return hasOnlyAllowedFields([
+               'recruitId', 'leagueId', 'week', 'name', 'instrument', 'hometown',
+               'stars', 'ovrBonus', 'status', 'winnerTeamId', 'winnerBandName',
+               'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'recruitId', 'leagueId', 'week', 'name', 'instrument', 'stars',
+               'ovrBonus', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             request.resource.data.recruitId == recruitId &&
+             request.resource.data.leagueId == leagueId &&
+             request.resource.data.week is number &&
+             request.resource.data.week >= 1 &&
+             request.resource.data.week <= 12 &&
+             request.resource.data.name is string &&
+             request.resource.data.name.size() > 0 &&
+             request.resource.data.name.size() <= 60 &&
+             request.resource.data.instrument is string &&
+             request.resource.data.instrument.size() > 0 &&
+             request.resource.data.instrument.size() <= 40 &&
+             (!('hometown' in request.resource.data) || (request.resource.data.hometown is string && request.resource.data.hometown.size() <= 60)) &&
+             request.resource.data.stars is number &&
+             request.resource.data.stars >= 3 &&
+             request.resource.data.stars <= 5 &&
+             request.resource.data.ovrBonus is number &&
+             request.resource.data.ovrBonus >= 1 &&
+             request.resource.data.ovrBonus <= 12 &&
+             request.resource.data.status in ['OPEN', 'SIGNED'] &&
+             (!('winnerTeamId' in request.resource.data) || (request.resource.data.winnerTeamId is string && request.resource.data.winnerTeamId.size() <= 128)) &&
+             (!('winnerBandName' in request.resource.data) || (request.resource.data.winnerBandName is string && request.resource.data.winnerBandName.size() <= 80)) &&
+             request.resource.data.createdAt is number &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isValidLeagueRecruitBid(leagueId, bidId) {
+      return hasOnlyAllowedFields([
+               'bidId', 'leagueId', 'recruitId', 'bidderUid', 'bidderUsername',
+               'bandName', 'points', 'pitchLabel', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'bidId', 'leagueId', 'recruitId', 'bidderUid', 'bidderUsername',
+               'bandName', 'points', 'pitchLabel', 'updatedAt'
+             ]) &&
+             request.resource.data.bidId == bidId &&
+             request.resource.data.leagueId == leagueId &&
+             isValidId(request.resource.data.recruitId) &&
+             request.resource.data.recruitId.size() <= 80 &&
+             request.resource.data.bidderUid == request.auth.uid &&
+             bidId == (request.resource.data.recruitId + '__' + request.auth.uid) &&
+             request.resource.data.bidderUsername is string &&
+             request.resource.data.bidderUsername.size() > 0 &&
+             request.resource.data.bidderUsername.size() <= 24 &&
+             request.resource.data.bandName is string &&
+             request.resource.data.bandName.size() > 0 &&
+             request.resource.data.bandName.size() <= 80 &&
+             request.resource.data.points is number &&
+             request.resource.data.points >= 5 &&
+             request.resource.data.points <= 100 &&
+             request.resource.data.pitchLabel is string &&
+             request.resource.data.pitchLabel.size() > 0 &&
+             request.resource.data.pitchLabel.size() <= 60 &&
+             request.resource.data.updatedAt is number;
+    }
+
+    function isValidLeagueChatMessage(leagueId, messageId) {
+      return hasOnlyAllowedFields([
+               'messageId', 'leagueId', 'senderUid', 'senderUsername', 'senderDisplayName',
+               'senderPhotoURL', 'kind', 'presetCode', 'text', 'matchupId', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'messageId', 'leagueId', 'senderUid', 'senderUsername', 'senderDisplayName',
+               'kind', 'presetCode', 'text', 'createdAt'
+             ]) &&
+             request.resource.data.messageId == messageId &&
+             request.resource.data.leagueId == leagueId &&
+             request.resource.data.senderUid == request.auth.uid &&
+             request.resource.data.senderUsername is string &&
+             request.resource.data.senderUsername.size() > 0 &&
+             request.resource.data.senderUsername.size() <= 24 &&
+             request.resource.data.senderDisplayName is string &&
+             request.resource.data.senderDisplayName.size() > 0 &&
+             request.resource.data.senderDisplayName.size() <= 40 &&
+             (!('senderPhotoURL' in request.resource.data) || (request.resource.data.senderPhotoURL is string && request.resource.data.senderPhotoURL.size() <= 1000)) &&
+             request.resource.data.kind in ['PRESET', 'EMOTE'] &&
+             request.resource.data.presetCode is string &&
+             request.resource.data.presetCode.size() > 0 &&
+             request.resource.data.presetCode.size() <= 40 &&
+             request.resource.data.text is string &&
+             request.resource.data.text.size() > 0 &&
+             request.resource.data.text.size() <= 100 &&
+             (!('matchupId' in request.resource.data) || (request.resource.data.matchupId is string && request.resource.data.matchupId.size() <= 80)) &&
+             request.resource.data.createdAt is number;
+    }
+
+    function isValidBlockEdge(blockId) {
+      return hasOnlyAllowedFields(['uid', 'targetUid', 'targetUsername', 'createdAt']) &&
+             hasRequiredFields(['uid', 'targetUid', 'targetUsername', 'createdAt']) &&
+             request.resource.data.uid == request.auth.uid &&
+             isValidId(request.resource.data.targetUid) &&
+             request.resource.data.targetUid != request.auth.uid &&
+             blockId == (request.auth.uid + '__' + request.resource.data.targetUid) &&
+             request.resource.data.targetUsername is string &&
+             request.resource.data.targetUsername.size() > 0 &&
+             request.resource.data.targetUsername.size() <= 24 &&
+             request.resource.data.createdAt is number;
+    }
+
+    function isValidReport(reportId) {
+      return hasOnlyAllowedFields([
+               'reportId', 'reporterUid', 'targetUid', 'targetUsername',
+               'leagueId', 'reason', 'context', 'createdAt'
+             ]) &&
+             hasRequiredFields(['reportId', 'reporterUid', 'targetUid', 'reason', 'createdAt']) &&
+             request.resource.data.reportId == reportId &&
+             request.resource.data.reporterUid == request.auth.uid &&
+             isValidId(request.resource.data.targetUid) &&
+             (!('targetUsername' in request.resource.data) || (request.resource.data.targetUsername is string && request.resource.data.targetUsername.size() <= 24)) &&
+             (!('leagueId' in request.resource.data) || (request.resource.data.leagueId is string && request.resource.data.leagueId.size() <= 80)) &&
+             request.resource.data.reason in ['SPAM', 'SPORTSMANSHIP', 'NAME_ABUSE', 'OTHER'] &&
+             (!('context' in request.resource.data) || (request.resource.data.context is string && request.resource.data.context.size() <= 200)) &&
+             request.resource.data.createdAt is number;
+    }
+
     // ===============================================================
-    // Rules
+    // Collection Rules
     // ===============================================================
 
     match /users/{userId} {
-      // Only the owner can read their own profile (contains email)
-      allow read: if isOwner(userId) && isValidId(userId);
+      // Strictly owner-only PII isolation
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
 
-      // Only the owner can create their profile, and it must be valid
       allow create: if isOwner(userId) && isValidId(userId) && isValidUser();
 
-      // Only the owner can update mutable profile fields; uid and createdAt are immutable
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        isValidUser() &&
                        request.resource.data.uid == resource.data.uid &&
                        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt) &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'bio', 'createdAt']);
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'username', 'usernameLower', 'displayName', 'email',
+                         'photoURL', 'bio', 'isGuest', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    match /sizzlbrick_profiles/{userId} {
+      // Public non-PII cross-game identity; no scraping via unrestricted list
+      allow get: if isValidId(userId);
+      allow list: if isAuthenticated() && resource.data.uid == request.auth.uid;
+
+      allow create: if isOwner(userId) && isValidId(userId) && isValidSizzlBrickProfile();
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidSizzlBrickProfile() &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'username', 'usernameLower', 'displayName', 'photoURL',
+                         'bio', 'activeGameId', 'gamesPlayed', 'upgradedFromGuest',
+                         'trophyCount', 'championships', 'leagueHonors', 'updatedAt'
+                       ]);
 
       allow delete: if false;
     }
 
     match /usernames/{username} {
-      // Point lookup only — block listing to prevent scraping all usernames
       allow get: if isValidUsernameKey(username);
       allow list: if false;
 
@@ -157,19 +779,551 @@ service cloud.firestore {
                        resource.data.uid == request.auth.uid;
     }
 
+    match /studio_saves/{saveId} {
+      allow get: if isAuthenticated() &&
+                    isValidStudioSaveId(saveId) &&
+                    saveId.split('__')[0] == request.auth.uid &&
+                    (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.uid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+                       isValidStudioSaveId(saveId) &&
+                       isValidStudioGameSave(saveId);
+
+      allow update: if isAuthenticated() &&
+                       isValidStudioSaveId(saveId) &&
+                       isValidStudioGameSave(saveId) &&
+                       resource.data.uid == request.auth.uid &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.gameId == resource.data.gameId &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'gameTitle', 'saveData', 'summary', 'updatedAt'
+                       ]);
+
+      allow delete: if isAuthenticated() &&
+                       isValidStudioSaveId(saveId) &&
+                       resource.data.uid == request.auth.uid;
+    }
+
+    // Online Leagues (Phase 2)
+    match /online_leagues/{leagueId} {
+      allow get: if isValidId(leagueId) &&
+                    (
+                      resource == null ||
+                      resource.data.visibility == 'PUBLIC' ||
+                      isLeagueParticipant(leagueId)
+                    );
+      allow list: if resource.data.visibility == 'PUBLIC' ||
+                     (isAuthenticated() && resource.data.commissionerUid == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+                       isValidId(leagueId) &&
+                       isValidOnlineLeague(leagueId) &&
+                       request.resource.data.commissionerUid == request.auth.uid &&
+                       request.resource.data.status == 'RECRUITING' &&
+                       request.resource.data.currentWeek == 1;
+
+      allow update: if isAuthenticated() &&
+                       isValidId(leagueId) &&
+                       isValidOnlineLeague(leagueId) &&
+                       resource.data.status != 'COMPLETED' &&
+                       request.resource.data.leagueId == resource.data.leagueId &&
+                       request.resource.data.commissionerUid == resource.data.commissionerUid &&
+                       request.resource.data.visibility == resource.data.visibility &&
+                       request.resource.data.inviteCode == resource.data.inviteCode &&
+                       request.resource.data.totalWeeks == resource.data.totalWeeks &&
+                       request.resource.data.maxTeams == resource.data.maxTeams &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       (
+                         // Action A: Commissioner advances weeks, starts season, seeds CPU count, or updates championship
+                         (
+                           resource.data.commissionerUid == request.auth.uid &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'status', 'currentWeek', 'memberCount', 'weekDeadlineAt',
+                             'championBandName', 'championUid', 'spotlightSummary',
+                             'rivalryHeadline', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action B: Joining member increments memberCount by 1 while recruiting
+                         (
+                           resource.data.status == 'RECRUITING' &&
+                           existsAfter(/databases/$(database)/documents/online_leagues/$(leagueId)/teams/$(request.auth.uid)) &&
+                           request.resource.data.memberCount == resource.data.memberCount + 1 &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'memberCount', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action C: League participant posts spotlight / rivalry headline or locks completed championship
+                         (
+                           isLeagueParticipant(leagueId) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'spotlightSummary', 'rivalryHeadline', 'championBandName',
+                             'championUid', 'status', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAuthenticated() &&
+                       isValidId(leagueId) &&
+                       resource.data.commissionerUid == request.auth.uid &&
+                       resource.data.status == 'RECRUITING';
+
+      match /teams/{teamId} {
+        allow get, list: if isValidId(leagueId) &&
+                           exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                           (
+                             leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                             isLeagueParticipant(leagueId)
+                           );
+
+        allow create: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(teamId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueTeam(leagueId, teamId) &&
+                         (
+                           (
+                             teamId == request.auth.uid &&
+                             request.resource.data.ownerUid == request.auth.uid &&
+                             request.resource.data.isCpu == false &&
+                             (
+                               leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                               request.resource.data.joinInviteCode == leagueParent(leagueId).data.inviteCode
+                             )
+                           ) ||
+                           (
+                             teamId.matches('^cpu_[0-9]+$') &&
+                             request.resource.data.isCpu == true &&
+                             isLeagueCommissioner(leagueId) &&
+                             request.resource.data.ownerUid == request.auth.uid
+                           )
+                         );
+
+        allow update: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(teamId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueTeam(leagueId, teamId) &&
+                         request.resource.data.teamId == resource.data.teamId &&
+                         request.resource.data.leagueId == resource.data.leagueId &&
+                         request.resource.data.ownerUid == resource.data.ownerUid &&
+                         request.resource.data.isCpu == resource.data.isCpu &&
+                         (
+                           (
+                             resource.data.ownerUid == request.auth.uid &&
+                             !resource.data.isCpu &&
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                               'username', 'displayName', 'photoURL', 'bandName', 'schoolName',
+                               'mascot', 'style', 'primaryColor', 'secondaryColor',
+                               'ovrSkill', 'rosterSize', 'lastWeekPrepDone', 'prepPracticeScore',
+                               'prepRecruitScore', 'prepShowScore', 'showTheme', 'showSongTitle',
+                               'showComplexity', 'rivalTeamId', 'updatedAt'
+                             ])
+                           ) ||
+                           (
+                             isLeagueCommissioner(leagueId) &&
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                               'ovrSkill', 'rosterSize', 'lastWeekPrepDone', 'prepPracticeScore',
+                               'prepRecruitScore', 'prepShowScore', 'rivalTeamId', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(teamId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         (
+                           resource.data.ownerUid == request.auth.uid ||
+                           isLeagueCommissioner(leagueId)
+                         );
+      }
+
+      match /matchups/{matchupId} {
+        allow get, list: if isValidId(leagueId) &&
+                           exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                           (
+                             leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                             isLeagueParticipant(leagueId)
+                           );
+
+        allow create: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(matchupId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isLeagueCommissioner(leagueId) &&
+                         isValidLeagueMatchup(leagueId, matchupId);
+
+        allow update: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(matchupId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueMatchup(leagueId, matchupId) &&
+                         resource.data.status != 'FINAL' &&
+                         request.resource.data.matchupId == resource.data.matchupId &&
+                         request.resource.data.leagueId == resource.data.leagueId &&
+                         request.resource.data.week == resource.data.week &&
+                         request.resource.data.isChampionship == resource.data.isChampionship &&
+                         request.resource.data.homeTeamId == resource.data.homeTeamId &&
+                         request.resource.data.awayTeamId == resource.data.awayTeamId &&
+                         request.resource.data.homeOwnerUid == resource.data.homeOwnerUid &&
+                         request.resource.data.awayOwnerUid == resource.data.awayOwnerUid &&
+                         request.resource.data.homeIsCpu == resource.data.homeIsCpu &&
+                         request.resource.data.awayIsCpu == resource.data.awayIsCpu &&
+                         (
+                           request.resource.data.status != 'FINAL' ||
+                           (request.resource.data.homeSubmitted == true && request.resource.data.awaySubmitted == true)
+                         ) &&
+                         (
+                           // Action 1: Home player submits home performance (+ away CPU simulation if awayIsCpu)
+                           (
+                             !resource.data.homeIsCpu &&
+                             resource.data.homeOwnerUid == request.auth.uid &&
+                             request.resource.data.homeSubmitted == true &&
+                             (
+                               resource.data.awayIsCpu ||
+                               (
+                                 request.resource.data.awayScore == resource.data.awayScore &&
+                                 request.resource.data.awaySubmitted == resource.data.awaySubmitted
+                               )
+                             ) &&
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                               'homeScore', 'homePrepBonus', 'homeAccuracy', 'homeSongTitle', 'homeSubmitted',
+                               'awayScore', 'awayPrepBonus', 'awayAccuracy', 'awaySongTitle', 'awaySubmitted', 'awayAutoCpu',
+                               'winnerTeamId', 'status', 'rivalryBoost', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 2: Away player submits away performance (+ home CPU simulation if homeIsCpu)
+                           (
+                             !resource.data.awayIsCpu &&
+                             resource.data.awayOwnerUid == request.auth.uid &&
+                             request.resource.data.awaySubmitted == true &&
+                             (
+                               resource.data.homeIsCpu ||
+                               (
+                                 request.resource.data.homeScore == resource.data.homeScore &&
+                                 request.resource.data.homeSubmitted == resource.data.homeSubmitted
+                               )
+                             ) &&
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                               'awayScore', 'awayPrepBonus', 'awayAccuracy', 'awaySongTitle', 'awaySubmitted',
+                               'homeScore', 'homePrepBonus', 'homeAccuracy', 'homeSongTitle', 'homeSubmitted', 'homeAutoCpu',
+                               'winnerTeamId', 'status', 'rivalryBoost', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 3: Commissioner CPU-runs missed bands on week rollover
+                           (
+                             isLeagueCommissioner(leagueId) &&
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                               'homeScore', 'homePrepBonus', 'homeAccuracy', 'homeSongTitle', 'homeSubmitted', 'homeAutoCpu',
+                               'awayScore', 'awayPrepBonus', 'awayAccuracy', 'awaySongTitle', 'awaySubmitted', 'awayAutoCpu',
+                               'winnerTeamId', 'status', 'rivalryBoost', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(matchupId) &&
+                         isLeagueCommissioner(leagueId);
+      }
+
+      // Phase 3: Live Spectating & Crowd Reactions
+      match /reactions/{reactionId} {
+        allow get, list: if isValidId(leagueId) &&
+                           exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                           (
+                             leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                             isLeagueParticipant(leagueId)
+                           );
+        allow create: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(reactionId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueReaction(leagueId, reactionId) &&
+                         (
+                           leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                           isLeagueParticipant(leagueId)
+                         );
+        allow update: if false;
+        allow delete: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(reactionId) &&
+                         (resource.data.authorUid == request.auth.uid || isLeagueCommissioner(leagueId));
+      }
+
+      // Phase 3: Fan & Judge Voting (no self-voting enforced server-side)
+      match /votes/{voteId} {
+        allow get, list: if isValidId(leagueId) &&
+                           exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                           (
+                             leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                             isLeagueParticipant(leagueId)
+                           );
+        allow create: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidCompositeId(voteId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueVote(leagueId, voteId) &&
+                         (
+                           leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                           isLeagueParticipant(leagueId)
+                         ) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)/matchups/$(request.resource.data.matchupId)) &&
+                         isNotSelfVote(leagueId, request.resource.data.matchupId, request.resource.data.choice);
+        allow update: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidCompositeId(voteId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueVote(leagueId, voteId) &&
+                         resource.data.voterUid == request.auth.uid &&
+                         request.resource.data.voterUid == resource.data.voterUid &&
+                         request.resource.data.matchupId == resource.data.matchupId &&
+                         request.resource.data.voteRole == resource.data.voteRole &&
+                         request.resource.data.createdAt == resource.data.createdAt &&
+                         isNotSelfVote(leagueId, request.resource.data.matchupId, request.resource.data.choice) &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['choice', 'updatedAt']);
+        allow delete: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidCompositeId(voteId) &&
+                         resource.data.voterUid == request.auth.uid;
+      }
+
+      // Phase 3: Star Recruit Battles
+      match /recruits/{recruitId} {
+        allow get, list: if isValidId(leagueId) &&
+                           exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                           (
+                             leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                             isLeagueParticipant(leagueId)
+                           );
+        allow create: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(recruitId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isLeagueCommissioner(leagueId) &&
+                         isValidLeagueRecruit(leagueId, recruitId);
+        allow update: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(recruitId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueRecruit(leagueId, recruitId) &&
+                         resource.data.status != 'SIGNED' &&
+                         isLeagueCommissioner(leagueId) &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                           'status', 'winnerTeamId', 'winnerBandName', 'updatedAt'
+                         ]);
+        allow delete: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(recruitId) &&
+                         isLeagueCommissioner(leagueId);
+      }
+
+      match /recruit_bids/{bidId} {
+        allow get, list: if isValidId(leagueId) &&
+                           exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                           (
+                             leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                             isLeagueParticipant(leagueId)
+                           );
+        allow create: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidCompositeId(bidId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isLeagueParticipant(leagueId) &&
+                         isValidLeagueRecruitBid(leagueId, bidId);
+        allow update: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidCompositeId(bidId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueRecruitBid(leagueId, bidId) &&
+                         resource.data.bidderUid == request.auth.uid &&
+                         request.resource.data.bidderUid == resource.data.bidderUid &&
+                         request.resource.data.recruitId == resource.data.recruitId &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                           'bandName', 'points', 'pitchLabel', 'updatedAt'
+                         ]);
+        allow delete: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidCompositeId(bidId) &&
+                         resource.data.bidderUid == request.auth.uid;
+      }
+
+      // Phase 3: Preset Chat & Emotes
+      match /chat/{messageId} {
+        allow get, list: if isValidId(leagueId) &&
+                           exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                           (
+                             leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                             isLeagueParticipant(leagueId)
+                           );
+        allow create: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(messageId) &&
+                         exists(/databases/$(database)/documents/online_leagues/$(leagueId)) &&
+                         isValidLeagueChatMessage(leagueId, messageId) &&
+                         (
+                           leagueParent(leagueId).data.visibility == 'PUBLIC' ||
+                           isLeagueParticipant(leagueId)
+                         );
+        allow update: if false;
+        allow delete: if isAuthenticated() &&
+                         isValidId(leagueId) &&
+                         isValidId(messageId) &&
+                         (resource.data.senderUid == request.auth.uid || isLeagueCommissioner(leagueId));
+      }
+    }
+
+    match /league_invites/{code} {
+      allow get: if isValidShareCode(code);
+      allow list: if false;
+
+      allow create: if isAuthenticated() &&
+                       isValidShareCode(code) &&
+                       !exists(/databases/$(database)/documents/league_invites/$(code)) &&
+                       isValidLeagueInvite(code);
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+                       isValidShareCode(code) &&
+                       resource.data.commissionerUid == request.auth.uid;
+    }
+
+    match /user_leagues/{entryId} {
+      allow get: if isAuthenticated() &&
+                    isValidCompositeId(entryId) &&
+                    entryId.split('__')[0] == request.auth.uid &&
+                    (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.uid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+                       isValidCompositeId(entryId) &&
+                       isValidUserLeagueEntry(entryId);
+      allow update: if isAuthenticated() &&
+                       isValidCompositeId(entryId) &&
+                       isValidUserLeagueEntry(entryId) &&
+                       resource.data.uid == request.auth.uid &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.leagueId == resource.data.leagueId &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'leagueName', 'bandName', 'role', 'updatedAt'
+                       ]);
+      allow delete: if isAuthenticated() &&
+                       isValidCompositeId(entryId) &&
+                       resource.data.uid == request.auth.uid;
+    }
+
+    match /sizzlbrick_friends/{edgeId} {
+      allow get: if isAuthenticated() &&
+                    isValidCompositeId(edgeId) &&
+                    edgeId.split('__')[0] == request.auth.uid &&
+                    (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.uid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+                       isValidCompositeId(edgeId) &&
+                       isValidFriendEdge(edgeId);
+      allow update: if isAuthenticated() &&
+                       isValidCompositeId(edgeId) &&
+                       isValidFriendEdge(edgeId) &&
+                       resource.data.uid == request.auth.uid &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.targetUid == resource.data.targetUid &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'relation', 'targetUsername', 'targetDisplayName', 'targetPhotoURL', 'updatedAt'
+                       ]);
+      allow delete: if isAuthenticated() &&
+                       isValidCompositeId(edgeId) &&
+                       resource.data.uid == request.auth.uid;
+    }
+
+    // Cross-Game SizzlBrick Series School Locker (The Yard 26 <-> March Madness '26)
+    match /sizzlbrick_schools/{schoolId} {
+      allow get: if isValidCompositeId(schoolId) &&
+                    (
+                      resource == null ||
+                      resource.data.isPublic == true ||
+                      (isAuthenticated() && resource.data.ownerUid == request.auth.uid)
+                    );
+      allow list: if resource.data.isPublic == true ||
+                     (isAuthenticated() && resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+                       isValidCompositeId(schoolId) &&
+                       isValidSizzlBrickSchool(schoolId);
+      allow update: if isAuthenticated() &&
+                       isValidCompositeId(schoolId) &&
+                       isValidSizzlBrickSchool(schoolId) &&
+                       resource.data.ownerUid == request.auth.uid &&
+                       request.resource.data.ownerUid == resource.data.ownerUid &&
+                       request.resource.data.schoolId == resource.data.schoolId &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'ownerUsername', 'schoolName', 'schoolType', 'mascot', 'location',
+                         'foundingYear', 'primaryColor', 'secondaryColor', 'logoText',
+                         'bandName', 'schoolStyle', 'bannerQuote', 'sourceGame',
+                         'shareCode', 'isPublic', 'legacyBadges', 'updatedAt'
+                       ]);
+      allow delete: if isAuthenticated() &&
+                       isValidCompositeId(schoolId) &&
+                       resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /school_codes/{code} {
+      allow get: if isValidShareCode(code);
+      allow list: if false;
+
+      allow create: if isAuthenticated() &&
+                       isValidShareCode(code) &&
+                       !exists(/databases/$(database)/documents/school_codes/$(code)) &&
+                       isValidSchoolCodeRecord(code);
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+                       isValidShareCode(code) &&
+                       resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /sizzlbrick_blocks/{blockId} {
+      allow get: if isAuthenticated() &&
+                    isValidCompositeId(blockId) &&
+                    blockId.split('__')[0] == request.auth.uid &&
+                    (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.uid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+                       isValidCompositeId(blockId) &&
+                       isValidBlockEdge(blockId);
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+                       isValidCompositeId(blockId) &&
+                       resource.data.uid == request.auth.uid;
+    }
+
+    match /sizzlbrick_reports/{reportId} {
+      allow get, list, update, delete: if false;
+      allow create: if isAuthenticated() &&
+                       isValidId(reportId) &&
+                       isValidReport(reportId);
+    }
+
     match /community_bands/{userId} {
-      allow read: if true;
+      allow get: if isValidId(userId);
+      allow list: if resource.data.reputation is number;
       allow create: if isOwner(userId) && isValidId(userId) && isValidCommunityBand();
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        isValidCommunityBand() &&
                        request.resource.data.uid == resource.data.uid &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bandName', 'directorName', 'style', 'reputation', 'fans', 'bandData', 'updatedAt']);
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'username', 'photoURL', 'bandName', 'directorName',
+                         'style', 'reputation', 'fans', 'bandData', 'updatedAt'
+                       ]);
       allow delete: if isOwner(userId) && isValidId(userId);
     }
 
     match /user_saves/{userId} {
-      allow read: if isOwner(userId) && isValidId(userId);
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
       allow create: if isOwner(userId) && isValidId(userId) && isValidUserSave();
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
@@ -180,7 +1334,6 @@ service cloud.firestore {
     }
 
     match /shared_saves/{code} {
-      // Point lookup by exact 6-char share code only — block listing/enumeration
       allow get: if isValidShareCode(code);
       allow list: if false;
 

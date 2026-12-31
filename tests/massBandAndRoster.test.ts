@@ -11,6 +11,7 @@ import {
   computeMassBandMixFromPlayers,
   getEnsembleSectionGain,
   getMassBandSectionGain,
+  getTrackFullDurationSec,
   mapTrackInstrumentToMassBandSection,
 } from '../services/massBandTypes';
 import { setupMassBandServer } from '../server/massBandServer';
@@ -166,6 +167,14 @@ describe('Mass Band WebSocket Room Coordinator', () => {
       throw new Error('Timed out waiting for WebSocket server message');
     };
 
+    // Verify full song duration helper honors M:SS and full sequence lengths > 180s
+    assert.equal(getTrackFullDurationSec({ duration: '3:09', bpm: 70 }), 189);
+    assert.equal(getTrackFullDurationSec({ duration: '1:20', bpm: 100 }), 80);
+    assert.equal(
+      getTrackFullDurationSec({ duration: '0:20', bpm: 120, sequence: [{ notes: new Array(640).fill(1) }] }),
+      80
+    );
+
     const host = await connectClient();
     const guest = await connectClient();
 
@@ -176,11 +185,11 @@ describe('Mass Band WebSocket Room Coordinator', () => {
           roomName: 'Unit Test Party',
           playerName: 'HostCaptain',
           section: 'SNARE',
-          trackId: 't_hype_1',
-          trackTitle: 'Neck (Tribute)',
-          bpm: 100,
+          trackId: 't_hype_drowning',
+          trackTitle: 'Drowning',
+          bpm: 70,
           difficulty: 'medium',
-          durationSec: 45,
+          durationSec: 189,
         })
       );
 
@@ -188,6 +197,7 @@ describe('Mass Band WebSocket Room Coordinator', () => {
         host.messages,
         (m) => m.type === 'room:state'
       )) as Extract<MassBandServerMessage, { type: 'room:state' }>;
+      assert.equal(createdMsg.room.durationSec, 189);
       const code = createdMsg.room.code;
 
       // Host caps SNARE at 1

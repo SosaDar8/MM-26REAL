@@ -10,6 +10,8 @@ import { MiniRadioBar } from './components/MiniRadioBar';
 import { SizzlBrickSplash } from './components/SizzlBrickSplash';
 import { BoardMeeting } from './components/BoardMeeting';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ProfileMenu } from './components/ProfileMenu';
+import { sizzlbrickAccount } from './services/sizzlbrickAccount';
 
 const lazyLoaders = new Set<() => void>();
 
@@ -90,6 +92,7 @@ const DirectorWalkIn = lazyNamed(() => import('./components/DirectorWalkIn'), 'D
 const BusRide = lazyNamed(() => import('./components/BusRide'), 'BusRide');
 const CommunityHub = lazyNamed(() => import('./components/CommunityHub'), 'CommunityHub');
 const MassBandMode = lazyNamed(() => import('./components/MassBandMode'), 'MassBandMode');
+const OnlineLeagueMode = lazyNamed(() => import('./components/OnlineLeagueMode'), 'OnlineLeagueMode');
 const CreatorMenu = lazyNamed(() => import('./components/CreatorMenu'), 'CreatorMenu');
 const ThemeStudioModal = lazyNamed(() => import('./components/ThemeStudioModal'), 'ThemeStudioModal');
 const BandRadioModal = lazyNamed(() => import('./components/BandRadioModal'), 'BandRadioModal');
@@ -106,6 +109,7 @@ import { generateBatchPosts, generatePost } from './services/socialGenerator';
 import { INITIAL_DIRECTOR_MESSAGES, INITIAL_CAREER_MESSAGES, generateRandomMessage, generateCareerContextualReply } from './services/messageGenerator';
 import { soundManager } from './services/soundManager';
 import { getCustomTrackSequence } from './services/musicSequencer';
+import { applySchoolSignatureTracks } from './services/schoolMusicEngine';
 import {
     AUTO_SAVE_KEY,
     buildSessionMusicLibrary,
@@ -117,8 +121,8 @@ import {
 } from './services/saveStorage';
 
 // Helper to generate rich procedural sequences with dedicated compositions for every song and cadence
-const generateProceduralMusic = (category: SongCategory, bpm: number, trackId?: string): SequencerTrack[] => {
-    return getCustomTrackSequence(category, bpm, trackId);
+const generateProceduralMusic = (category: SongCategory, bpm: number, trackId?: string, schoolKey?: string): SequencerTrack[] => {
+    return getCustomTrackSequence(category, bpm, trackId, schoolKey);
 };
 
 const GameScaler: React.FC<{ 
@@ -393,7 +397,11 @@ const loadState = (): GameState => {
       recompactExistingLocalStorageSlots();
 
       // 1. Generate unique music for this session (prevents staleness)
-      const sessionMusic: MusicTrack[] = buildSessionMusicLibrary();
+      const sessionMusic: MusicTrack[] = buildSessionMusicLibrary(undefined, {
+          schoolId: 'col1',
+          schoolName: 'Pixel University',
+          mascot: 'Marchers',
+      });
 
       try {
           const saved = localStorage.getItem(AUTO_SAVE_KEY);
@@ -490,6 +498,22 @@ const loadState = (): GameState => {
                       schoolStyle: school.style,
                       sectionNames: schoolSections
                   };
+                  effectiveMusicLibrary = buildSessionMusicLibrary(parsed.musicLibrary, {
+                      schoolId: school.id,
+                      schoolName: school.name,
+                      bandName: schoolBandName,
+                      mascot: school.mascot,
+                      style: school.style,
+                      drumlineName: schoolSections?.DRUMLINE,
+                  });
+              } else {
+                  effectiveMusicLibrary = buildSessionMusicLibrary(parsed.musicLibrary, {
+                      schoolName: effectiveIdentity.schoolName,
+                      bandName: effectiveBandName,
+                      mascot: effectiveIdentity.mascot,
+                      style: effectiveIdentity.schoolStyle,
+                      drumlineName: (parsed.sectionNames as any)?.DRUMLINE,
+                  });
               }
 
               return { 
@@ -649,11 +673,13 @@ const App: React.FC = () => {
   const [radioTrack, setRadioTrack] = useState<MusicTrack | null>(null);
   const [radioCollapsed, setRadioCollapsed] = useState(false);
   const [showLeagueModal, setShowLeagueModal] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
   const [activeCelebration, setActiveCelebration] = useState<CelebrationPayload | null>(null);
   const [appToast, setAppToast] = useState<{ id: number; title: string; subtitle?: string; tone: 'info' | 'warn' | 'success' } | null>(null);
   const [difficulty, setDifficulty] = useState<'NORMAL' | 'HARD' | 'HACKER'>('NORMAL');
   const [arcadeOpponent, setArcadeOpponent] = useState<string>('Bayou Crest Panthers');
   const [arcadeBattleType, setArcadeBattleType] = useState<'STAND_BATTLE' | 'DRUMLINE'>('STAND_BATTLE');
+  const [onlineLeagueBackPhase, setOnlineLeagueBackPhase] = useState<GamePhase>(GamePhase.TITLE);
   const [phaseRenderKey, setPhaseRenderKey] = useState(0);
 
   useEffect(() => {
@@ -791,7 +817,12 @@ const App: React.FC = () => {
       const isCampusWave = stationId === 'FM_106_5';
       const seq = (track.sequence && track.sequence.length > 0)
           ? track.sequence
-          : getCustomTrackSequence(track.category, track.bpm || 120, track.id);
+          : getCustomTrackSequence(
+                track.category,
+                track.bpm || 120,
+                track.id,
+                track.schoolMusicKey || gameState.career?.schoolId || gameState.identity?.schoolName
+            );
 
       radioStateRef.current.radioPlaying = true;
       radioStateRef.current.activeStationId = stationId;
@@ -857,6 +888,8 @@ const App: React.FC = () => {
       };
       const handleOpenRadio = () => setShowRadioModal(true);
       const handleOpenLeague = () => setShowLeagueModal(true);
+      const handleOpenAccount = () => setShowAccountModal(true);
+      sizzlbrickAccount.init();
       const handleRadioCmd = (e: Event) => {
           const action = (e as CustomEvent<{ action?: string }>)?.detail?.action;
           const cur = radioStateRef.current;
@@ -916,6 +949,7 @@ const App: React.FC = () => {
       window.addEventListener('mf-open-theme-studio', handleOpenStudio);
       window.addEventListener('mf-open-radio', handleOpenRadio);
       window.addEventListener('mf-open-league', handleOpenLeague);
+      window.addEventListener('mf-open-account', handleOpenAccount);
       window.addEventListener('mf-radio-command', handleRadioCmd);
       window.addEventListener('mf-trigger-celebration', handleTriggerCelebration);
       window.addEventListener('mf-app-toast', handleAppToast);
@@ -923,6 +957,7 @@ const App: React.FC = () => {
           window.removeEventListener('mf-open-theme-studio', handleOpenStudio);
           window.removeEventListener('mf-open-radio', handleOpenRadio);
           window.removeEventListener('mf-open-league', handleOpenLeague);
+          window.removeEventListener('mf-open-account', handleOpenAccount);
           window.removeEventListener('mf-radio-command', handleRadioCmd);
           window.removeEventListener('mf-trigger-celebration', handleTriggerCelebration);
           window.removeEventListener('mf-app-toast', handleAppToast);
@@ -962,7 +997,12 @@ const App: React.FC = () => {
               if (trackToResume) {
                   const seq = (trackToResume.sequence && trackToResume.sequence.length > 0)
                       ? trackToResume.sequence
-                      : getCustomTrackSequence(trackToResume.category, trackToResume.bpm || 120, trackToResume.id);
+                      : getCustomTrackSequence(
+                            trackToResume.category,
+                            trackToResume.bpm || 120,
+                            trackToResume.id,
+                            trackToResume.schoolMusicKey || cur.gameState.career?.schoolId || cur.gameState.identity?.schoolName
+                        );
                   soundManager.playRadioTrack(seq, trackToResume.bpm || 120, trackToResume.audioUrl, () => {
                       const c = radioStateRef.current;
                       if (!c.radioPlaying) return;
@@ -1291,7 +1331,7 @@ const App: React.FC = () => {
       }
   };
 
-  const handleStartGame = (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'MASS_BAND' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => {
+  const handleStartGame = (mode: 'DIRECTOR' | 'CAREER' | 'COMMUNITY_HUB' | 'MASS_BAND' | 'ONLINE_LEAGUE' | 'QUICK_PLAY', quickPlayType?: 'STAND_BATTLE' | 'DRUMLINE') => {
       if (mode === 'QUICK_PLAY') {
           const rivals = [
               'Bayou Crest Brass Hurricane',
@@ -1319,6 +1359,11 @@ const App: React.FC = () => {
           soundManager.stopRadio(false);
           setRadioPlaying(false);
           setCurrentPhase(GamePhase.MASS_BAND);
+      } else if (mode === 'ONLINE_LEAGUE') {
+          soundManager.stopRadio(false);
+          setRadioPlaying(false);
+          setOnlineLeagueBackPhase(GamePhase.TITLE);
+          setCurrentPhase(GamePhase.ONLINE_LEAGUE);
       } else {
           setGameState(prev => ({ ...prev, mode: 'DIRECTOR', career: undefined }));
           setCurrentPhase(GamePhase.BOARD_MEETING); 
@@ -1444,6 +1489,17 @@ const App: React.FC = () => {
           identity: { ...identity, sectionNames: identity.sectionNames || prev.sectionNames || { ...DEFAULT_SECTION_NAMES } },
           sectionNames: identity.sectionNames || prev.sectionNames || { ...DEFAULT_SECTION_NAMES },
           bandName: bandName || identity.schoolName + " Band",
+          musicLibrary: applySchoolSignatureTracks(
+              prev.musicLibrary && prev.musicLibrary.length > 0 ? prev.musicLibrary : INITIAL_TRACKS,
+              {
+                  schoolId: SCHOOLS_DATA.find(s => s.name.toLowerCase() === (identity.schoolName || '').toLowerCase())?.id,
+                  schoolName: identity.schoolName,
+                  bandName: bandName || identity.schoolName + " Band",
+                  mascot: identity.mascot,
+                  style: identity.schoolStyle,
+                  drumlineName: identity.sectionNames?.DRUMLINE || prev.sectionNames?.DRUMLINE,
+              }
+          ),
           members: initialLineup || OG_MEMBERS,
           schedule: updatedSchedule,
           uniforms: initialUniform ? [initialUniform] : prev.uniforms,
@@ -1569,10 +1625,20 @@ const App: React.FC = () => {
           dmUniformId: schoolDmUniform.id,
           majoretteUniformId: schoolMajoretteUniform.id,
           guardUniformId: schoolGuardUniform.id,
-          musicLibrary: INITIAL_TRACKS.map(t => ({
-              ...t,
-              sequence: t.category === 'CHANT' ? undefined : generateProceduralMusic(t.category, t.bpm, t.id)
-          })),
+          musicLibrary: applySchoolSignatureTracks(
+              INITIAL_TRACKS.map(t => ({
+                  ...t,
+                  sequence: t.category === 'CHANT' ? undefined : generateProceduralMusic(t.category, t.bpm, t.id)
+              })),
+              {
+                  schoolId: matchedSchool?.id || careerState.schoolId,
+                  schoolName: matchedSchool?.name || identity.schoolName,
+                  bandName: effectiveBandName,
+                  mascot: matchedSchool?.mascot || identity.mascot,
+                  style: matchedSchool?.style || identity.schoolStyle,
+                  drumlineName: matchedSchool?.sectionNames?.DRUMLINE || identity.sectionNames?.DRUMLINE,
+              }
+          ),
           instrumentDesigns: {
               ...DEFAULT_INSTRUMENT_DESIGNS,
               percussion: { ...DEFAULT_INSTRUMENT_DESIGNS.percussion, primaryColor: identity.primaryColor, secondaryColor: identity.secondaryColor },
@@ -2284,6 +2350,9 @@ const App: React.FC = () => {
 
       case GamePhase.MASS_BAND:
           return <MassBandMode gameState={gameState} onBack={() => setCurrentPhase(GamePhase.TITLE)} />;
+
+      case GamePhase.ONLINE_LEAGUE:
+          return <OnlineLeagueMode gameState={gameState} setGameState={setGameState} onBack={() => setCurrentPhase(onlineLeagueBackPhase)} />;
       
       case GamePhase.BOARD_MEETING:
           if (isCareerMode) return <CareerHub gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onStartEvent={handleEventStart} updateCareerState={(u)=>setGameState(p=>({...p, career: {...p.career!, ...u}}))} setGameState={setGameState} />;
@@ -2310,7 +2379,7 @@ const App: React.FC = () => {
       
       case GamePhase.CAREER_HUB: 
           if (!isCareerMode || !gameState.career) {
-              return <Dashboard gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onUpdateName={(n)=>setGameState(p=>({...p, bandName: n}))} onStartEvent={handleEventStart} setGameState={setGameState} />;
+              return <Dashboard gameState={gameState} setPhase={(p) => { const next = p as GamePhase; if (next === GamePhase.ONLINE_LEAGUE) { soundManager.stopRadio(false); setRadioPlaying(false); setOnlineLeagueBackPhase(GamePhase.HOME); } setCurrentPhase(next); }} onUpdateName={(n)=>setGameState(p=>({...p, bandName: n}))} onStartEvent={handleEventStart} setGameState={setGameState} />;
           }
           return <CareerHub gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onStartEvent={handleEventStart} updateCareerState={(u)=>setGameState(p=>({...p, career: {...p.career!, ...u}}))} setGameState={setGameState} />;
       
@@ -2318,7 +2387,7 @@ const App: React.FC = () => {
           if (isCareerMode) {
               return <CareerHub gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onStartEvent={handleEventStart} updateCareerState={(u)=>setGameState(p=>({...p, career: {...p.career!, ...u}}))} setGameState={setGameState} />;
           }
-          return <Dashboard gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onUpdateName={(n)=>setGameState(p=>({...p, bandName: n}))} onStartEvent={handleEventStart} setGameState={setGameState} />;
+          return <Dashboard gameState={gameState} setPhase={(p) => { const next = p as GamePhase; if (next === GamePhase.ONLINE_LEAGUE) { soundManager.stopRadio(false); setRadioPlaying(false); setOnlineLeagueBackPhase(GamePhase.HOME); } setCurrentPhase(next); }} onUpdateName={(n)=>setGameState(p=>({...p, bandName: n}))} onStartEvent={handleEventStart} setGameState={setGameState} />;
       
       case GamePhase.BAND_OFFICE: 
           if (isCareerMode) return <CareerHub gameState={gameState} setPhase={(p) => setCurrentPhase(p as GamePhase)} onStartEvent={handleEventStart} updateCareerState={(u)=>setGameState(p=>({...p, career: {...p.career!, ...u}}))} setGameState={setGameState} />;
@@ -2569,7 +2638,8 @@ const App: React.FC = () => {
           GamePhase.TUTORIAL,
           GamePhase.BAND_OFFICE,
           GamePhase.STAND_BATTLE,
-          GamePhase.MASS_BAND
+          GamePhase.MASS_BAND,
+          GamePhase.ONLINE_LEAGUE
       ];
       return hiddenPhases.includes(currentPhase);
   };
@@ -2857,6 +2927,10 @@ const App: React.FC = () => {
                    </Suspense>
                </ErrorBoundary>
            )}
+            {/* UNIFIED SIZZLBRICK ACCOUNT & CLOUD PASSPORT MODAL */}
+            {showAccountModal && (
+                <ProfileMenu onClose={() => setShowAccountModal(false)} />
+            )}
        </div>
     </GameScaler>
   );

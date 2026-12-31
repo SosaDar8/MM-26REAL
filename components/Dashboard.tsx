@@ -14,6 +14,8 @@ import { getRandomDilemma } from '../services/dilemmaData';
 import { ICONIC_HBCU_QUOTES } from '../services/artAssets';
 import { getPlayerRankFromPoll } from '../services/worldSimEngine';
 import { getDynastyOverview } from '../services/progressionEngine';
+import { SizzlBrickBadge } from './SizzlBrickBadge';
+import { SchoolImportModal } from './SchoolImportModal';
 
 interface DashboardProps {
   gameState: GameState;
@@ -45,6 +47,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
   const [showRebrandModal, setShowRebrandModal] = useState(false);
   const [rebrandTab, setRebrandTab] = useState<RebrandTab>('BAND');
   const [showDrumTuningModal, setShowDrumTuningModal] = useState(false);
+  const [showSchoolLocker, setShowSchoolLocker] = useState(false);
   const [activeDilemma, setActiveDilemma] = useState<BandDilemma | null>(null);
 
   const handleResolveDilemma = (choice: BandDilemmaChoice) => {
@@ -546,6 +549,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
                       BOUTIQUE
                   </span>
               </button>
+              <button 
+                  onClick={() => { setShowSideMenu(false); setShowSchoolLocker(true); }} 
+                  className="w-full text-left p-3 hover:bg-gray-800 text-sm border-l-4 border-transparent hover:border-cyan-400 bg-gray-800/50 rounded flex items-center justify-between"
+              >
+                  <span className="flex items-center gap-2">🏫 School Locker (Yard 26)</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded font-black bg-cyan-600 text-white">
+                      SYNC
+                  </span>
+              </button>
               <div className="p-2 text-xs font-bold text-gray-400 uppercase">Location</div>
               <div className="flex flex-col gap-1 p-2">
                   {(['CAMPUS', 'CITY', 'BANDHALL', 'RESTAURANT'] as const).map(l => (
@@ -626,6 +638,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
               <span>POLL #{getPlayerRankFromPoll(gameState)}</span>
           </button>
           <button 
+              onClick={() => setPhase(GamePhase.ONLINE_LEAGUE)}
+              className="bg-slate-900/90 border-2 border-emerald-400/85 hover:border-emerald-200 text-emerald-300 font-bold px-3 py-1 text-xs shadow-lg flex items-center gap-1.5 cursor-pointer rounded whitespace-nowrap"
+              title="Enter Online Seasonal Leagues with your band and school"
+          >
+              <span>🌐</span>
+              <span>ONLINE LEAGUE</span>
+          </button>
+          <button 
               onClick={() => window.dispatchEvent(new CustomEvent('mf-open-radio'))}
               className="bg-slate-900/90 border-2 border-cyan-400/85 hover:border-cyan-200 text-cyan-300 font-bold px-3 py-1 text-xs shadow-lg flex items-center gap-1.5 cursor-pointer rounded whitespace-nowrap"
               title="Open Yard FM Marching Band Radio Studio"
@@ -633,6 +653,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
               <span>📻</span>
               <span>RADIO</span>
           </button>
+          <SizzlBrickBadge compact className="!py-1" />
           {gameState.settings.difficulty === 'HACKER' && (
               <button 
                   onClick={() => setShowHackerMenu(true)}
@@ -660,7 +681,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
                             ) : schoolLogoGrid ? (
                                 <div className="transform scale-[2] image-pixelated">{renderLogo(32, false)}</div>
                             ) : (
-                                <div className="w-14 h-14 rounded-full border-2 border-black" style={{ backgroundColor: gameState.director.appearance.skinColor }}></div>
+                                <div className="w-14 h-14 rounded-full border-2 border-black" style={{ backgroundColor: gameState.director?.appearance?.skinColor || '#5D4037' }}></div>
                             )}
                         </div>
                     </div>
@@ -1133,6 +1154,35 @@ export const Dashboard: React.FC<DashboardProps> = ({ gameState, setPhase, onUpd
               gameState={gameState}
               onResolve={handleResolveDilemma}
               onClose={() => setActiveDilemma(null)}
+          />
+      )}
+
+      {/* SIZZLEBRICK SCHOOL LOCKER (THE YARD 26 CROSS-GAME SYNC) */}
+      {showSchoolLocker && (
+          <SchoolImportModal
+              initialTab="EXPORT"
+              currentIdentity={gameState.identity}
+              currentBandName={gameState.bandName}
+              onClose={() => setShowSchoolLocker(false)}
+              onImport={(school) => {
+                  setGameState((prev) => ({
+                      ...prev,
+                      bandName: school.bandName || prev.bandName,
+                      identity: {
+                          ...prev.identity,
+                          schoolName: school.schoolName,
+                          schoolType: school.schoolType,
+                          mascot: school.mascot,
+                          schoolLocation: school.location || prev.identity.schoolLocation,
+                          foundingYear: school.foundingYear || prev.identity.foundingYear,
+                          primaryColor: school.primaryColor,
+                          secondaryColor: school.secondaryColor,
+                          schoolLogoText: school.logoText || prev.identity.schoolLogoText,
+                          bandLogoText: school.logoText || prev.identity.bandLogoText,
+                          bannerQuote: school.bannerQuote || prev.identity.bannerQuote,
+                      },
+                  }));
+              }}
           />
       )}
     </div>

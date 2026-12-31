@@ -9,7 +9,11 @@ export const LagDetector: React.FC<LagDetectorProps> = ({ onEnableRetroMode, isR
     const [isLagging, setIsLagging] = useState(false);
     const [showWarning, setShowWarning] = useState(false);
     const [hasDismissed, setHasDismissed] = useState(() => {
-        return localStorage.getItem('lagWarningDismissed') === 'true';
+        try {
+            return localStorage.getItem('lagWarningDismissed') === 'true';
+        } catch {
+            return false;
+        }
     });
 
     const frameCount = useRef(0);
@@ -61,7 +65,11 @@ export const LagDetector: React.FC<LagDetectorProps> = ({ onEnableRetroMode, isR
     const handleDismiss = () => {
         setShowWarning(false);
         setHasDismissed(true);
-        localStorage.setItem('lagWarningDismissed', 'true');
+        try {
+            localStorage.setItem('lagWarningDismissed', 'true');
+        } catch {
+            // ignore storage errors
+        }
     };
 
     const handleRetroMode = () => {
